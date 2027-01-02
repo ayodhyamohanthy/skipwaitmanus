@@ -1,10 +1,15 @@
 import { buildJobsResultsSearch, jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
+import { reviewReadFailureMessage } from "@/components/referrer-review/reviewReadFailure";
 import { saveAskPrefill } from "@/lib/askPrefill";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
+
+function isAbortError(reason: unknown): boolean {
+  return typeof reason === "object" && reason !== null && (reason as { name?: unknown }).name === "AbortError";
+}
 // URL state is shared with the server-rendered /jobs HTML (JOBS-numbered-pages, D-612).
 export { buildJobsResultsSearch, readJobsResultsUrl };
 
@@ -31,7 +36,15 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   // so the server still reads no place as chosen and a typed place in the words splits and wins over it.
   if (locationDefault) params.set("locDefault", "1");
   params.set("offset", String(offset));
-  const response = await fetch(`/api/jobs/results?${params}`, { signal });
+  let response: Response;
+  try {
+    response = await fetch(`/api/jobs/results?${params}`, { signal });
+  } catch (reason) {
+    // SEEKER-jobs-results-net: a dropped request rejects with the browser's own "Failed to fetch"/"Load failed"
+    // while navigator.onLine stays true; name it in plain words and keep an abort an abort for its caller.
+    if (isAbortError(reason)) throw reason;
+    throw new Error(reviewReadFailureMessage(reason, JOBS_RESULTS_LOAD_ERROR), { cause: reason });
+  }
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
   if (!response.ok) throw new Error(serverFailureMessage(payload, JOBS_RESULTS_LOAD_ERROR));
   const page = jobsResultsResponseSchema.safeParse(payload);

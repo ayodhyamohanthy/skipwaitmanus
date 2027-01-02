@@ -127,7 +127,7 @@ describe("GET /api/agent/v1/best-bets switches and unavailable store (D-443 (2),
     const res = await bestBetsRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsUnavailable, code: "best_bets_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.best_bets_read", outcome: "failure" }));
   });
 });
@@ -167,7 +167,7 @@ describe("GET /api/agent/v1/best-bets (D-443 (2), D-1007)", () => {
       const res = await bestBetsRequest(app.app, query);
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsQuery });
+      expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsQuery, code: "best_bets_query"});
     }
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.best_bets_read", outcome: "denied" }));
@@ -178,7 +178,7 @@ describe("GET /api/agent/v1/best-bets (D-443 (2), D-1007)", () => {
     const res = await bestBetsRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.bestBetsUnavailable, code: "best_bets_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.best_bets_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -192,7 +192,7 @@ describe("agent best-bets auth refusals (D-443 (2), D-1007)", () => {
     const badKey = makeApp();
     const badRes = await request(badKey.app).get("/api/agent/v1/best-bets").set("Authorization", "Bearer not-a-key");
     expect(badRes.status).toBe(401);
-    expect(badRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(badRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(badKey.load).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -215,7 +215,7 @@ describe("agent best-bets auth refusals (D-443 (2), D-1007)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await bestBetsRequest(capped.app)).status).toBe(200);
     const over = await bestBetsRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -225,7 +225,7 @@ describe("agent best-bets auth refusals (D-443 (2), D-1007)", () => {
     for (let i = 0; i < 30; i += 1) expect((await bestBetsRequest(app.app)).status).toBe(200);
     const over = await bestBetsRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

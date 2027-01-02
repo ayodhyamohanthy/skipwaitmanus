@@ -24,9 +24,13 @@ permissions:
   contents: write
   pull-requests: write
 
+# QUEUE-slots (owner, 2 Jan 2027): 15 of the 51 queued runs on 2 Jan were Dependabot auto-merge no-ops, each
+# holding a runner slot that the CI deciding whether anything can ship was waiting behind. One live run per pull
+# request is enough: a newer synchronize or check_suite event supersedes the older one, and the gate re-reads the
+# tree when it runs, so a superseded run has nothing to say. Cancelling the superseded one frees the slot.
 concurrency:
   group: dependabot-auto-merge-${{ github.event.pull_request.number || github.event.check_suite.pull_requests[0].number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   decide:

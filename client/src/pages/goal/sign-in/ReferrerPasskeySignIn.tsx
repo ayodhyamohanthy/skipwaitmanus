@@ -14,7 +14,7 @@ import { useReferrerPasskeyAvailability, useReferrerPasskeyLead } from "./referr
 export { useReferrerPasskeyAvailability, useReferrerPasskeyLead };
 
 /** "Use a passkey" beside the work-email code. Renders nothing unless the switch is on and the server enables it. */
-export function ReferrerPasskeyButton({ enabled, onSignedIn, primary = false }: { enabled: boolean; onSignedIn?: () => void; primary?: boolean }) {
+export function ReferrerPasskeyButton({ enabled, onSignedIn, primary = false }: { enabled: boolean; onSignedIn?: (email?: string) => void; primary?: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!enabled || !browserSupportsWebAuthn()) return null;

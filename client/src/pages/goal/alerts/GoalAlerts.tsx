@@ -37,18 +37,23 @@ class AlertsSessionExpiredError extends Error {
 
 /** The signed-out alerts screen: what the page is for, and the one door that gets a person in. */
 function AlertsSignedOut() {
+  // CONSENT-320-inbox-alerts: on a first-visit 320x568 phone the pinned cookie consent card publishes the
+  // space it covers as --sw-consent-height and sits over the sign-in options. The header and section phone
+  // spacing collapse by that band, the section pays the band at its bottom and the Sign in commit, the
+  // work-email link and the passkey button carry the band scroll margin; with no card (0px) and on desktop
+  // the layout is today's.
   return <div data-skipwait-screen="alerts-sign-in" data-testid="goal-alerts" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
-    <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
-      <h1 className="text-g-display text-g-ink">See what needs you.</h1>
-      <p className="mt-2 text-g-meta text-g-ink-2">Replies, accepted referral requests and allowance updates land here once you sign in.</p>
+    <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
+      <h1 className="text-g-display text-g-ink max-gdesk:leading-[max(1.25rem,calc(2.25rem-var(--sw-consent-height,0px)))]">See what needs you.</h1>
+      <p className="mt-2 text-g-meta text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))] max-gdesk:leading-[max(1rem,calc(1.25rem-var(--sw-consent-height,0px)))]">Replies, accepted referral requests and allowance updates land here once you sign in.</p>
     </header>
-    <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
-      <h2 className="text-g-heading text-g-ink">Your next step</h2>
-      <div className="mt-4"><SignInButton><GoalButton variant="primary" asChild><button type="button">Sign in</button></GoalButton></SignInButton></div>
+    <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:mb-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[calc(1rem+var(--sw-consent-height,0px))]">
+      <h2 className="text-g-heading text-g-ink max-gdesk:leading-[max(1.25rem,calc(1.75rem-var(--sw-consent-height,0px)))]">Your next step</h2>
+      <div className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]"><SignInButton><GoalButton variant="primary" asChild className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"><button type="button">Sign in</button></GoalButton></SignInButton></div>
       {/* D-716 / D-2900000: a referrer reading /alerts gets the work-email-only sign-in, never only the seeker default. */}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:gap-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))] max-gdesk:[&_button]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
         <p className="text-g-meta leading-relaxed text-g-ink-3">
-          Give referrals? You can <a href={referDoorHref("/alerts")} className={INLINE_LINK}>sign in with your work email</a>.
+          Give referrals? You can <a href={referDoorHref("/alerts")} className={`${INLINE_LINK} max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]`}>sign in with your work email</a>.
         </p>
         {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
         <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/alerts" primary={false} /></Suspense>

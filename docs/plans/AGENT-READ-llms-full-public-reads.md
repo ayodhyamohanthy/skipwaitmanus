@@ -1,6 +1,6 @@
 # AGENT-READ-llms-full-public-reads: llms-full.txt omits four public read families that robots.txt allows and llms.txt documents
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-agent-read-llms-full-20270102.md) · `agent/queue/agent-read-llms-full-public-reads` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zvcy7i5lmjk4zpa9cgq1yi9zkykkw4rzi0llman7tz28zhudt8bmyleqe0kqa2f8les99evkxqxx9rpyv31ru4p4mjdbvac8tebsqb6ckvkf9f56yx7ccppgkxcw66596xy9v2g9u1w27mv16mmpjow47fb7nif7135z9a1qkl8irm3ysvluwdmhz1hyu9bqnx1gszs30nilh9f9otmzduj77zes1k69r09zlkgcqtro9b03q5gzi00e9.md) · `agent/queue/agent-read-llms-full-public-reads` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** an assistant that reads SkipWait's long brief at `https://skipwait.me/llms-full.txt` cannot find four live public reads — public proof (`GET /api/public-proof`), landing hero wordmarks (`GET /api/landing/wordmarks`), location suggestions/default/nearest (`GET /api/locations`, `GET /api/locations/default`, `POST /api/locations/near`) and company demand (`GET /api/company-demand`, `GET /api/company-demand/<slug>`) — although `llms.txt` documents all four and `robots.txt` allows every one of them. The short brief and the long companion state different public surfaces (D-443 Read half, D-1367).
 
@@ -51,4 +51,6 @@
 
 ## Status
 
-- AGENT-READ-llms-full-public-reads: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus) on origin/main `933b9e8730`, 2 Jan 2027; packet and row only, no test change yet.
+- AGENT-READ-llms-full-public-reads: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 58b0 — 2027-01-02 — branch agent/queue/agent-read-llms-full-public-reads
+- AGENT-READ-llms-full-public-reads: done — 5ca06a4236 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 58b0 — 2027-01-02 — branch agent/queue/agent-read-llms-full-public-reads — red-first `scripts/llmsTxt.test.ts` parity test failed on main (llms-full.txt had 0 occurrences of the four families) and passes after; `client/public/llms-full.txt` adds company demand, public proof, landing wordmarks and the three location reads with the same live shapes, caches, limits and states `llms.txt` states; focused `scripts/llmsTxt.test.ts` + `scripts/robotsTxt.test.ts` 165/165, `pnpm check` 0, design-token-audit, lint-deploy-migrations and check-deploy-triggers pass; merged origin/main at `5ca06a4236`; no open sibling branch conflicts.
+- AGENT-READ-llms-full-public-reads: drift found on the live read (2 Jan, ~05:15 UTC): `GET /api/landing/wordmarks` answers six hero wordmarks — `stripe`, `openai`, `coinbase`, `pinterest`, `mongodb`, `ibm` (`LANDING_PRESENCE_COMPANIES`, `shared/landingContent.ts:351`) — while `client/public/llms.txt:64` still says "the four hero wordmarks" and names only four; `llms.txt` is out of this row's scope and left unchanged, `llms-full.txt` documents the live six and the parity test pins all six (the packet's four are included).

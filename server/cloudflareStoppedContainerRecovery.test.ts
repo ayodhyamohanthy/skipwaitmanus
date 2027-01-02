@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { containerStartingRetries, fetchContainerWithStoppedRecovery, VALIDATING_RETRY_ATTEMPTS } from "../src/containerRecovery";
+import { CONTAINER_RECOVERY_ATTEMPTS, containerStartingRetries, fetchContainerWithStoppedRecovery, VALIDATING_RETRY_ATTEMPTS } from "../src/containerRecovery";
 
 const stopped = "Error proxying request to container: The container is not running, consider calling start()";
+// BUG-8142: the same proxy prefix with the runtime's other transport messages (the container process restarting).
+const notListening = "Error proxying request to container: the container is not listening on port 3000";
 // @cloudflare/containers answers this when the connection drops because the container just restarted (BUG-3184).
 const disconnected = "Container suddenly disconnected, try again";
 
@@ -34,6 +36,84 @@ describe("Cloudflare stopped container recovery", () => {
     expect(response.headers.get("retry-after")).toBe("1");
     expect(start).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  // BUG-8142: the proxy wraps any transport failure in the same prefix and appends the runtime's own message;
+  // the tail is not always the stopped-instance text ("the container is not listening" while its process restarts).
+  it("recovers a safe read when the proxy diagnostic names another transport failure (BUG-8142)", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(notListening, { status: 500 }))
+      .mockResolvedValueOnce(new Response('{"result":{}}', { status: 200 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+    const request = new Request("https://skipwait.me/api/trpc/auth.me");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('{"result":{}}');
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries the start and the read again while the restarted container still answers the proxy diagnostic (BUG-8142)", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(stopped, { status: 500 }))
+      .mockResolvedValueOnce(new Response(notListening, { status: 500 }))
+      .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+    const request = new Request("https://skipwait.me/api/credits/summary");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('{"ok":true}');
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("still replays a safe read when start() throws before the container becomes ready (BUG-8142)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(notListening, { status: 500 }))
+      .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }));
+    const start = vi.fn().mockRejectedValueOnce(new Error("Container did not start after 4000ms"));
+    const request = new Request("https://skipwait.me/api/trpc/auth.me");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("start failed while recovering"), expect.objectContaining({ path: "/api/trpc/auth.me", attempt: 1 }));
+    warn.mockRestore();
+  });
+
+  it("returns the last proxy answer, logged, after the bounded attempts (BUG-8142)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn().mockImplementation(async () => new Response(notListening, { status: 500 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+    const request = new Request("https://skipwait.me/api/credits/summary");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(500);
+    expect(fetch).toHaveBeenCalledTimes(CONTAINER_RECOVERY_ATTEMPTS + 1);
+    expect(start).toHaveBeenCalledTimes(CONTAINER_RECOVERY_ATTEMPTS);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("still failing after recovery attempts"), expect.objectContaining({ path: "/api/credits/summary", attempts: CONTAINER_RECOVERY_ATTEMPTS }));
+    warn.mockRestore();
+  });
+
+  it.each(["POST", "PATCH", "PUT", "DELETE"])("never starts or replays %s after another proxy transport diagnostic (BUG-8142)", async (method) => {
+    const fetch = vi.fn().mockResolvedValue(new Response(notListening, { status: 500 }));
+    const start = vi.fn();
+    const request = new Request("https://skipwait.me/api/payment-webhooks/chargebee", { method, body: "payload" });
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("1");
+    expect(start).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(request.bodyUsed).toBe(false);
   });
 
   it("retries a safe request once when the container answers 503 while starting, and says so", async () => {

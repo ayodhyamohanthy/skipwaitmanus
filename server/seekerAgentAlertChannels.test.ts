@@ -138,16 +138,16 @@ describe("agent alert channels switches (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), alertChannelsDep: false });
     const status = await statusRequest(app.app);
     expect(status.status).toBe(503);
-    expect(status.body).toEqual({ error: "Your alert channel is unavailable right now. Try again in a moment." });
+    expect(status.body).toEqual({ error: "Your alert channel is unavailable right now. Try again in a moment.", code: "alert_channel_unavailable"});
     const slack = await slackRequest(app.app);
     expect(slack.status).toBe(503);
-    expect(slack.body).toEqual({ error: "We could not connect Slack alerts right now. Try again." });
+    expect(slack.body).toEqual({ error: "We could not connect Slack alerts right now. Try again.", code: "alert_channel_unavailable"});
     const teams = await teamsRequest(app.app);
     expect(teams.status).toBe(503);
-    expect(teams.body).toEqual({ error: "We could not connect Microsoft Teams alerts right now. Try again." });
+    expect(teams.body).toEqual({ error: "We could not connect Microsoft Teams alerts right now. Try again.", code: "alert_channel_unavailable" });
     const disconnect = await disconnectRequest(app.app);
     expect(disconnect.status).toBe(503);
-    expect(disconnect.body).toEqual({ error: "We could not disconnect your alert channel right now. Try again." });
+    expect(disconnect.body).toEqual({ error: "We could not disconnect your alert channel right now. Try again.", code: "alert_channel_disconnect_failed"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_status", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "failure", detail: "slack" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "failure", detail: "teams" }));
@@ -187,7 +187,7 @@ describe("GET /api/agent/v1/alert-channels (D-443 (2), D-869)", () => {
     const app = makeApp({ statusError: new Error("Database unavailable") });
     const res = await statusRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Your alert channel is unavailable right now. Try again in a moment." });
+    expect(res.body).toEqual({ error: "Your alert channel is unavailable right now. Try again in a moment.", code: "alert_channel_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_status", outcome: "failure" }));
   });
 });
@@ -208,7 +208,7 @@ describe("PUT /api/agent/v1/alert-channels/slack (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await slackRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope, code: "alert_channel_scope"});
     expect(app.connect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "slack" }));
   });
@@ -224,7 +224,7 @@ describe("PUT /api/agent/v1/alert-channels/slack (D-443 (2), D-869)", () => {
     ]) {
       const res = await slackRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: SLACK_MESSAGE });
+      expect(res.body).toEqual({ error: SLACK_MESSAGE, code: "invalid_alert_channel"});
     }
     expect(app.connect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "slack" }));
@@ -239,7 +239,7 @@ describe("PUT /api/agent/v1/alert-channels/slack (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), connectError: new AlertChannelsStoreError(code, message) });
     const res = await slackRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code });
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.alert_channel_connect", outcome: status < 500 ? "denied" : "failure", detail: "slack",
     }));
@@ -249,7 +249,7 @@ describe("PUT /api/agent/v1/alert-channels/slack (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), connectError: new Error("boom") });
     const res = await slackRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not connect Slack alerts right now. Try again." });
+    expect(res.body).toEqual({ error: "We could not connect Slack alerts right now. Try again.", code: "alert_channel_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "failure", detail: "slack" }));
   });
 });
@@ -270,7 +270,7 @@ describe("PUT /api/agent/v1/alert-channels/teams (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await teamsRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope, code: "alert_channel_scope"});
     expect(app.connect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "teams" }));
   });
@@ -285,7 +285,7 @@ describe("PUT /api/agent/v1/alert-channels/teams (D-443 (2), D-869)", () => {
     ]) {
       const res = await teamsRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: TEAMS_MESSAGE });
+      expect(res.body).toEqual({ error: TEAMS_MESSAGE, code: "invalid_alert_channel"});
     }
     expect(app.connect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "teams" }));
@@ -299,7 +299,7 @@ describe("PUT /api/agent/v1/alert-channels/teams (D-443 (2), D-869)", () => {
     });
     const takenRes = await teamsRequest(taken.app);
     expect(takenRes.status).toBe(409);
-    expect(takenRes.body).toEqual({ error: "This destination is already connected to another SkipWait account. Disconnect it there first." });
+    expect(takenRes.body).toEqual({ error: "This destination is already connected to another SkipWait account. Disconnect it there first.", code: "destination_taken"});
     expect(taken.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "teams" }));
 
     resetAgentCallWindowsForTest();
@@ -309,7 +309,7 @@ describe("PUT /api/agent/v1/alert-channels/teams (D-443 (2), D-869)", () => {
     });
     const notReadyRes = await teamsRequest(notReady.app);
     expect(notReadyRes.status).toBe(403);
-    expect(notReadyRes.body).toEqual({ error: "Your account is not ready for alerts yet." });
+    expect(notReadyRes.body).toEqual({ error: "Your account is not ready for alerts yet.", code: "account_not_ready" });
     expect(notReady.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_connect", outcome: "denied", detail: "teams" }));
   });
 });
@@ -328,7 +328,7 @@ describe("DELETE /api/agent/v1/alert-channels (D-443 (2), D-869)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await disconnectRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.alertChannelScope, code: "alert_channel_scope"});
     expect(app.disconnect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_disconnect", outcome: "denied" }));
   });
@@ -340,7 +340,7 @@ describe("DELETE /api/agent/v1/alert-channels (D-443 (2), D-869)", () => {
     });
     const res = await disconnectRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Alert channels are unavailable right now." });
+    expect(res.body).toEqual({ error: "Alert channels are unavailable right now.", code: "unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.alert_channel_disconnect", outcome: "failure" }));
   });
 });
@@ -377,6 +377,6 @@ describe("agent alert channels auth refusals (D-443 (2), D-869)", () => {
     }
     const over = await statusRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

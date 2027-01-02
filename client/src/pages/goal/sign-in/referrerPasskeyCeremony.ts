@@ -4,6 +4,9 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { z } from "zod";
 import type { AddPasskeyResult } from "@/components/goal/GoalPasskeySignIn";
+import { rememberSignInEmail } from "@/lib/rememberedSignInEmail";
+import { PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
+import { markFirstSignInDone } from "./passwordOfferPolicy";
 import { recordSavedPasskey, recordSuccessfulSignIn } from "./passkeyOfferPolicy";
 
 const registeredSchema = z.object({ registered: z.literal(true) }).strict();
@@ -40,7 +43,7 @@ async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; stat
 }
 
 /** POST directly to the referrer passkey verify endpoint. Returns the user-facing error, or null on success. */
-export async function signInWithReferrerPasskey(onSignedIn?: () => void): Promise<{ signedIn: boolean; error?: string }> {
+export async function signInWithReferrerPasskey(onSignedIn?: (email?: string) => void): Promise<{ signedIn: boolean; error?: string }> {
   try {
     const optionsRes = await postJSON("/api/auth/passkey/referrer/login/options", {});
     if (!optionsRes.ok || !optionsRes.data) return { signedIn: false, error: optionsRes.data?.error ?? "Passkey sign-in is not available right now." };
@@ -53,11 +56,20 @@ export async function signInWithReferrerPasskey(onSignedIn?: () => void): Promis
     }
     const verifyRes = await postJSON("/api/auth/passkey/referrer/login/verify", { ...assertion, ceremonyId });
     if (verifyRes.data?.code === "work_email_code_required") return { signedIn: false, error: verifyRes.data.error ?? "Enter your work-email code to continue" };
-    if (!verifyRes.ok || !signedInSchema.safeParse(verifyRes.data).success) {
+    const parsed = verifyRes.ok ? signedInSchema.safeParse(verifyRes.data) : null;
+    if (!parsed || !parsed.success) {
       return { signedIn: false, error: verifyRes.data?.error ?? "That sign-in could not be verified. Try again." };
     }
+    // REFER-passkey-remember (D-4002): the verify route answers the work-email account's address. Remember it and
+    // mark this email as signed in (the code and password paths write the same two values) so the next visit is
+    // password-first with the email prefilled, and hand the verified address to the caller's work-email handoff.
+    const verifiedEmail = parsed.data.email?.trim() ?? "";
+    if (verifiedEmail) {
+      rememberSignInEmail("referrer", verifiedEmail);
+      if (PASSWORD_EVERYONE_ENABLED) markFirstSignInDone(verifiedEmail, "referrer");
+    }
     recordSuccessfulSignIn({ plane: "referrer", method: "passkey" });
-    if (onSignedIn) onSignedIn(); else window.location.reload();
+    if (onSignedIn) onSignedIn(verifiedEmail || undefined); else window.location.reload();
     return { signedIn: true };
   } catch {
     return { signedIn: false, error: "We could not connect. Check your connection and try again." };

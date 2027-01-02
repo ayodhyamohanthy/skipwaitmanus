@@ -104,7 +104,7 @@ describe("seeker agents (Skippy step 5)", () => {
     const { app } = makeApp({ enabled });
     const response = await request(app).get("/api/seeker/agents/access");
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Sign in to continue" });
+    expect(response.body).toEqual({ error: "Sign in to continue", code: "sign_in_required"});
     expect(response.headers["cache-control"]).toContain("no-store");
   });
 
@@ -168,7 +168,7 @@ describe("seeker agents (Skippy step 5)", () => {
     grants[0].expiresAt = new Date(0);
     const response = await request(app).get("/api/agent/v1/me").set("Authorization", `Bearer ${key}`);
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Not found" });
+    expect(response.body).toEqual({ error: "Not found", code: "not_found"});
   });
 
   it("an empty allowlist grants access to nobody", async () => {

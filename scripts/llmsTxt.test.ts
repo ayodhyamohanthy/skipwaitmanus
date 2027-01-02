@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENT_ERROR_CODE, AGENT_ROUTE_ERROR_CODES } from "../shared/seekerAgents";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
 // D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
@@ -21,6 +22,23 @@ describe("agent pitch-card documentation (D-49000)", () => {
     for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
       expect(rule).toContain(detail);
     }
+  });
+});
+
+// D-443 (2), AGENT-CODE: the agent API error envelope, its stable codes and Retry-After on 429.
+describe("agent error code documentation (D-443 (2), AGENT-CODE)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the { code, error } envelope, every stable code and Retry-After on 429 in %s", (_name, body) => {
+    const line = body.split("\n").find(entry => entry.startsWith("- Agent API errors (D-443 (2), AGENT-CODE):"));
+    expect(line).toBeDefined();
+    if (!line) return;
+    expect(line).toContain('{ "code": "bad_key", "error": "This agent key is not valid" }');
+    expect(line).toContain("Retry-After");
+    expect(line).toContain("never on the English sentence");
+    expect(line).toContain("`bad_key`");
+    expect(line).toContain("`unknown_key`");
+    expect(line).toContain("`rate_limited`");
+    const stable = new Set<string>([...Object.values(AGENT_ERROR_CODE), ...AGENT_ROUTE_ERROR_CODES]);
+    for (const code of stable) expect(line, code).toContain(`\`${code}\``);
   });
 });
 
@@ -903,7 +921,8 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("POST /api/agent/v1/requests/<id>/ats-consent");
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same accepted-request, field-list, digest and consent rules as the person's own conversation block");
-    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+    expect(line).not.toContain("stays referrer-session-only");
   });
 
   it("documents the agent ATS receipt-proof routes on the grant REST surface and the truthful acting sentence (D-443, AGENT-ACT-ats-proof)", () => {
@@ -922,14 +941,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("raw original `.eml` bytes (up to 1 MB, `Content-Type: message/rfc822`)");
     expect(line).toContain("same owner scope, accepted-request rule, block check, DKIM and template verifier, globally unique digest and four-field record as the person's own conversation badge");
     expect(line).toContain("the audit log records only the request id and outcome or refusal reason, never the raw email bytes");
-    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+    expect(line).not.toContain("stays referrer-session-only");
   });
 
   it("documents the referrer ATS-submit route on the grant REST surface and the truthful acting sentence (D-443, D-710000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
       expect(acting).toBeDefined();
-      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface (verified work email required; read-only, never sending)");
+      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface and sending the grant owner's own accepted referral to the employer's connected ATS through the grant surface (verified work email required; sending needs the `send` scope)");
       expect(acting).toContain("never acts as a referrer");
       const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/ats-consent/withdraw"));
       expect(line).toBeDefined();
@@ -942,9 +962,14 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("403 when the grant owner has no verified work email");
       expect(line).toContain("neutral 404 for a malformed, foreign or blocked request");
       expect(line).toContain("typed 503 when the service is unavailable");
-      expect(line).toContain("read-only with no scope, never sending");
+      expect(line).toContain("the GET route stays read-only with no scope");
       expect(line).toContain("the audit log records only the outcome and the request id, never the label, company, provider, preview fields or receipt");
-      expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+      expect(line).toContain("calls the same `sendReferral` service as the person's `POST /api/company-referrals/<id>/ats-submit`");
+      expect(line).toContain("(owning referrer, accepted request, active attributed Greenhouse/Ashby connection with required scopes, seeker-approved exact fields bound by digest, idempotent lease and provider reconciliation)");
+      expect(line).toContain("answers `200 { receipt }` (`state`, `errorCode`, `sentAt`, `provider`, `providerReference`) and the stored receipt on replay");
+      expect(line).toContain("with the closed 400/403/404/409/503 `{ error, code }` refusals");
+      expect(line).not.toContain("stays referrer-session-only");
     }
   });
 
@@ -1500,6 +1525,14 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the seeker's agent referrer-search interest decision scope in both files (D-443, AGENT-ACT-referrer-search-scope)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("answering a referrer-search interest through `POST /api/referrer-search/interests/<ref>/decision` with its grant bearer (the `send` scope is required and a legacy personal token cannot answer interests; any live grant reads the person's own interest inbox and quote through the same routes)");
+    }
+  });
+
   it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1592,7 +1625,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("private, no-store");
       expect(line).toContain("upsert/delete per (requestId, referrerId) pair");
       expect(line).toContain("audit log records only the outcome and the request id and saved flag, never the company domain, seeker, referrer identity, note or another account's row");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("one-click review and saving stay person-only");
     }
   });
@@ -1615,7 +1649,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `referrerAvailabilityUnavailable`");
       expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
       expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
       expect(line).not.toContain("saving and availability/open stay person-only");
     }
@@ -1748,7 +1783,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
       expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
       expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
@@ -2702,21 +2738,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the company, job link, note or time");
   });
 
-  it("documents the agent Skippy routes and the truthful acting sentence (D-443, AGENT-ACT-skippy)", () => {
-    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
-    expect(acting).toBeDefined();
-    expect(acting).toContain("using that person's own Skippy assistant (reading the same Skippy session and sending its own turns) through the grant surface");
-    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/skippie"));
-    expect(line).toBeDefined();
-    expect(line).toContain("`/skippie`");
-    expect(line).toContain("`/skippie/turn`");
-    expect(line).toContain("`GET /api/agent/v1/skippie` returns the grant owner's own Skippy assistant state");
-    expect(line).toContain("`POST /api/agent/v1/skippie/turn` sends one of the same Skippy turns");
-    expect(line).toContain("Any live grant may call both, no scope is needed");
-    expect(line).toContain("the audit log records only the turn kind");
-    expect(line).toContain("Both answer 404 while Skippy is off or the account is not on its allow-list");
-    expect(line).toContain("An agent can never skip a consent or confirm-send step");
-    expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
+  it("documents the agent Skippy routes and the truthful acting sentence (D-443, AGENT-ACT-skippy, AGENT-ACT-skippy-send-scope)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("using that person's own Skippy assistant (reading the same Skippy session and sending its own turns) through the grant surface");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/skippie"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/skippie`");
+      expect(line).toContain("`/skippie/turn`");
+      expect(line).toContain("`GET /api/agent/v1/skippie` returns the grant owner's own Skippy assistant state");
+      expect(line).toContain("`POST /api/agent/v1/skippie/turn` sends one of the same Skippy turns");
+      expect(line).toContain("Any live grant may read the state or take a non-sending turn");
+      expect(line).toContain("a sending turn (`confirm_send` with `send: true`) needs the grant's `send` scope, an auto-send grant and the grant's per-ask, day/week credit and daily request limits");
+      expect(line).toContain("a typed 403 or 429 when refused");
+      expect(line).toContain("one `agent.skippie_send_request` audit event with its outcome and the request id only — never the note, company, resume or quote");
+      expect(line).toContain("other turns record only the turn kind");
+      expect(line).toContain("Both answer 404 while Skippy is off or the account is not on its allow-list");
+      expect(line).toContain("An agent can never skip a consent or confirm-send step");
+      expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
+    }
   });
 
   it("documents the agent Skippy access route and the truthful acting sentence in both files (D-443, D-740000)", () => {
@@ -2915,6 +2956,60 @@ describe("llms-full.txt (D-1367)", () => {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
       expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
     }
+  });
+
+  // AGENT-READ-llms-full-public-reads (D-443, D-1367): the four public read families robots.txt allows and
+  // llms.txt documents must also be stated in llms-full.txt with their live shapes, caches, limits and states.
+  it("documents the public proof, landing wordmark, location and company-demand reads (D-443)", () => {
+    const line = (needle: string) => fullText.split("\n").find(entry => entry.includes(needle));
+    const demand = line("GET /api/company-demand");
+    expect(demand).toBeDefined();
+    expect(demand).toContain("GET /api/company-demand/<slug>");
+    expect(demand).toContain("public, read-only");
+    expect(demand).toContain("public, max-age=300");
+    expect(demand).toContain("count");
+    expect(demand).toContain("few");
+    expect(demand).toContain("none");
+    expect(demand).toContain("60 calls per client per minute");
+    expect(demand).toContain("404");
+
+    const proof = line("GET /api/public-proof");
+    expect(proof).toBeDefined();
+    expect(proof).toContain("public, read-only");
+    expect(proof).toContain("public, max-age=300");
+    expect(proof).toContain("insufficient");
+    expect(proof).toContain("404");
+    expect(proof).toContain("503");
+    expect(proof).toContain("60 calls per client per minute");
+
+    const wordmarks = line("GET /api/landing/wordmarks");
+    expect(wordmarks).toBeDefined();
+    expect(wordmarks).toContain("public, read-only");
+    expect(wordmarks).toContain("public, max-age=60");
+    for (const slug of ["stripe", "openai", "coinbase", "pinterest", "mongodb", "ibm"]) expect(wordmarks).toContain(slug);
+    expect(wordmarks).toContain("503");
+
+    const suggestions = line("GET /api/locations?q=");
+    expect(suggestions).toBeDefined();
+    expect(suggestions).toContain("at most 10");
+    expect(suggestions).toContain("{ id, kind, label }");
+    expect(suggestions).toContain("no-store");
+    expect(suggestions).toContain("60 calls per client per minute");
+    expect(suggestions).toContain("400");
+    expect(suggestions).toContain("429");
+
+    const defaultPlace = line("GET /api/locations/default");
+    expect(defaultPlace).toBeDefined();
+    expect(defaultPlace).toContain("private, no-store");
+    expect(defaultPlace).toContain("60 calls per client per minute");
+    expect(defaultPlace).toContain("countryCode");
+
+    const near = line("POST /api/locations/near");
+    expect(near).toBeDefined();
+    expect(near).toContain("30 calls per client per minute");
+    expect(near).toContain("one decimal");
+    expect(near).toContain("lat");
+    expect(near).toContain("lng");
   });
 });
 

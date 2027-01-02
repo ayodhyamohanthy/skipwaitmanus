@@ -230,7 +230,7 @@ describe("GET /api/agent/v1/assistants/connections|tokens|activity (D-443 (2), D
     const missing = makeApp({ assistantsDep: false });
     for (const res of [await getConnections(missing.app), await getTokens(missing.app), await getActivity(missing.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(missing.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_connections_read", outcome: "failure", userId: 7, grantId: 1 }));
@@ -239,7 +239,7 @@ describe("GET /api/agent/v1/assistants/connections|tokens|activity (D-443 (2), D
     const failing = makeApp({ listConnectionsError: new Error("Database unavailable"), listTokensError: new Error("Database unavailable"), listActivityError: new Error("Database unavailable") });
     for (const res of [await getConnections(failing.app), await getTokens(failing.app), await getActivity(failing.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
     }
     expect(JSON.stringify(failing.events)).not.toContain("Database unavailable");
   });
@@ -267,13 +267,13 @@ describe("DELETE /api/agent/v1/assistants/connections/:id and tokens/:id (D-443 
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const disconnected = await deleteConnection(app.app, 11);
     expect(disconnected.status).toBe(403);
-    expect(disconnected.body).toEqual({ error: AGENT_ERROR.assistantScope });
+    expect(disconnected.body).toEqual({ error: AGENT_ERROR.assistantScope, code: "assistant_scope"});
     expect(app.disconnect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_disconnected", outcome: "denied", detail: AGENT_ERROR.assistantScope }));
 
     const revoked = await deleteToken(app.app, 21);
     expect(revoked.status).toBe(403);
-    expect(revoked.body).toEqual({ error: AGENT_ERROR.assistantScope });
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.assistantScope, code: "assistant_scope"});
     expect(app.revokeToken).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_token_revoked", outcome: "denied", detail: AGENT_ERROR.assistantScope }));
   });
@@ -283,43 +283,43 @@ describe("DELETE /api/agent/v1/assistants/connections/:id and tokens/:id (D-443 
     for (const id of ["0", "abc", "-1", "1.5", "99999999999"]) {
       const res = await deleteConnection(app.app, id);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: AGENT_ERROR.assistantConnectionNotFound });
+      expect(res.body).toEqual({ error: AGENT_ERROR.assistantConnectionNotFound, code: "assistant_connection_not_found"});
       expect(app.disconnect).not.toHaveBeenCalled();
       const tokenRes = await deleteToken(app.app, id);
       expect(tokenRes.status).toBe(404);
-      expect(tokenRes.body).toEqual({ error: AGENT_ERROR.assistantTokenNotFound });
+      expect(tokenRes.body).toEqual({ error: AGENT_ERROR.assistantTokenNotFound, code: "assistant_token_not_found"});
       expect(app.revokeToken).not.toHaveBeenCalled();
     }
 
     const otherConnection = makeApp({ disconnectError: new Error("This assistant is not connected to your account") });
     const res = await deleteConnection(otherConnection.app, 11);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: AGENT_ERROR.assistantConnectionNotFound });
+    expect(res.body).toEqual({ error: AGENT_ERROR.assistantConnectionNotFound, code: "assistant_connection_not_found"});
     expect(otherConnection.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_disconnected", outcome: "denied", detail: "not found" }));
 
     const otherToken = makeApp({ revokeTokenError: new Error("This token is not in your account") });
     const tokenRes = await deleteToken(otherToken.app, 21);
     expect(tokenRes.status).toBe(404);
-    expect(tokenRes.body).toEqual({ error: AGENT_ERROR.assistantTokenNotFound });
+    expect(tokenRes.body).toEqual({ error: AGENT_ERROR.assistantTokenNotFound, code: "assistant_token_not_found"});
     expect(otherToken.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_token_revoked", outcome: "denied", detail: "not found" }));
   });
 
   it("answers 503 with the typed sentence when a write dep is missing or the store fails", async () => {
     const missing = makeApp({ assistantsDep: false });
     expect((await deleteConnection(missing.app)).status).toBe(503);
-    expect((await deleteConnection(missing.app)).body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+    expect((await deleteConnection(missing.app)).body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
     expect((await deleteToken(missing.app)).status).toBe(503);
-    expect((await deleteToken(missing.app)).body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+    expect((await deleteToken(missing.app)).body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
 
     resetAgentCallWindowsForTest();
     const failing = makeApp({ disconnectError: new Error("Database unavailable"), revokeTokenError: new Error("Database unavailable") });
     const disconnected = await deleteConnection(failing.app);
     expect(disconnected.status).toBe(503);
-    expect(disconnected.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+    expect(disconnected.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_disconnected", outcome: "failure", userId: 7, grantId: 1 }));
     const revoked = await deleteToken(failing.app);
     expect(revoked.status).toBe(503);
-    expect(revoked.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable });
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.assistantsUnavailable, code: "assistants_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_token_revoked", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(failing.events)).not.toContain("Database unavailable");
   });
@@ -358,6 +358,6 @@ describe("connected-assistants auth refusals (D-443 (2), D-2311)", () => {
     }
     const over = await getConnections(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

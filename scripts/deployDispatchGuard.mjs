@@ -11,7 +11,10 @@
  * talks to the network.
  *
  * The staleness escape: a run that stays pending must not block shipping forever, so a run older than
- * DEPLOY_PENDING_BLOCK_MS stops blocking and the caller may dispatch once, logging why. The window comes from
+ * DEPLOY_PENDING_BLOCK_MS stops blocking and the caller may dispatch once, logging why. It may not fire while a
+ * run for a qualified head (one whose own main CI passed, so a dispatch would build it) is itself waiting in the
+ * pending slot: a dispatch replaces that run instead of queueing behind it, so the escape would kill the very
+ * deploy it exists to protect. See deployQueueBlocked for the day that happened. The window comes from
  * tonight rather than from a round number: the longest wait before a deploy actually started was 4m21s (run
  * 50652447473, created 16:47:31Z, its resolve-target job started 16:51:39Z), and pending runs were cancelled
  * after 2 to 5 minutes. Twenty minutes is a little under five times the worst observed wait, which is enough
@@ -20,14 +23,19 @@
 export const DEPLOY_PENDING_BLOCK_MS = 20 * 60_000;
 
 const ACTIVE = new Set(["queued", "pending", "in_progress", "waiting"]);
+// The states GitHub holds in the pending slot. A dispatch replaces the run in one of these; it never queues behind it.
+const PENDING_SLOT = new Set(["pending", "queued", "waiting"]);
 
 /**
- * @param {Array<{id?:number|string,status?:string,created_at?:string}>} runs Deploy API runs, newest first or any order
+ * @param {Array<{id?:number|string,status?:string,created_at?:string,head_sha?:string}>} runs Deploy API runs, newest first or any order
  * @param {number} now epoch milliseconds
  * @param {number} windowMs how long a pending run may block before it is treated as stuck
+ * @param {{qualifiedHeads?: string[]}} [options] qualifiedHeads: commits whose own main CI concluded green, so a
+ *   dispatch would build one of them. A run for one of these heads waiting in the pending slot is a deploy waiting
+ *   its turn, not a run to replace. A caller that cannot tell passes none and gets the plain window.
  * @returns {{blocked:boolean, stale?:boolean, reason:string}}
  */
-export function deployQueueBlocked(runs, now = Date.now(), windowMs = DEPLOY_PENDING_BLOCK_MS) {
+export function deployQueueBlocked(runs, now = Date.now(), windowMs = DEPLOY_PENDING_BLOCK_MS, { qualifiedHeads = [] } = {}) {
   const active = (runs ?? []).filter(run => ACTIVE.has(String(run?.status ?? "")));
   if (!active.length) return { blocked: false, reason: "no Deploy API run is queued or running" };
   const oldest = active
@@ -36,6 +44,29 @@ export function deployQueueBlocked(runs, now = Date.now(), windowMs = DEPLOY_PEN
   const age = Number.isFinite(oldest.since) ? now - oldest.since : 0;
   const minutes = Math.round(windowMs / 60_000);
   if (age >= windowMs) {
+    // DEPLOY-stale-escape-keeps-the-queue (2 Jan 2027): on 2 Jan 2027 run 53268800212 was in progress since
+    // 07:54:01Z, so at 08:15:10Z the oldest active run was 21 minutes old and this window opened. The dispatch it
+    // allowed (53270929761) took the pending slot from run 53269067322, queued since 07:56:48Z for c1b0b9db, whose
+    // own push CI had concluded green at 07:42:54Z; that run was cancelled at 08:15:13Z with 0 jobs. The escape
+    // protects a stuck run, and the dispatch it allows must not cost a queued deploy its slot, so it stays shut
+    // while a run for a qualified head is waiting. A waiting run that is itself past the window is the stuck one
+    // and stays replaceable, which is what keeps this from wedging deploys instead.
+    const qualified = new Set(
+      (qualifiedHeads ?? []).map(sha => String(sha ?? "").trim().toLowerCase()).filter(Boolean),
+    );
+    const waiting = active.find(run => {
+      if (!PENDING_SLOT.has(String(run?.status ?? ""))) return false;
+      if (!qualified.has(String(run?.head_sha ?? "").trim().toLowerCase())) return false;
+      const since = Date.parse(run.created_at ?? "");
+      return !Number.isFinite(since) || now - since < windowMs;
+    });
+    if (waiting) {
+      return {
+        blocked: true,
+        stale: false,
+        reason: `run ${oldest.run.id ?? "?"} has been ${oldest.run.status} since ${oldest.run.created_at ?? "unknown"}, past the ${minutes}-minute window, but run ${waiting.id ?? "?"} for ${String(waiting.head_sha ?? "").slice(0, 9)} is waiting in the pending slot and that head's CI passed; a dispatch replaces it rather than queueing behind it, so the window does not open`,
+      };
+    }
     return {
       blocked: false,
       stale: true,

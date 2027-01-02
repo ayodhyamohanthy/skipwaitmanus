@@ -102,11 +102,14 @@ import type { JobLinkPreviewRequestOutcome } from "./jobLinkPreviewRoutes";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
+  AGENT_ERROR_CODE,
   AGENT_EXPIRY_DEFAULT_DAYS,
   AGENT_HOURLY_CALL_CAP,
   AGENT_KEY_PATTERN,
   AGENT_KEY_PREFIX,
   AGENT_LIMIT_DEFAULTS,
+  agentErrorBody,
+  agentErrorCodeOf,
   givingCardOwnerResponseSchema,
   givingCardPublicResponseSchema,
   givingCardWriteSchema,
@@ -186,6 +189,7 @@ import {
   type AgentResumeRemoveResponse,
   agentAtsConsentViewSchema,
   agentReferrerAtsSubmitResponseSchema,
+  agentReferrerAtsSendResponseSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
   agentVerifiedEmployerCodeResponseSchema,
@@ -409,7 +413,7 @@ import {
   type ReferrerThankYouWall,
 } from "../shared/landedJourney";
 import { ATS_EMPLOYER_SUBMIT_ENABLED, atsEmployerProviderSchema } from "../shared/atsEmployerSubmit";
-import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectionPublicView, type AtsReferrerSubmitView, type AtsSeekerConsentView } from "./atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectionPublicView, type AtsReferrerSubmitView, type AtsSeekerConsentView, type AtsSubmissionReceiptView } from "./atsEmployerSubmit";
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
@@ -1112,11 +1116,12 @@ export type SeekerAgentRouteDeps = {
     upload: (userId: number, requestId: number, bytes: Uint8Array) => Promise<AtsProofUploadResult>;
   };
   /**
-   * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS
-   * referral submit status through the same `getReferrerSubmitState` service the
-   * person's GET /api/company-referrals/:requestId/ats-submit route calls, always on
-   * the grant owner's own user id; owning-referrer scope, suspended account, block
-   * pair, verified work-email match and the closed truth label stay single-sourced.
+   * D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS
+   * referral submit status and send through the same `getReferrerSubmitState` and
+   * `sendReferral` services the person's GET/POST /api/company-referrals/:requestId/ats-submit
+   * routes call, always on the grant owner's own user id; owning-referrer scope,
+   * suspended account, block pair, verified work-email match, the closed truth label
+   * and the send rules, lease and replay stay single-sourced.
    * Optional so an older caller answers 503 until wired; `enabled` defaults to
    * ATS_EMPLOYER_SUBMIT_ENABLED.
    */
@@ -1124,6 +1129,7 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     access: (userId: number) => Promise<unknown>;
     get: (userId: number, requestId: number) => Promise<AtsReferrerSubmitView>;
+    send: (userId: number, requestId: number) => Promise<AtsSubmissionReceiptView>;
   };
   /**
    * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
@@ -2243,20 +2249,20 @@ export function resetAgentCallWindowsForTest(): void { callWindows.clear(); }
 
 type AgentAuth =
   | { ok: true; grant: GrantRow }
-  | { ok: false; status: number; error: string; grant?: GrantRow };
+  | { ok: false; status: number; error: string; code: string; grant?: GrantRow };
 
 async function authenticateAgent(req: Request, deps: SeekerAgentRouteDeps, nowMs: number): Promise<AgentAuth> {
   const header = typeof req.get("Authorization") === "string" ? req.get("Authorization")! : "";
   const match = /^Bearer\s+(\S+)$/.exec(header);
   const key = match ? match[1] : "";
-  if (!AGENT_KEY_PATTERN.test(key)) return { ok: false, status: 401, error: AGENT_ERROR.badKey };
+  if (!AGENT_KEY_PATTERN.test(key)) return { ok: false, status: 401, error: AGENT_ERROR.badKey, code: AGENT_ERROR_CODE.badKey };
   const grant = await deps.store.findGrantByKeyHash(hashKey(key));
-  if (!grant) return { ok: false, status: 401, error: AGENT_ERROR.badKey };
-  if (!deps.allowedUser(grant.userId)) return { ok: false, status: 404, error: "Not found" };
-  if (grant.revokedAt) return { ok: false, status: 401, error: AGENT_ERROR.revoked, grant };
-  if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired, grant };
-  if (await deps.store.isPaused(grant.userId)) return { ok: false, status: 403, error: AGENT_ERROR.paused, grant };
-  if (agentCallLimited(grant.id, nowMs)) return { ok: false, status: 429, error: AGENT_ERROR.rateLimited, grant };
+  if (!grant) return { ok: false, status: 401, error: AGENT_ERROR.badKey, code: "unknown_key" };
+  if (!deps.allowedUser(grant.userId)) return { ok: false, status: 404, error: "Not found", code: "not_found" };
+  if (grant.revokedAt) return { ok: false, status: 401, error: AGENT_ERROR.revoked, code: AGENT_ERROR_CODE.revoked, grant };
+  if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired, code: AGENT_ERROR_CODE.expired, grant };
+  if (await deps.store.isPaused(grant.userId)) return { ok: false, status: 403, error: AGENT_ERROR.paused, code: AGENT_ERROR_CODE.paused, grant };
+  if (agentCallLimited(grant.id, nowMs)) return { ok: false, status: 429, error: AGENT_ERROR.rateLimited, code: AGENT_ERROR_CODE.rateLimited, grant };
   return { ok: true, grant };
 }
 
@@ -2291,7 +2297,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const payments = deps.agentPayments ?? createAgentPaymentRouteDeps(getDb);
   // Explicit route-level limiters on the new payment handlers (CodeQL sees them on the chain);
   // the agent-key routes also keep the existing per-grant call cap inside authenticateAgent.
-  const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
+  const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.rateLimited, AGENT_ERROR.rateLimited)); };
   // CodeQL js/missing-rate-limiting (31 Dec 2026): the base grant routes below answer under a per-route limiter like
   // every other agent read; the per-grant hourly call cap inside agentGuard stays the outer bound.
   const agentBaseLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
@@ -2313,7 +2319,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
   const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
-    noStore(res).status(status).json(preAcceptQuestionErrorSchema.parse({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code] }));
+    noStore(res).status(status).json({ ...preAcceptQuestionErrorSchema.parse({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code] }), code });
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
 
   /** Agent-key guard shared by every /api/agent/v1 route. Responds and returns undefined on refusal. */
@@ -2321,7 +2327,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const auth = await authenticateAgent(req, deps, nowMs());
     if (!auth.ok) {
       if (auth.grant) event({ userId: auth.grant.userId, grantId: auth.grant.id, agentName: auth.grant.name, action, outcome: "denied", detail: auth.error });
-      noStore(res).status(auth.status).json({ error: auth.error });
+      noStore(res).status(auth.status).json(agentErrorBody(auth.code, auth.error));
       return undefined;
     }
     await deps.store.touchLastUsed(auth.grant.id, new Date(nowMs())).catch(() => undefined);
@@ -2331,7 +2337,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // ---- Agent surface (key only; never a session) ----
 
   app.get("/api/agent/v1/me", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.me");
     if (!grant) return;
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.me", outcome: "success" });
@@ -2347,7 +2353,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const agentEventsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.get("/api/agent/v1/events", agentEventsLimit, async (req, res) => {
     const action = "agent.events_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     try {
@@ -2358,7 +2364,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "agentEventsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.agentEventsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.agentEventsUnavailable, AGENT_ERROR.agentEventsUnavailable));
     }
   });
 
@@ -2371,7 +2377,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const agentPaymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.get("/api/agent/v1/payment-grant", agentPaymentGrantLimit, async (req, res) => {
     const action = "agent.payment_grant_read";
-    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     try {
@@ -2385,7 +2391,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(error.status).json({ error: error.message, code: error.code });
       }
       reportAgentFailure(res, "paymentGrantUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.paymentGrantUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.paymentGrantUnavailable, AGENT_ERROR.paymentGrantUnavailable));
     }
   });
 
@@ -2396,7 +2402,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * grant may read it, as with the MCP tool; no scope is required.
    */
   app.get("/api/agent/v1/requests", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.requests");
     if (!grant) return;
     try {
@@ -2406,7 +2412,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      noStore(res).status(503).json({ error: "Your referral requests are unavailable right now. Try again in a moment." });
+      noStore(res).status(503).json(agentErrorBody("referral_requests_unavailable", "Your referral requests are unavailable right now. Try again in a moment."));
     }
   });
 
@@ -2420,20 +2426,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * request id. An already-withdrawn retry answers 200 with no second refund.
    */
   app.post("/api/agent/v1/requests/:requestId/withdraw", withdrawLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.withdraw");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: AGENT_ERROR.withdrawScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.withdrawScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.withdrawScope, AGENT_ERROR.withdrawScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
-    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json({ error: "Withdrawing this referral request is unavailable right now. Try again in a moment." }); }
+    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json(agentErrorBody("withdraw_unavailable", "Withdrawing this referral request is unavailable right now. Try again in a moment.")); }
     if (!deps.withdrawRequest) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -2451,12 +2457,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "We could not withdraw this referral request";
       if (/not in your account/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(404).json({ error: message });
+        return noStore(res).status(404).json(agentErrorBody("request_not_found", message));
       }
       if (/no longer be withdrawn|conflicts with the current state/i.test(message)) {
         const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+        return noStore(res).status(409).json({ ...agentErrorBody("request_not_withdrawable", message), ...(currentState === undefined ? {} : { currentState }) });
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -2472,19 +2478,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * request id and message count, never a message body, name or email.
    */
   app.get("/api/agent/v1/requests/:requestId/conversation", conversationLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.conversation_read");
     if (!grant) return;
     const requestId = conversationRequestId(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const readDetail = `request ${requestId}`;
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "failure", detail: readDetail });
       reportAgentFailure(res, "conversationUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.conversationUnavailable, AGENT_ERROR.conversationUnavailable));
     };
     if (!deps.listReferralConversation || !deps.getApprovedReferralProgressStatus || !deps.getBlockedReferralRequestIds) return unavailable();
     let blocked: boolean;
@@ -2493,11 +2499,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "failure", detail: readDetail });
       reportAgentFailure(res, "conversationBlockCheckUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationBlockCheckUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.conversationBlockCheckUnavailable, AGENT_ERROR.conversationBlockCheckUnavailable));
     }
     if (blocked) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.conversationBlocked });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.conversationBlocked, AGENT_ERROR.conversationBlocked));
     }
     try {
       const messages = await deps.listReferralConversation(grant.userId, requestId);
@@ -2513,11 +2519,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/not available to you/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
-        return noStore(res).status(404).json({ error: message });
+        return noStore(res).status(404).json(agentErrorBody("conversation_not_found", message));
       }
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
-        return noStore(res).status(409).json({ error: message });
+        return noStore(res).status(409).json(agentErrorBody("conversation_not_open", message));
       }
       return unavailable();
     }
@@ -2532,37 +2538,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * request id, body length and replay flag, never message text.
    */
   app.post("/api/agent/v1/requests/:requestId/conversation", conversationLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.conversation_message_sent");
     if (!grant) return;
     const requestId = conversationRequestId(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: AGENT_ERROR.conversationScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.conversationScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.conversationScope, AGENT_ERROR.conversationScope));
     }
     const idempotencyKey = typeof req.get("Idempotency-Key") === "string" ? req.get("Idempotency-Key")!.trim() : "";
     if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "invalid idempotency key" });
-      return noStore(res).status(428).json({ error: AGENT_ERROR.conversationKey });
+      return noStore(res).status(428).json(agentErrorBody(AGENT_ERROR_CODE.conversationKey, AGENT_ERROR.conversationKey));
     }
     const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
     if (!body) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "empty message" });
-      return noStore(res).status(400).json({ error: "Write a message before sending" });
+      return noStore(res).status(400).json(agentErrorBody("message_required", "Write a message before sending"));
     }
     if (body.length > 3000) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "message too long" });
-      return noStore(res).status(400).json({ error: "Messages can be up to 3,000 characters" });
+      return noStore(res).status(400).json(agentErrorBody("message_too_long", "Messages can be up to 3,000 characters"));
     }
     const detail = (replayed: boolean) => `request ${requestId}, bodyLength ${body.length}, replayed ${replayed}`;
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "failure", detail: detail(false) });
       reportAgentFailure(res, "conversationUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.conversationUnavailable, AGENT_ERROR.conversationUnavailable));
     };
     if (!deps.getBlockedReferralRequestIds || !deps.countRecentMessagesBySender || !deps.sendReferralConversationMessage) return unavailable();
     let blocked: boolean;
@@ -2571,11 +2577,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "failure", detail: detail(false) });
       reportAgentFailure(res, "conversationBlockCheckUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationBlockCheckUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.conversationBlockCheckUnavailable, AGENT_ERROR.conversationBlockCheckUnavailable));
     }
     if (blocked) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.conversationBlocked });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.conversationBlocked, AGENT_ERROR.conversationBlocked));
     }
     let recentCount: number;
     try {
@@ -2586,7 +2592,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (recentCount >= 30) {
       setRetryAfter(res, 60);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
-      return noStore(res).status(429).json({ error: AGENT_ERROR.conversationRateLimited });
+      return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.conversationRateLimited, AGENT_ERROR.conversationRateLimited));
     }
     try {
       const result = await deps.sendReferralConversationMessage(grant.userId, requestId, body, idempotencyKey);
@@ -2604,15 +2610,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (error instanceof ReferralConversationConflictError || (error instanceof Error && error.name === "ReferralConversationConflictError")) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
-        return noStore(res).status(409).json({ error: AGENT_ERROR.conversationConflict });
+        return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.conversationConflict, AGENT_ERROR.conversationConflict));
       }
       if (/not available to you/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
-        return noStore(res).status(404).json({ error: message });
+        return noStore(res).status(404).json(agentErrorBody("conversation_not_found", message));
       }
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
-        return noStore(res).status(409).json({ error: message });
+        return noStore(res).status(409).json(agentErrorBody("conversation_not_open", message));
       }
       return unavailable();
     }
@@ -2635,22 +2641,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/claim", referrerClaimLimit, async (req, res) => {
     const action = "agent.referrer_request_claimed";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerClaimScope, AGENT_ERROR.referrerClaimScope));
     }
     const requestId = referrerClaimRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerClaimNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerClaimNotAvailable, AGENT_ERROR.referrerClaimNotAvailable));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerClaimUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerClaimUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerClaimUnavailable, AGENT_ERROR.referrerClaimUnavailable));
     };
     const referrerClaim = deps.referrerClaim;
     if (!referrerClaim || typeof referrerClaim.access !== "function" || typeof referrerClaim.isBlocked !== "function" || typeof referrerClaim.claim !== "function") return unavailable();
@@ -2662,7 +2668,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerClaimUnverified, AGENT_ERROR.referrerClaimUnverified));
     }
     let blocked: boolean;
     try {
@@ -2672,7 +2678,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (blocked) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerClaimNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerClaimNotAvailable, AGENT_ERROR.referrerClaimNotAvailable));
     }
     try {
       const result = await referrerClaim.claim(grant.userId, requestId);
@@ -2696,7 +2702,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         : null;
       if (status === null) return unavailable();
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(status).json({ error: message, currentState });
+      return noStore(res).status(status).json({ ...agentErrorBody(status === 403 ? "referrer_claim_unverified" : status === 409 ? "referrer_claim_conflict" : "referral_request_not_found", message), currentState });
     }
   });
 
@@ -2717,22 +2723,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/handoff", referrerHandoffLimit, async (req, res) => {
     const action = "agent.referrer_handoff";
-    if (!deps.enabled() || !REFER_HANDOFF_ENABLED) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !REFER_HANDOFF_ENABLED) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerHandoffScope, AGENT_ERROR.referrerHandoffScope));
     }
     const requestId = referrerHandoffRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerHandoffNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerHandoffNotAvailable, AGENT_ERROR.referrerHandoffNotAvailable));
     }
     const parsed = agentReferrerHandoffBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerHandoffInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerHandoffInvalid, AGENT_ERROR.referrerHandoffInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -2749,7 +2755,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerHandoffUnverified, AGENT_ERROR.referrerHandoffUnverified));
     }
     try {
       const result = await referrerHandoff.handoff(grant.userId, { requestId, ...parsed.data });
@@ -2825,38 +2831,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/review", referrerDecisionLimit, async (req, res) => {
     const action = "agent.referrer_review_decided";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionScope, AGENT_ERROR.referrerDecisionScope));
     }
     const requestId = referrerDecisionRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionNotAvailable, AGENT_ERROR.referrerDecisionNotAvailable));
     }
     const parsed = agentReferrerReviewBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerDecisionInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionInvalid, AGENT_ERROR.referrerDecisionInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerDecisionUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerDecisionUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionUnavailable, AGENT_ERROR.referrerDecisionUnavailable));
     };
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionUnverified, AGENT_ERROR.referrerDecisionUnverified));
       }
       if (await deps.referrerDecision.isBlocked(grant.userId, requestId)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionBlocked });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionBlocked, AGENT_ERROR.referrerDecisionBlocked));
       }
       const input = parsed.data;
       const result = await deps.referrerDecision.review(grant.userId, {
@@ -2881,38 +2887,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/one-click-review", referrerDecisionLimit, async (req, res) => {
     const action = "agent.referrer_review_decided";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionScope, AGENT_ERROR.referrerDecisionScope));
     }
     const requestId = referrerDecisionRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionNotAvailable, AGENT_ERROR.referrerDecisionNotAvailable));
     }
     const parsed = agentReferrerOneClickReviewBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerDecisionInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionInvalid, AGENT_ERROR.referrerDecisionInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerDecisionUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerDecisionUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionUnavailable, AGENT_ERROR.referrerDecisionUnavailable));
     };
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionUnverified, AGENT_ERROR.referrerDecisionUnverified));
       }
       if (await deps.referrerDecision.isBlocked(grant.userId, requestId)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerDecisionBlocked });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerDecisionBlocked, AGENT_ERROR.referrerDecisionBlocked));
       }
       const input = parsed.data;
       const result = await deps.referrerDecision.oneClickReview(grant.userId, {
@@ -2950,11 +2956,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(value);
     return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
   };
-  const prepNoteNotAvailable = (res: Response) => noStore(res).status(404).json({ error: AGENT_ERROR.prepNoteNotAvailable });
+  const prepNoteNotAvailable = (res: Response) => noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteNotAvailable, AGENT_ERROR.prepNoteNotAvailable));
 
   app.get("/api/agent/v1/requests/:requestId/prep-note", prepNoteLimit, async (req, res) => {
     const action = "agent.prep_note_read";
-    if (!prepNoteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!prepNoteOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = prepNoteRequestId(req.params.requestId);
@@ -2965,7 +2971,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "prepNoteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.prepNoteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteUnavailable, AGENT_ERROR.prepNoteUnavailable));
     };
     const prepNote = deps.prepNote;
     if (!prepNote || typeof prepNote.access !== "function" || typeof prepNote.store !== "function" || !deps.getBlockedReferralRequestIds) return unavailable();
@@ -2977,7 +2983,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteUnverified, AGENT_ERROR.prepNoteUnverified));
     }
     let blocked: boolean;
     try {
@@ -3006,12 +3012,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/prep-note", prepNoteLimit, async (req, res) => {
     const action = "agent.prep_note_sent";
-    if (!prepNoteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!prepNoteOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteScope, AGENT_ERROR.prepNoteScope));
     }
     const requestId = prepNoteRequestId(req.params.requestId);
     if (requestId === null) {
@@ -3021,12 +3027,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const parsed = insiderPrepNoteRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.prepNoteInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteInvalid, AGENT_ERROR.prepNoteInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "prepNoteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.prepNoteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteUnavailable, AGENT_ERROR.prepNoteUnavailable));
     };
     const prepNote = deps.prepNote;
     if (!prepNote || typeof prepNote.access !== "function" || typeof prepNote.store !== "function" || !deps.getBlockedReferralRequestIds) return unavailable();
@@ -3038,7 +3044,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteUnverified, AGENT_ERROR.prepNoteUnverified));
     }
     let blocked: boolean;
     try {
@@ -3064,12 +3070,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         if (error.code === "already_sent") {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-          return noStore(res).status(409).json({ error: AGENT_ERROR.prepNoteAlreadySent });
+          return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteAlreadySent, AGENT_ERROR.prepNoteAlreadySent));
         }
         if (error.code === "rate_limited") {
           setRetryAfter(res, 3600);
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.prepNoteRateLimited });
+          return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.prepNoteRateLimited, AGENT_ERROR.prepNoteRateLimited));
         }
       }
       return unavailable();
@@ -3092,34 +3098,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return Number.isSafeInteger(id) && id > 0 ? id : null;
   };
   app.post("/api/agent/v1/requests/:requestId/landed-journey", landedJourneyLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.landed_journey");
     if (!grant) return;
     const requestId = landedRequestId(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(404).json({ error: "Invalid referral reference" });
+      return noStore(res).status(404).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.landedJourneyScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.landedJourneyScope, AGENT_ERROR.landedJourneyScope));
     }
     const rawBody = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
     const suppliedId = rawBody.referralRequestId;
     if (suppliedId !== undefined && suppliedId !== requestId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const parsed = landedJourneyRequestSchema.safeParse(suppliedId === requestId ? rawBody : { ...rawBody, referralRequestId: requestId });
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", parsed.error.issues[0]?.message ?? "Invalid referral reference"));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: LANDED_JOURNEY_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("landed_journey_unavailable", LANDED_JOURNEY_UNAVAILABLE));
     };
     if (!deps.landedJourney || !deps.getBlockedReferralRequestIds) return unavailable();
     let blocked: boolean;
@@ -3130,7 +3136,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (blocked) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-      return noStore(res).status(404).json({ error: "This private request is not available" });
+      return noStore(res).status(404).json(agentErrorBody("request_not_available", "This private request is not available"));
     }
     try {
       const state = landedJourneyStateSchema.parse(await deps.landedJourney.record(grant.userId, parsed.data));
@@ -3140,11 +3146,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/not available to you/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
+        return noStore(res).status(404).json(agentErrorBody("thank_you_not_available", "This thank-you is not available to you"));
       }
       if (/marks the referral request as hired/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
-        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the referral request as hired" });
+        return noStore(res).status(409).json(agentErrorBody("thank_you_not_open", "A thank-you opens once your referrer marks the referral request as hired"));
       }
       return unavailable();
     }
@@ -3159,19 +3165,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   const progressLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.post("/api/agent/v1/requests/:requestId/progress", progressLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.progress");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail: AGENT_ERROR.progressScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.progressScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.progressScope, AGENT_ERROR.progressScope));
     }
     const rawId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawId) ? Number(rawId) : NaN;
     const statusInput: unknown = req.body?.status;
     const badInput = (detail: string, message: string) => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
-      return noStore(res).status(400).json({ error: message });
+      return noStore(res).status(400).json(agentErrorBody("invalid_progress_input", message));
     };
     if (!Number.isSafeInteger(requestId) || requestId <= 0 || !isReferralProgressUpdateStatus(statusInput)) {
       return badInput("invalid progress input", "Choose a real referral progress milestone");
@@ -3182,12 +3188,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return badInput(`request ${requestId} ${status}`, REFERENCE_ID_ERROR);
     }
     const detail = `request ${requestId} ${status}`;
-    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json({ error: "Referral progress updates are unavailable right now" }); }
+    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json(agentErrorBody("progress_unavailable", "Referral progress updates are unavailable right now")); }
     try {
       const blocked = await (deps.getBlockedRequestIds ?? defaultGetBlockedRequestIds)(grant.userId, [requestId]);
       if (blocked.has(requestId)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "This private request is not available" });
+        return noStore(res).status(404).json(agentErrorBody("request_not_available", "This private request is not available"));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
@@ -3210,11 +3216,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (/only available after the referral is accepted|not available to you/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
-        return noStore(res).status(403).json({ error: message });
+        return noStore(res).status(403).json(agentErrorBody("request_not_available", message));
       }
       const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
-      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+      return noStore(res).status(409).json({ ...agentErrorBody("progress_conflict", message), ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
@@ -3233,7 +3239,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
 
   app.get("/api/agent/v1/requests/:requestId/outcomes", outcomeLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (!outcomesOn()) return outcomeFail(res, 404, { error: "not_available" });
     const grant = await agentGuard(req, res, "agent.outcome");
     if (!grant) return;
@@ -3266,13 +3272,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.put("/api/agent/v1/requests/:requestId/outcomes", outcomeLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (!outcomesOn()) return outcomeFail(res, 404, { error: "not_available" });
     const grant = await agentGuard(req, res, "agent.outcome");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: AGENT_ERROR.outcomeScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.outcomeScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.outcomeScope, AGENT_ERROR.outcomeScope));
     }
     const requestId = outcomeRequestId(req);
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
@@ -3288,7 +3294,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const detail = `request ${requestId} ${input.value ?? "cleared"}`;
     if (input.shareWithPartner || input.includeInCompanyCounts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: `${detail} sharing refused` });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.outcomeSharing });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.outcomeSharing, AGENT_ERROR.outcomeSharing));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "failure", detail });
@@ -3327,20 +3333,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * detail names only the request id.
    */
   app.post("/api/agent/v1/requests/:requestId/reconfirm", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.reconfirm");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "denied", detail: AGENT_ERROR.confirmScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.confirmScope, AGENT_ERROR.confirmScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
-    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json({ error: "Confirming this referral request is unavailable right now. Try again in a moment." }); }
+    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json(agentErrorBody("confirm_referred_unavailable", "Confirming this referral request is unavailable right now. Try again in a moment.")); }
     if (!deps.reconfirmRequest) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -3357,7 +3363,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof AskReconfirmError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(error.reason === "missing" ? 404 : 409).json({ error: error.message });
+        return noStore(res).status(error.reason === "missing" ? 404 : 409).json(agentErrorBody(error.reason === "missing" ? "request_not_found" : error.reason === "disabled" ? "reconfirm_not_available" : "reconfirm_conflict", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -3375,24 +3381,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * Audit detail names only the request id and the confirmed/replayed booleans.
    */
   app.post("/api/agent/v1/requests/:requestId/confirm-referred", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.confirm_referred");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmReferredScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.confirmReferredScope, AGENT_ERROR.confirmReferredScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     if (!referredActionsOn()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
       return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
     }
-    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json({ error: "Confirming this referral email is unavailable right now. Try again in a moment." }); }
+    const unavailable = () => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json(agentErrorBody("confirm_referred_email_unavailable", "Confirming this referral email is unavailable right now. Try again in a moment.")); }
     if (!deps.confirmReferredRequest) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -3410,11 +3416,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (/not in your account|not found|no longer exists/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(404).json({ error: message });
+        return noStore(res).status(404).json(agentErrorBody("request_not_found", message));
       }
       const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
-      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+      return noStore(res).status(409).json({ ...agentErrorBody("confirm_referred_conflict", message), ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
@@ -3427,18 +3433,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const extendDeadlineLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.post("/api/agent/v1/requests/:requestId/extend-referred-deadline", extendDeadlineLimit, async (req, res) => {
     const action = "agent.referrer_request_deadline_extended";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.extendDeadlineScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineScope, AGENT_ERROR.extendDeadlineScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d{0,9}$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
     if (!Number.isSafeInteger(requestId) || requestId <= 0 || requestId > 2_147_483_647) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineNotAvailable, AGENT_ERROR.extendDeadlineNotAvailable));
     }
     if (!referredActionsOn()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
@@ -3447,7 +3453,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "extendDeadlineUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.extendDeadlineUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineUnavailable, AGENT_ERROR.extendDeadlineUnavailable));
     };
     const dep = deps.referrerExtendDeadline;
     if (!dep) return unavailable();
@@ -3455,11 +3461,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await dep.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.extendDeadlineUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineUnverified, AGENT_ERROR.extendDeadlineUnverified));
       }
       if (await dep.isBlocked(grant.userId, requestId)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineNotAvailable, AGENT_ERROR.extendDeadlineNotAvailable));
       }
       const result = await dep.extend(grant.userId, requestId, nowMs());
       const view = agentExtendReferredDeadlineResponseSchema.parse({ extended: result.extended === true, replayed: result.replayed === true });
@@ -3469,7 +3475,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/not in your account|not found|no longer exists/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.extendDeadlineNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.extendDeadlineNotAvailable, AGENT_ERROR.extendDeadlineNotAvailable));
       }
       const stateOf = (value: unknown) => {
         if (typeof value !== "object" || value === null) return undefined;
@@ -3504,24 +3510,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * steppedBack/reason values.
    */
   app.post("/api/agent/v1/requests/:requestId/step-back", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.referrer_step_back");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: AGENT_ERROR.referrerStepBackScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerStepBackScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerStepBackScope, AGENT_ERROR.referrerStepBackScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
     if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     if (!referredActionsOn()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
       return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
     }
-    const unavailable = () => { reportAgentFailure(res, "referrerStepBackUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.referrerStepBackUnavailable }); }
+    const unavailable = () => { reportAgentFailure(res, "referrerStepBackUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerStepBackUnavailable, AGENT_ERROR.referrerStepBackUnavailable)); }
     if (!deps.stepBackRequest) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -3539,13 +3545,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (/not in your account|not found|no longer exists/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(404).json({ error: message });
+        return noStore(res).status(404).json(agentErrorBody("request_not_found", message));
       }
       const hasCurrentState = typeof error === "object" && error !== null && "currentState" in error;
       if (hasCurrentState) {
         const currentState = (error as { currentState: unknown }).currentState;
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+        return noStore(res).status(409).json({ ...agentErrorBody("referrer_step_back_conflict", message), ...(currentState === undefined ? {} : { currentState }) });
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
@@ -3566,8 +3572,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * 404 like the other switched-off agent routes. Audit detail is the request id only.
    */
   app.get("/api/agent/v1/requests/:requestId/pre-accept-question", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!clarificationOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!clarificationOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.clarify_read");
     if (!grant) return;
     const rawRequestId = req.params.requestId ?? "";
@@ -3629,13 +3635,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/requests/:requestId/pre-accept-question", agentActLimit, async (req, res) => {
     const action = "agent.clarify_ask";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (!clarificationOn()) return clarificationFail(res, 404, "not_available_yet");
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.clarifyAskScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.clarifyAskScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.clarifyAskScope, AGENT_ERROR.clarifyAskScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
@@ -3651,7 +3657,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const unavailable = (): Response => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "clarifyAskUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.clarifyAskUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.clarifyAskUnavailable, AGENT_ERROR.clarifyAskUnavailable));
     };
     const storeUnavailable = (): Response => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
@@ -3666,7 +3672,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.clarifyAskUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.clarifyAskUnverified, AGENT_ERROR.clarifyAskUnverified));
     }
     let result: PreAcceptQuestionMutationStoreResult;
     try {
@@ -3699,13 +3705,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * request id only and never the reply or question text.
    */
   app.post("/api/agent/v1/requests/:requestId/pre-accept-question/reply", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (!clarificationOn()) return clarificationFail(res, 404, "not_available_yet");
     const grant = await agentGuard(req, res, "agent.clarify_reply");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.clarify_reply", outcome: "denied", detail: AGENT_ERROR.confirmScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.confirmScope, AGENT_ERROR.confirmScope));
     }
     const rawRequestId = req.params.requestId ?? "";
     const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
@@ -3767,17 +3773,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(409).json({ code: error.code, error: error.message, ...(error.currentCost ? { currentCost: error.currentCost } : {}) });
     }
     reportAgentFailure(res, "interestUnavailable");
-    return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
   };
 
   app.get("/api/agent/v1/interests", interestLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.interests");
     if (!grant) return;
     if (!deps.openReferralInterests) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interests", outcome: "failure" });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const inbox = openReferralSeekerInboxSchema.parse(await deps.openReferralInterests.inbox(grant.userId));
@@ -3790,25 +3796,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/interests/:interestRef/quote", interestLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.interest_quote");
     if (!grant) return;
     const ref = interestRefOf(req);
     if (!ref) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: "invalid interest reference" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.interestNotFound, AGENT_ERROR.interestNotFound));
     }
     if (!deps.openReferralInterests) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "failure", detail: `interest ${ref}` });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const inbox = openReferralSeekerInboxSchema.parse(await deps.openReferralInterests.inbox(grant.userId));
       const interest = inbox.interests.find(item => item.interestRef === ref);
       if (!interest) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: `interest ${ref}` });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.interestNotFound, AGENT_ERROR.interestNotFound));
       }
       if (interest.state !== "open") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: `interest ${ref}` });
@@ -3824,34 +3830,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "failure", detail: `interest ${ref}` });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
   });
 
   app.post("/api/agent/v1/interests/:interestRef/decision", interestLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.interest_decision");
     if (!grant) return;
     const ref = interestRefOf(req);
     if (!ref) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_decision", outcome: "denied", detail: "invalid interest reference" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.interestNotFound, AGENT_ERROR.interestNotFound));
     }
     const parsed = openReferralDecisionInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_decision", outcome: "denied", detail: "invalid decision" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your choices and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_interest_decision", parsed.error.issues[0]?.message ?? "Check your choices and try again."));
     }
     const input = parsed.data;
     const action = input.decision === "accept" ? "agent.interest_accepted" : "agent.interest_declined";
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.interestScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.interestScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.interestScope, AGENT_ERROR.interestScope));
     }
     if (!deps.openReferralInterests) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `interest ${ref}` });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     const interests = deps.openReferralInterests;
     if (input.decision === "accept") {
@@ -3866,7 +3872,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         const interest = inbox.interests.find(item => item.interestRef === ref);
         if (!interest) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `interest ${ref}` });
-          return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+          return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.interestNotFound, AGENT_ERROR.interestNotFound));
         }
         if (interest.state !== "open") {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `interest ${ref}` });
@@ -3876,7 +3882,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         const cost = Number(quote.cost ?? 0);
         if (cost > grant.maxCreditsPerAsk) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
-          return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+          return noStore(res).status(400).json({ ...agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit), cost, limit: grant.maxCreditsPerAsk });
         }
         const [asksToday, creditsDay, creditsWeek] = await Promise.all([
           deps.store.countDraftsSince(grant.id, new Date(nowMs() - DAY_MS)),
@@ -3885,11 +3891,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         ]);
         if (asksToday >= grant.maxAsksPerDay) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+          return noStore(res).status(429).json({ ...agentErrorBody(AGENT_ERROR_CODE.askLimit, AGENT_ERROR.askLimit), limit: grant.maxAsksPerDay });
         }
         if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+          return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit));
         }
       } catch (error) {
         if (error instanceof OpenReferralInterestError) {
@@ -3898,7 +3904,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `interest ${ref}` });
         reportAgentFailure(res, "interestUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
       }
     }
     try {
@@ -3941,18 +3947,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (error.code === "company_unavailable") return noStore(res).status(404).json({ code: error.code, error: error.message });
     }
     reportAgentFailure(res, "interestUnavailable");
-    return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
   };
   const openReferralsFailureDetail = (error: unknown) => (error instanceof OpenReferralsError ? error.code : "storage_unavailable");
 
   app.get("/api/agent/v1/open-referrals", openReferralsLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.open_referrals_state");
     if (!grant) return;
     if (!deps.openReferrals) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: "failure", detail: "storage_unavailable" });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.state(grant.userId));
@@ -3966,7 +3972,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/open-referrals/options", openReferralsLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.open_referrals_options");
     if (!grant) return;
     const parsed = openReferralOptionsQuerySchema.safeParse(req.query);
@@ -3977,7 +3983,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.openReferrals) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "failure", detail: "storage_unavailable" });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const options = openReferralOptionsSchema.parse(await deps.openReferrals.options({ userId: grant.userId, query: parsed.data }));
@@ -3991,7 +3997,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/open-referrals/preview", openReferralsLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.open_referrals_preview");
     if (!grant) return;
     const parsed = openReferralPreviewInputSchema.safeParse(req.body);
@@ -4002,7 +4008,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.openReferrals) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "failure", detail: "storage_unavailable" });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const preview = openReferralPreviewSchema.parse(await deps.openReferrals.preview(grant.userId, parsed.data));
@@ -4016,12 +4022,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/open-referrals/consent", openReferralsLimit, async (req, res) => {
-    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.open_referrals_consent");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: AGENT_ERROR.openReferralsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.openReferralsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.openReferralsScope, AGENT_ERROR.openReferralsScope));
     }
     const parsed = openReferralConsentInputSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -4039,7 +4045,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.openReferrals) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "failure", detail: "storage_unavailable" });
       reportAgentFailure(res, "interestUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.interestUnavailable, AGENT_ERROR.interestUnavailable));
     }
     try {
       const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.consent(grant.userId, input));
@@ -4063,7 +4069,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const openReferralsReferrerOn = () => deps.openReferralsReferrer?.enabled?.() ?? OPEN_TO_REFERRALS_ENABLED;
   const openReferralsReferrerLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const OPEN_REFERRALS_REFERRER_VERIFY = "Verify your work email to see open referrals.";
-  const openReferralsReferrerUnavailable = (res: Response) => { reportAgentFailure(res, "openReferralsReferrerUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.openReferralsReferrerUnavailable }); }
+  const openReferralsReferrerUnavailable = (res: Response) => { reportAgentFailure(res, "openReferralsReferrerUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.openReferralsReferrerUnavailable, AGENT_ERROR.openReferralsReferrerUnavailable)); }
   /** The grant owner's own verified work email, checked before any card, role or interest read. False means the response is sent. */
   const openReferralsReferrerAllowed = async (grant: GrantRow, res: Response, action: string): Promise<boolean> => {
     if (!deps.openReferralsReferrer) {
@@ -4075,7 +4081,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await deps.openReferralsReferrer.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "verify_work_email" });
-        noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+        noStore(res).status(403).json(agentErrorBody("open_referrals_referrer_verify", OPEN_REFERRALS_REFERRER_VERIFY));
         return false;
       }
       return true;
@@ -4088,24 +4094,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/open-referrals/referrer/cards", openReferralsReferrerLimit, async (req, res) => {
     const action = "agent.open_referrals_referrer_cards";
-    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!await openReferralsReferrerAllowed(grant, res, action)) return;
     const parsed = openReferralCardsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Use the card list link from this page." });
+      return noStore(res).status(400).json(agentErrorBody("card_list_link_required", "Use the card list link from this page."));
     }
     try {
       const result = await deps.openReferralsReferrer!.cards(grant.userId, parsed.data);
       if (result.state === "denied") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "denied" });
-        return noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+        return noStore(res).status(403).json(agentErrorBody("open_referrals_referrer_verify", OPEN_REFERRALS_REFERRER_VERIFY));
       }
       if (result.state === "invalid_cursor") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid_cursor" });
-        return noStore(res).status(400).json({ error: "This list changed. Refresh it to see candidates." });
+        return noStore(res).status(400).json(agentErrorBody("candidate_list_changed", "This list changed. Refresh it to see candidates."));
       }
       const body = openReferralReferrerCardsSchema.parse(result.response);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `cards ${body.cards.length}` });
@@ -4118,20 +4124,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/open-referrals/referrer/roles", openReferralsReferrerLimit, async (req, res) => {
     const action = "agent.open_referrals_referrer_roles";
-    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!await openReferralsReferrerAllowed(grant, res, action)) return;
     const parsed = openReferralRolesQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Search open roles with a shorter term." });
+      return noStore(res).status(400).json(agentErrorBody("search_term_too_long", "Search open roles with a shorter term."));
     }
     try {
       const result = await deps.openReferralsReferrer!.roles(grant.userId, parsed.data);
       if (result.state === "denied") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "denied" });
-        return noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+        return noStore(res).status(403).json(agentErrorBody("open_referrals_referrer_verify", OPEN_REFERRALS_REFERRER_VERIFY));
       }
       const body = openReferralReferrerRolesSchema.parse(result.response);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `roles ${body.roles.length} page ${body.page}` });
@@ -4144,18 +4150,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/open-referrals/referrer/interests", openReferralsReferrerLimit, async (req, res) => {
     const action = "agent.open_referrals_referrer_interest";
-    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.openReferralsReferrerScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.openReferralsReferrerScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.openReferralsReferrerScope, AGENT_ERROR.openReferralsReferrerScope));
     }
     if (!await openReferralsReferrerAllowed(grant, res, action)) return;
     const parsed = openReferralInterestInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Choose one open role and try again." });
+      return noStore(res).status(400).json(agentErrorBody("role_required", "Choose one open role and try again."));
     }
     try {
       const result = await deps.openReferralsReferrer!.createInterest(grant.userId, parsed.data);
@@ -4168,21 +4174,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         case "denied":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This card is no longer available. Refresh the list." });
+          return noStore(res).status(409).json(agentErrorBody("card_not_available", "This card is no longer available. Refresh the list."));
         case "idempotency_conflict":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This action conflicts with an earlier one. Refresh and try again." });
+          return noStore(res).status(409).json(agentErrorBody("action_conflict", "This action conflicts with an earlier one. Refresh and try again."));
         case "quota_exhausted":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(429).json({
-            error: `You reached this week's limit of ${OPEN_REFERRAL_LIMITS.interestsPerWeek} interests. Try again next week.`,
-          });
+          return noStore(res).status(429).json(agentErrorBody("open_referrals_weekly_limit", `You reached this week's limit of ${OPEN_REFERRAL_LIMITS.interestsPerWeek} interests. Try again next week.`));
         case "pair_exists":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "You already have an open interest with this candidate." });
+          return noStore(res).status(409).json(agentErrorBody("interest_already_open", "You already have an open interest with this candidate."));
         case "role_unavailable":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This role is no longer open at your company. Pick another role." });
+          return noStore(res).status(409).json(agentErrorBody("role_not_open", "This role is no longer open at your company. Pick another role."));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
@@ -4198,11 +4202,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // the profile snapshot, excluded company slugs or note text.
   const referrerSearchVisibilityOn = () => deps.referrerSearchVisibility?.enabled?.() ?? REFERRER_SEARCH_ENABLED;
   const referrerSearchVisibilityLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
-  const referrerSearchVisibilityUnavailable = (res: Response) => { reportAgentFailure(res, "referrerSearchVisibilityUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable }); }
+  const referrerSearchVisibilityUnavailable = (res: Response) => { reportAgentFailure(res, "referrerSearchVisibilityUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchVisibilityUnavailable, AGENT_ERROR.referrerSearchVisibilityUnavailable)); }
 
   app.get("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
     const action = "agent.referrer_search_visibility_read";
-    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerSearchVisibility) {
@@ -4226,17 +4230,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.put("/api/agent/v1/referrer-search/visibility", referrerSearchVisibilityLimit, async (req, res) => {
     const action = "agent.referrer_search_visibility_update";
-    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchVisibilityOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchVisibilityScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchVisibilityScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchVisibilityScope, AGENT_ERROR.referrerSearchVisibilityScope));
     }
     const parsed = referrerSearchVisibilityInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check what is shown and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referrer_search_visibility", parsed.error.issues[0]?.message ?? "Check what is shown and try again."));
     }
     if (!deps.referrerSearchVisibility) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
@@ -4253,10 +4257,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         case "conflict":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "conflict" });
-          return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSearchVisibilityConflict });
+          return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchVisibilityConflict, AGENT_ERROR.referrerSearchVisibilityConflict));
         case "invalid":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-          return noStore(res).status(400).json({ error: result.error });
+          return noStore(res).status(400).json(agentErrorBody("invalid_referrer_search_visibility", result.error));
         default: {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
           return referrerSearchVisibilityUnavailable(res);
@@ -4279,11 +4283,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const referrerSearchOn = () => deps.referrerSearch?.enabled?.() ?? REFERRER_SEARCH_ENABLED;
   const referrerSearchReadLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referrerSearchWriteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
-  const referrerSearchUnavailable = (res: Response) => { reportAgentFailure(res, "referrerSearchUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSearchUnavailable }); }
+  const referrerSearchUnavailable = (res: Response) => { reportAgentFailure(res, "referrerSearchUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnavailable, AGENT_ERROR.referrerSearchUnavailable)); }
 
   app.get("/api/agent/v1/referrer-search/candidates", referrerSearchReadLimit, async (req, res) => {
     const action = "agent.referrer_search_candidates";
-    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerSearch) {
@@ -4293,22 +4297,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const parsed = parseReferrerSearchQuery(req.query);
     if (!parsed) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSearchInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchInvalid, AGENT_ERROR.referrerSearchInvalid));
     }
     try {
       const access = await deps.referrerSearch.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnverified, AGENT_ERROR.referrerSearchUnverified));
       }
       const result = await deps.referrerSearch.search(grant.userId, parsed);
       if (result.state === "denied") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchNotEligible, AGENT_ERROR.referrerSearchNotEligible));
       }
       if (result.state === "invalid_cursor") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSearchInvalid });
+        return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchInvalid, AGENT_ERROR.referrerSearchInvalid));
       }
       if (result.state === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -4325,7 +4329,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer-search/aggregate", referrerSearchReadLimit, async (req, res) => {
     const action = "agent.referrer_search_aggregate";
-    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerSearch) {
@@ -4336,12 +4340,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await deps.referrerSearch.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnverified, AGENT_ERROR.referrerSearchUnverified));
       }
       const result = await deps.referrerSearch.aggregate(grant.userId);
       if (result.state === "denied") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchNotEligible, AGENT_ERROR.referrerSearchNotEligible));
       }
       if (result.state === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -4358,7 +4362,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer-search/interests", referrerSearchReadLimit, async (req, res) => {
     const action = "agent.referrer_search_interests";
-    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerSearch) {
@@ -4369,12 +4373,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await deps.referrerSearch.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnverified, AGENT_ERROR.referrerSearchUnverified));
       }
       const result = await deps.referrerSearch.listInterests(grant.userId);
       if (result.state === "denied") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchNotEligible, AGENT_ERROR.referrerSearchNotEligible));
       }
       if (result.state === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -4391,17 +4395,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/referrer-search/interests", referrerSearchWriteLimit, async (req, res) => {
     const action = "agent.referrer_search_interest_sent";
-    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchScope, AGENT_ERROR.referrerSearchScope));
     }
     const parsed = referrerSearchSendInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Choose one job and add a short note." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referrer_search_interest", parsed.error.issues[0]?.message ?? "Choose one job and add a short note."));
     }
     if (!deps.referrerSearch) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -4411,7 +4415,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await deps.referrerSearch.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnverified, AGENT_ERROR.referrerSearchUnverified));
       }
       const result = await deps.referrerSearch.sendInterest(grant.userId, parsed.data);
       switch (result.state) {
@@ -4423,22 +4427,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         case "conflict":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This action conflicts with an earlier one. Refresh and try again." });
+          return noStore(res).status(409).json(agentErrorBody("action_conflict", "This action conflicts with an earlier one. Refresh and try again."));
         case "pair_exists":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "You already have a live interest with this candidate." });
+          return noStore(res).status(409).json(agentErrorBody("interest_already_live", "You already have a live interest with this candidate."));
         case "declined_recently":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This candidate declined your interest before. Try someone else." });
+          return noStore(res).status(409).json(agentErrorBody("candidate_previously_declined", "This candidate declined your interest before. Try someone else."));
         case "job_unavailable":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "That job is not open at your company. Pick another role." });
+          return noStore(res).status(409).json(agentErrorBody("job_not_open", "That job is not open at your company. Pick another role."));
         case "quota_exhausted":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).set("Retry-After", "3600").status(429).json({ error: AGENT_ERROR.referrerSearchRateLimited });
+          return noStore(res).set("Retry-After", "3600").status(429).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchRateLimited, AGENT_ERROR.referrerSearchRateLimited));
         case "denied":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+          return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchNotEligible, AGENT_ERROR.referrerSearchNotEligible));
         case "unavailable":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: result.state });
           return referrerSearchUnavailable(res);
@@ -4451,22 +4455,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/referrer-search/interests/:interestRef/withdraw", referrerSearchWriteLimit, async (req, res) => {
     const action = "agent.referrer_search_interest_withdrawn";
-    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerSearchOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSearchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchScope, AGENT_ERROR.referrerSearchScope));
     }
     const parsed = referrerSearchWithdrawInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "This withdrawal link is invalid. Refresh and try again." });
+      return noStore(res).status(400).json(agentErrorBody("withdrawal_link_invalid", "This withdrawal link is invalid. Refresh and try again."));
     }
     const interestRef = z.uuid().safeParse(req.params.interestRef);
     if (!interestRef.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid interest reference" });
-      return noStore(res).status(404).json({ error: "This interest was not found." });
+      return noStore(res).status(404).json(agentErrorBody("interest_not_found", "This interest was not found."));
     }
     if (!deps.referrerSearch) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -4476,7 +4480,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const access = await deps.referrerSearch.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchUnverified, AGENT_ERROR.referrerSearchUnverified));
       }
       const result = await deps.referrerSearch.withdrawInterest(grant.userId, interestRef.data, parsed.data.idempotencyKey);
       switch (result.state) {
@@ -4488,13 +4492,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         case "conflict":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(409).json({ error: "This interest cannot be withdrawn now." });
+          return noStore(res).status(409).json(agentErrorBody("interest_not_withdrawable", "This interest cannot be withdrawn now."));
         case "not_found":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(404).json({ error: "This interest was not found." });
+          return noStore(res).status(404).json(agentErrorBody("interest_not_found", "This interest was not found."));
         case "denied":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
-          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSearchNotEligible });
+          return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSearchNotEligible, AGENT_ERROR.referrerSearchNotEligible));
         case "unavailable":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: result.state });
           return referrerSearchUnavailable(res);
@@ -4512,12 +4516,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // before identity, body or store work. The audit detail names only the outcome and the changed setting
   // keys, never a value.
   const referrerPreferencesLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
-  const referrerPreferencesUnavailable = (res: Response) => { reportAgentFailure(res, "referrerPreferencesUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreferencesUnavailable }); }
+  const referrerPreferencesUnavailable = (res: Response) => { reportAgentFailure(res, "referrerPreferencesUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreferencesUnavailable, AGENT_ERROR.referrerPreferencesUnavailable)); }
   const REFERRER_PREFERENCE_KEYS = ["referralCapacity", "preferAreas", "preferLevels", "referrerVisibility", "notifyNewAsk", "notifyDigest", "paused"] as const;
 
   app.get("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
     const action = "agent.referrer_preferences_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerPreferences) {
@@ -4541,17 +4545,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.put("/api/agent/v1/referrer-preferences", referrerPreferencesLimit, async (req, res) => {
     const action = "agent.referrer_preferences_update";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerPreferencesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreferencesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreferencesScope, AGENT_ERROR.referrerPreferencesScope));
     }
     const parsed = agentReferrerPreferencesPatchSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your referral settings and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referrer_preferences", parsed.error.issues[0]?.message ?? "Check your referral settings and try again."));
     }
     if (!deps.referrerPreferences) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
@@ -4582,13 +4586,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/home", referrerHomeLimit, async (req, res) => {
     const action = "agent.referrer_home_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerHome) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerHomeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerHomeUnavailable, AGENT_ERROR.referrerHomeUnavailable));
     }
     try {
       const home = await deps.referrerHome.load(grant.userId);
@@ -4598,7 +4602,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerHomeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerHomeUnavailable, AGENT_ERROR.referrerHomeUnavailable));
     }
   });
 
@@ -4613,13 +4617,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/access", referrerAccessLimit, async (req, res) => {
     const action = "agent.referrer_access_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerAccess) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAccessUnavailable, AGENT_ERROR.referrerAccessUnavailable));
     }
     try {
       const verdict = agentReferrerAccessResponseSchema.parse(await deps.referrerAccess.load(grant.userId));
@@ -4628,7 +4632,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAccessUnavailable, AGENT_ERROR.referrerAccessUnavailable));
     }
   });
 
@@ -4643,19 +4647,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer-impact/me", referrerImpactMeLimit, async (req, res) => {
     const action = "agent.referrer_impact_me_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerImpactMe) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerImpactMeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactMeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactMeUnavailable, AGENT_ERROR.referrerImpactMeUnavailable));
     }
     try {
       const access = await deps.referrerImpactMe.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactMeUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactMeUnverified, AGENT_ERROR.referrerImpactMeUnverified));
       }
       const summary = await deps.referrerImpactMe.load(grant.userId);
       const view = agentReferrerImpactMeResponseSchema.parse({ summary });
@@ -4664,7 +4668,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerImpactMeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactMeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactMeUnavailable, AGENT_ERROR.referrerImpactMeUnavailable));
     }
   });
 
@@ -4678,19 +4682,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/impact-summary", referrerImpactSummaryLimit, async (req, res) => {
     const action = "agent.referrer_impact_summary_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerImpactSummary) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerImpactUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactUnavailable, AGENT_ERROR.referrerImpactUnavailable));
     }
     try {
       const access = await deps.referrerImpactSummary.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactUnverified, AGENT_ERROR.referrerImpactUnverified));
       }
       const summary = agentReferrerImpactSummaryResponseSchema.parse(await deps.referrerImpactSummary.load(grant.userId));
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -4698,7 +4702,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerImpactUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerImpactUnavailable, AGENT_ERROR.referrerImpactUnavailable));
     }
   });
 
@@ -4715,25 +4719,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/inbox", referrerInboxLimit, async (req, res) => {
     const action = "agent.referrer_inbox_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const rawScope = req.query.scope;
     const parsedScope = referrerInboxScopeSchema.safeParse(rawScope === undefined ? "new" : rawScope);
     if (!parsedScope.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerInboxScope });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerInboxScope, AGENT_ERROR.referrerInboxScope));
     }
     if (!deps.referrerInbox) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerInboxUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerInboxUnavailable, AGENT_ERROR.referrerInboxUnavailable));
     }
     try {
       const access = await deps.referrerInbox.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerInboxUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerInboxUnverified, AGENT_ERROR.referrerInboxUnverified));
       }
       const inbox = agentReferrerInboxResponseSchema.parse(await deps.referrerInbox.load(grant.userId, parsedScope.data));
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -4741,7 +4745,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerInboxUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerInboxUnavailable, AGENT_ERROR.referrerInboxUnavailable));
     }
   });
 
@@ -4757,25 +4761,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/colleague-invite", referrerColleagueInviteLimit, async (req, res) => {
     const action = "agent.referrer_colleague_invite_read";
-    if (!deps.enabled() || !referrerColleagueInviteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerColleagueInviteOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerColleagueInvite) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerColleagueInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerColleagueInviteUnavailable, AGENT_ERROR.referrerColleagueInviteUnavailable));
     }
     try {
       const access = await deps.referrerColleagueInvite.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerColleagueInviteUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerColleagueInviteUnverified, AGENT_ERROR.referrerColleagueInviteUnverified));
       }
       const invite = colleagueInviteResponseSchema.parse(await deps.referrerColleagueInvite.load(grant.userId));
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(invite);
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerColleagueInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerColleagueInviteUnavailable, AGENT_ERROR.referrerColleagueInviteUnavailable));
     }
   });
 
@@ -4795,29 +4799,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/save", agentActLimit, async (req, res) => {
     const action = "agent.request_saved";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSaveScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveScope, AGENT_ERROR.referrerSaveScope));
     }
     const requestId = referrerSaveRequestId(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveInvalid, AGENT_ERROR.referrerSaveInvalid));
     }
     const parsed = agentReferrerSaveRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} invalid body` });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveInvalid, AGENT_ERROR.referrerSaveInvalid));
     }
     const saved = parsed.data.saved;
     const detail = `request ${requestId} saved=${saved}`;
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "referrerSaveUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveUnavailable, AGENT_ERROR.referrerSaveUnavailable));
     };
     if (!deps.saveReferralRequest || !deps.getBlockedReferralRequestIds) return unavailable();
     let blocked: boolean;
@@ -4828,7 +4832,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (blocked) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveNotAvailable, AGENT_ERROR.referrerSaveNotAvailable));
     }
     try {
       const result = agentReferrerSaveResultSchema.parse(await deps.saveReferralRequest(grant.userId, requestId, saved));
@@ -4838,15 +4842,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/verify your work email before saving referrals/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveUnverified, AGENT_ERROR.referrerSaveUnverified));
       }
       if (/no longer available to save/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+        return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveNotAvailable, AGENT_ERROR.referrerSaveNotAvailable));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "referrerSaveUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSaveUnavailable, AGENT_ERROR.referrerSaveUnavailable));
     }
   });
 
@@ -4859,34 +4863,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/referrer/availability/open", referrerAvailabilityLimit, async (req, res) => {
     const action = "agent.referrer_availability_opened";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerAvailabilityScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilityScope, AGENT_ERROR.referrerAvailabilityScope));
     }
     const parsed = agentReferrerAvailabilityRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid slot count" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerAvailabilitySlots });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilitySlots, AGENT_ERROR.referrerAvailabilitySlots));
     }
     const availabilityDep = deps.referrerAvailability;
     if (!availabilityDep) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerAvailabilityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilityUnavailable, AGENT_ERROR.referrerAvailabilityUnavailable));
     }
     try {
       const access = await availabilityDep.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilityUnverified, AGENT_ERROR.referrerAvailabilityUnverified));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerAvailabilityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilityUnavailable, AGENT_ERROR.referrerAvailabilityUnavailable));
     }
     try {
       const result = await availabilityDep.open(grant.userId, parsed.data.slotCount === undefined ? {} : { slotCount: parsed.data.slotCount });
@@ -4911,15 +4915,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/verify your company email/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: message });
+        return noStore(res).status(403).json(agentErrorBody("referrer_availability_unverified", message));
       }
       if (!message || /database|unavailable|timed? ?out|econn|connection|network/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "referrerAvailabilityUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAvailabilityUnavailable, AGENT_ERROR.referrerAvailabilityUnavailable));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(409).json({ error: message });
+      return noStore(res).status(409).json(agentErrorBody("referrer_availability_conflict", message));
     }
   });
 
@@ -4935,19 +4939,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
   };
   const jobAlertsError = (res: Response, error: unknown, fallback: string): Response => {
-    if (error instanceof SeekerJobAlertsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    if (error instanceof SeekerJobAlertsStoreError) return noStore(res).status(error.status).json(agentErrorBody("job_alert_error", error.message));
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: fallback });
+    return noStore(res).status(503).json(agentErrorBody("job_alerts_unavailable", fallback));
   };
 
   app.get("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
-    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.job_alerts_list");
     if (!grant) return;
     if (!deps.jobAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your saved job searches." });
+      return noStore(res).status(503).json(agentErrorBody("saved_searches_unavailable", "We could not load your saved job searches."));
     }
     try {
       const alerts = await deps.jobAlerts.list(grant.userId);
@@ -4961,22 +4965,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
-    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.job_alert_create");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: AGENT_ERROR.alertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.alertsScope, AGENT_ERROR.alertsScope));
     }
     const parsed = savedJobAlertInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check the job search and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_job_search", "Check the job search and try again."));
     }
     if (!deps.jobAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save this alert." });
+      return noStore(res).status(503).json(agentErrorBody("alert_save_unavailable", "We could not save this alert."));
     }
     try {
       const result = await deps.jobAlerts.create(grant.userId, parsed.data);
@@ -4991,27 +4995,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.patch("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
-    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.job_alert_update");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: AGENT_ERROR.alertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.alertsScope, AGENT_ERROR.alertsScope));
     }
     const alertId = alertIdOf(req);
     if (alertId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: "invalid saved search" });
-      return noStore(res).status(400).json({ error: "Invalid saved search." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_saved_search", "Invalid saved search."));
     }
     const body = savedJobAlertPauseInputSchema.safeParse(req.body);
     if (!body.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
-      return noStore(res).status(400).json({ error: "Choose pause or resume for this saved search." });
+      return noStore(res).status(400).json(agentErrorBody("saved_search_action_required", "Choose pause or resume for this saved search."));
     }
     if (!deps.jobAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "failure", detail: `alert ${alertId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not update this alert." });
+      return noStore(res).status(503).json(agentErrorBody("alert_update_unavailable", "We could not update this alert."));
     }
     try {
       const alert = await deps.jobAlerts.setPaused(grant.userId, alertId, body.data);
@@ -5026,22 +5030,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.delete("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
-    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.job_alert_delete");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: AGENT_ERROR.alertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.alertsScope, AGENT_ERROR.alertsScope));
     }
     const alertId = alertIdOf(req);
     if (alertId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: "invalid saved search" });
-      return noStore(res).status(400).json({ error: "Invalid saved search." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_saved_search", "Invalid saved search."));
     }
     if (!deps.jobAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not remove this alert." });
+      return noStore(res).status(503).json(agentErrorBody("alert_remove_unavailable", "We could not remove this alert."));
     }
     try {
       const result = await deps.jobAlerts.remove(grant.userId, alertId);
@@ -5061,18 +5065,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const seekerRadarLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
 
   app.get("/api/agent/v1/radar", seekerRadarLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.seeker_radar_read");
     if (!grant) return;
     const parsed = seekerRadarQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.seekerRadarQuery });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.seekerRadarQuery, AGENT_ERROR.seekerRadarQuery));
     }
     if (!deps.seekerRadar) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
       reportAgentFailure(res, "seekerRadarUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.seekerRadarUnavailable, AGENT_ERROR.seekerRadarUnavailable));
     }
     const now = nowMs();
     const since = resolveRadarSince(parsed.data.since, now);
@@ -5084,7 +5088,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.seeker_radar_read", outcome: "failure" });
       reportAgentFailure(res, "seekerRadarUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.seekerRadarUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.seekerRadarUnavailable, AGENT_ERROR.seekerRadarUnavailable));
     }
   });
 
@@ -5106,20 +5110,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const companyAlertDenied = (message: string): boolean => /valid company domain|alerts|already watch/i.test(message);
   const companyAlertsError = (res: Response, error: unknown, fallback: string): Response => {
     const message = error instanceof Error ? error.message : "";
-    if (/not in your account/i.test(message)) return noStore(res).status(404).json({ error: message });
-    if (companyAlertDenied(message)) return noStore(res).status(400).json({ error: message });
+    if (/not in your account/i.test(message)) return noStore(res).status(404).json(agentErrorBody("company_alert_not_found", message));
+    if (companyAlertDenied(message)) return noStore(res).status(400).json(agentErrorBody("invalid_company_alert", message));
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: fallback });
+    return noStore(res).status(503).json(agentErrorBody("company_alerts_unavailable", fallback));
   };
 
   app.get("/api/agent/v1/company-alerts", companyAlertsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.company_alert_list");
     if (!grant) return;
     if (!deps.companyAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your company alerts." });
+      return noStore(res).status(503).json(agentErrorBody("company_alerts_unavailable", "We could not load your company alerts."));
     }
     try {
       const alerts = (await deps.companyAlerts.list(grant.userId)).map(companyAlertView);
@@ -5133,22 +5137,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/company-alerts", companyAlertsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.company_alert_create");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyAlertsScope, AGENT_ERROR.companyAlertsScope));
     }
     const parsed = agentCompanyAlertInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check the company domain and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_domain", "Check the company domain and try again."));
     }
     if (!deps.companyAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_create", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save this company alert." });
+      return noStore(res).status(503).json(agentErrorBody("company_alert_save_unavailable", "We could not save this company alert."));
     }
     try {
       const alert = companyAlertView(await deps.companyAlerts.create(grant.userId, parsed.data));
@@ -5163,27 +5167,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.patch("/api/agent/v1/company-alerts/:alertId", companyAlertsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.company_alert_update");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyAlertsScope, AGENT_ERROR.companyAlertsScope));
     }
     const alertId = alertIdOf(req);
     if (alertId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: "invalid alert id" });
-      return noStore(res).status(400).json({ error: "Invalid alert" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_alert", "Invalid alert"));
     }
     const body = agentCompanyAlertPauseInputSchema.safeParse(req.body);
     if (!body.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
-      return noStore(res).status(400).json({ error: "Choose pause or resume for this alert." });
+      return noStore(res).status(400).json(agentErrorBody("company_alert_action_required", "Choose pause or resume for this alert."));
     }
     if (!deps.companyAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_update", outcome: "failure", detail: `alert ${alertId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not update this company alert." });
+      return noStore(res).status(503).json(agentErrorBody("company_alert_update_unavailable", "We could not update this company alert."));
     }
     try {
       const alert = companyAlertView(await deps.companyAlerts.setPaused(grant.userId, alertId, body.data.paused));
@@ -5199,22 +5203,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.delete("/api/agent/v1/company-alerts/:alertId", companyAlertsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.company_alert_delete");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyAlertsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyAlertsScope, AGENT_ERROR.companyAlertsScope));
     }
     const alertId = alertIdOf(req);
     if (alertId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "denied", detail: "invalid alert id" });
-      return noStore(res).status(400).json({ error: "Invalid alert" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_alert", "Invalid alert"));
     }
     if (!deps.companyAlerts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not remove this company alert." });
+      return noStore(res).status(503).json(agentErrorBody("company_alert_remove_unavailable", "We could not remove this company alert."));
     }
     try {
       const result = await deps.companyAlerts.remove(grant.userId, alertId);
@@ -5242,13 +5246,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
   };
   app.get("/api/agent/v1/saved-roles", savedRolesLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.saved_roles_list");
     if (!grant) return;
     if (!deps.savedRoles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("saved_roles_unavailable", "Saved roles are unavailable right now"));
     }
     try {
       const rows = await deps.savedRoles.list(grant.userId);
@@ -5258,28 +5262,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your saved roles" });
+      return noStore(res).status(503).json(agentErrorBody("saved_roles_load_unavailable", "We could not load your saved roles"));
     }
   });
 
   const setSavedRoleRoute = (saved: boolean) => async (req: Request, res: Response) => {
     const action = saved ? "agent.saved_role_save" : "agent.saved_role_remove";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.savedRolesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.savedRolesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.savedRolesScope, AGENT_ERROR.savedRolesScope));
     }
     const jobId = savedRoleJobIdOf(req);
     if (jobId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid job id" });
-      return noStore(res).status(400).json({ error: "Invalid job reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_job_reference", "Invalid job reference"));
     }
     if (!deps.savedRoles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `job ${jobId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("saved_roles_unavailable", "Saved roles are unavailable right now"));
     }
     try {
       const result = await deps.savedRoles.set(grant.userId, jobId, saved);
@@ -5289,9 +5293,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       const unavailable = error instanceof Error && error.message === "This role is unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: unavailable ? "denied" : "failure", detail: `job ${jobId}` });
-      if (unavailable) return noStore(res).status(404).json({ error: "This role is unavailable" });
+      if (unavailable) return noStore(res).status(404).json(agentErrorBody("role_unavailable", "This role is unavailable"));
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not update your saved roles" });
+      return noStore(res).status(503).json(agentErrorBody("saved_roles_update_unavailable", "We could not update your saved roles"));
     }
   };
   app.put("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(true));
@@ -5309,7 +5313,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
     const action = "agent.ask_draft_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     try {
@@ -5320,23 +5324,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "askDraftUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.askDraftUnavailable, AGENT_ERROR.askDraftUnavailable));
     }
   });
 
   app.put("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
     const action = "agent.ask_draft_save";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askDraftScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.askDraftScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.askDraftScope, AGENT_ERROR.askDraftScope));
     }
     const parsed = askDraftInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: "Check the job link and note, then try again" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_job_link_or_note", "Check the job link and note, then try again"));
     }
     try {
       if (!deps.askDraft) throw new Error("ask draft store not wired");
@@ -5346,18 +5350,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "askDraftUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.askDraftUnavailable, AGENT_ERROR.askDraftUnavailable));
     }
   });
 
   app.delete("/api/agent/v1/ask-draft", askDraftLimit, async (req, res) => {
     const action = "agent.ask_draft_discard";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askDraftScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.askDraftScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.askDraftScope, AGENT_ERROR.askDraftScope));
     }
     try {
       if (!deps.askDraft) throw new Error("ask draft store not wired");
@@ -5367,7 +5371,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "askDraftUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.askDraftUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.askDraftUnavailable, AGENT_ERROR.askDraftUnavailable));
     }
   });
 
@@ -5375,11 +5379,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // The same shared surface, session map, daily caps, state machine, consent/confirmation rules and
   // audit events as the person's /api/skippie/* routes. Any live grant reads the state or sends a
   // turn; the Skippy flag/allow-list gate answers 404, and the audit detail carries only the turn kind.
-  const skippieUnavailable = (res: Response) => { reportAgentFailure(res, "skippieUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.skippieUnavailable }); }
+  const skippieUnavailable = (res: Response) => { reportAgentFailure(res, "skippieUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.skippieUnavailable, AGENT_ERROR.skippieUnavailable)); }
 
   app.get("/api/agent/v1/skippie", skippieLimit, async (req, res) => {
     const action = "agent.skippie_state";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const skippie = deps.skippie;
@@ -5389,7 +5393,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
-      return noStore(res).status(404).json({ error: "Not found" });
+      return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     }
     try {
       const state = await skippie.stateOf(grant.userId);
@@ -5408,7 +5412,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/skippie/turn", skippieLimit, async (req, res) => {
     const action = "agent.skippie_turn";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const skippie = deps.skippie;
@@ -5418,30 +5422,82 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (!skippie.enabled() || !skippie.allowed(grant.userId)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "skippie off or not allowed" });
-      return noStore(res).status(404).json({ error: "Not found" });
+      return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     }
     const parsed = agentSkippieTurnSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.skippieTurnInvalid, AGENT_ERROR.skippieTurnInvalid));
     }
     const kind = parsed.data.kind;
+    const sending = kind === "confirm_send" && parsed.data.send === true;
+    let priorRequestId: number | undefined;
+    if (sending) {
+      // D-443 (2), D-4003 (AGENT-ACT-skippy-send-scope): a sending turn spends a referral, so it
+      // needs the grant's `send` scope, its auto-send opt-in and the same per-ask/day/week limits
+      // every sibling agent send path enforces. Non-sending turns keep any-live-grant behaviour.
+      if (!grant.canSend) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send scope" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieSendScope });
+      }
+      if (!(grant.autoSend && autoSendOn())) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send auto-send" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+      }
+      let cost: number;
+      try {
+        const before = await skippie.stateOf(grant.userId);
+        priorRequestId = before.session.createdRequestId;
+        cost = Number(before.session.quote?.cost ?? 0);
+      } catch {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send quote failed" });
+        return skippieUnavailable(res);
+      }
+      if (cost > grant.maxCreditsPerAsk) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+      }
+      try {
+        const [asksToday, creditsDay, creditsWeek] = await Promise.all([
+          deps.store.countDraftsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - 7 * DAY_MS)),
+        ]);
+        if (asksToday >= grant.maxAsksPerDay) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+        }
+        if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+        }
+      } catch {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send limits failed" });
+        return skippieUnavailable(res);
+      }
+    }
     try {
       const out = await skippie.turnOf(req, grant.userId, parsed.data);
       if (out.status === "invalid") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} invalid` });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
+        return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.skippieTurnInvalid, AGENT_ERROR.skippieTurnInvalid));
       }
       if (out.status === "capped") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `${kind} daily cap` });
-        return noStore(res).status(429).json({ error: AGENT_ERROR.skippieCapped });
+        return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.skippieCapped, AGENT_ERROR.skippieCapped));
       }
       if (out.status === "failed") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
         return skippieUnavailable(res);
       }
       const view = agentSkippieTurnResponseSchema.parse({ replies: out.replies, session: out.session });
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      if (sending && typeof out.session.createdRequestId === "number" && out.session.createdRequestId !== priorRequestId) {
+        // One send audit event per created request, request id only — never the note, company,
+        // resume or quote; the counter reads this event for the grant's day/week limits.
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.skippie_send_request", outcome: "success", detail: `request ${out.session.createdRequestId}` });
+      } else {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      }
       return noStore(res).json(view);
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
@@ -5456,14 +5512,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // allow-list ids, user id, session, resumes or another account's verdict.
   app.get("/api/agent/v1/skippie/access", skippieLimit, async (req, res) => {
     const action = "agent.skippie_access_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const skippie = deps.skippie;
     if (!skippie) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "skippieAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.skippieAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.skippieAccessUnavailable, AGENT_ERROR.skippieAccessUnavailable));
     }
     try {
       const available = skippie.enabled() && skippie.allowed(grant.userId);
@@ -5473,7 +5529,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "skippieAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.skippieAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.skippieAccessUnavailable, AGENT_ERROR.skippieAccessUnavailable));
     }
   });
 
@@ -5496,22 +5552,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const seconds = Math.ceil((Date.parse(failure.body.nextSlotAt) - nowMs()) / 1_000);
       if (Number.isFinite(seconds) && seconds > 0) res.set("Retry-After", String(seconds));
     }
-    return noStore(res).status(failure.status).json(failure.body);
+    return noStore(res).status(failure.status).json({ ...failure.body, code: failure.body.error });
   };
 
   app.get("/api/agent/v1/requests/:requestId/share-link/preview", agentActLimit, async (req, res) => {
-    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.share_link_preview");
     if (!grant) return;
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareTrack(grant, "agent.share_link_preview", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     if (!deps.shareLinks) {
       shareTrack(grant, "agent.share_link_preview", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const preview = await deps.shareLinks.preview({ userId: grant.userId, requestId });
@@ -5525,18 +5581,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
-    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.share_link_read");
     if (!grant) return;
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareTrack(grant, "agent.share_link_read", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     if (!deps.shareLinks) {
       shareTrack(grant, "agent.share_link_read", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const metadata = await deps.shareLinks.metadata({ userId: grant.userId, requestId });
@@ -5550,27 +5606,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
-    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.share_link_create");
     if (!grant) return;
     if (!grant.canSend) {
       shareTrack(grant, "agent.share_link_create", "denied", AGENT_ERROR.shareLinkScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.shareLinkScope, AGENT_ERROR.shareLinkScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareTrack(grant, "agent.share_link_create", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const body = requestShareCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (!body.success) {
       shareTrack(grant, "agent.share_link_create", "denied", `request ${requestId}`);
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.shareLinks) {
       shareTrack(grant, "agent.share_link_create", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const result = await deps.shareLinks.create({ userId: grant.userId, requestId, ...body.data });
@@ -5584,27 +5640,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/requests/:requestId/share-link/revoke", agentActLimit, async (req, res) => {
-    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.share_link_revoke");
     if (!grant) return;
     if (!grant.canSend) {
       shareTrack(grant, "agent.share_link_revoke", "denied", AGENT_ERROR.shareLinkScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.shareLinkScope, AGENT_ERROR.shareLinkScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareTrack(grant, "agent.share_link_revoke", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const body = requestShareRevokeInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (!body.success) {
       shareTrack(grant, "agent.share_link_revoke", "denied", `request ${requestId}`);
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.shareLinks) {
       shareTrack(grant, "agent.share_link_revoke", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const result = await deps.shareLinks.revoke({ userId: grant.userId, requestId });
@@ -5626,18 +5682,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const shareResolveLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.post("/api/agent/v1/request-shares/resolve", shareResolveLimit, async (req, res) => {
     const action = "agent.request_share_resolved";
-    if (!deps.enabled() || !shareLinksOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !shareLinksOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = agentRequestShareResolveBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.shareResolveInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.shareResolveInvalid, AGENT_ERROR.shareResolveInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "shareResolveUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.shareResolveUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.shareResolveUnavailable, AGENT_ERROR.shareResolveUnavailable));
     };
     const shareLinks = deps.shareLinks;
     if (!shareLinks || typeof shareLinks.access !== "function" || typeof shareLinks.resolve !== "function") return unavailable();
@@ -5649,7 +5705,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (!access) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.shareResolveUnverified });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.shareResolveUnverified, AGENT_ERROR.shareResolveUnverified));
     }
     try {
       const result = await shareLinks.resolve({ userId: grant.userId, token: parsed.data.token });
@@ -5673,36 +5729,36 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const message = error instanceof Error ? error.message : "";
     if (/not available to you/i.test(message)) {
       shareCardTrack(grant, action, "denied", detail);
-      return noStore(res).status(404).json({ error: "not_available" });
+      return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
     }
     if (SHARE_CARD_ELIGIBILITY.test(message)) {
       shareCardTrack(grant, action, "denied", detail);
-      return noStore(res).status(403).json({ error: message });
+      return noStore(res).status(403).json(agentErrorBody("share_card_not_available", message));
     }
     shareCardTrack(grant, action, "failure", detail);
     if (/Database unavailable|temporarily_unavailable/i.test(message)) {
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     reportAgentFailure(res, "failed");
-    return noStore(res).status(500).json({ error: "We could not manage your win share link right now. Try again in a moment." });
+    return noStore(res).status(500).json(agentErrorBody("win_share_link_unavailable", "We could not manage your win share link right now. Try again in a moment."));
   };
 
   app.get("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
     const action = "agent.share_card_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareCardTrack(grant, action, "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!deps.shareCards) {
       shareCardTrack(grant, action, "failure", detail);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const state = await deps.shareCards.state(grant.userId, requestId);
@@ -5717,23 +5773,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
     const action = "agent.share_card_create";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       shareCardTrack(grant, action, "denied", AGENT_ERROR.shareCardScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.shareCardScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.shareCardScope, AGENT_ERROR.shareCardScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareCardTrack(grant, action, "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!deps.shareCards) {
       shareCardTrack(grant, action, "failure", detail);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const card = await deps.shareCards.getOrCreate(grant.userId, requestId);
@@ -5747,23 +5803,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.delete("/api/agent/v1/requests/:requestId/share-card", agentActLimit, async (req, res) => {
     const action = "agent.share_card_revoke";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       shareCardTrack(grant, action, "denied", AGENT_ERROR.shareCardScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.shareCardScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.shareCardScope, AGENT_ERROR.shareCardScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       shareCardTrack(grant, action, "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!deps.shareCards) {
       shareCardTrack(grant, action, "failure", detail);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const result = await deps.shareCards.revoke(grant.userId, requestId);
@@ -5785,40 +5841,40 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const inviteTrack = (grant: GrantRow, action: string, outcome: "success" | "denied" | "failure", detail: string) =>
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
   const inviteFailure = (res: Response, error: unknown): Response => {
-    if (error instanceof AskInviteNotFoundError) return noStore(res).status(404).json({ error: "This link is not available" });
-    if (error instanceof AskInviteNotWaitingError) return noStore(res).status(409).json({ error: "ask_not_waiting" });
-    if (error instanceof AskInviteLinkActiveError) return noStore(res).status(409).json({ error: "link_active" });
+    if (error instanceof AskInviteNotFoundError) return noStore(res).status(404).json(agentErrorBody("link_not_available", "This link is not available"));
+    if (error instanceof AskInviteNotWaitingError) return noStore(res).status(409).json(agentErrorBody("ask_not_waiting", "ask_not_waiting"));
+    if (error instanceof AskInviteLinkActiveError) return noStore(res).status(409).json(agentErrorBody("link_active", "link_active"));
     if (error instanceof AskInviteCapReachedError) {
       const seconds = Math.ceil((error.nextSlotAt.getTime() - nowMs()) / 1_000);
       if (Number.isFinite(seconds) && seconds > 0) res.set("Retry-After", String(seconds));
-      return noStore(res).status(429).json({ error: "weekly_link_cap", nextSlotAt: error.nextSlotAt.toISOString() });
+      return noStore(res).status(429).json({ ...agentErrorBody("weekly_link_cap", "weekly_link_cap"), nextSlotAt: error.nextSlotAt.toISOString() });
     }
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
   };
 
   app.post("/api/agent/v1/requests/:requestId/invite-link", inviteLinkLimit, async (req, res) => {
-    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.invite_link_create");
     if (!grant) return;
     if (!grant.canSend) {
       inviteTrack(grant, "agent.invite_link_create", "denied", AGENT_ERROR.inviteLinkScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.inviteLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.inviteLinkScope, AGENT_ERROR.inviteLinkScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       inviteTrack(grant, "agent.invite_link_create", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const body = inviteLinkBody.safeParse(req.body === undefined ? {} : req.body);
     if (!body.success) {
       inviteTrack(grant, "agent.invite_link_create", "denied", `request ${requestId}`);
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.inviteLinks) {
       inviteTrack(grant, "agent.invite_link_create", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const created = await deps.inviteLinks.create(grant.userId, requestId);
@@ -5833,27 +5889,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/requests/:requestId/invite-link/revoke", inviteLinkLimit, async (req, res) => {
-    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.invite_link_revoke");
     if (!grant) return;
     if (!grant.canSend) {
       inviteTrack(grant, "agent.invite_link_revoke", "denied", AGENT_ERROR.inviteLinkScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.inviteLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.inviteLinkScope, AGENT_ERROR.inviteLinkScope));
     }
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       inviteTrack(grant, "agent.invite_link_revoke", "denied", "invalid request id");
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const body = inviteLinkBody.safeParse(req.body === undefined ? {} : req.body);
     if (!body.success) {
       inviteTrack(grant, "agent.invite_link_revoke", "denied", `request ${requestId}`);
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.inviteLinks) {
       inviteTrack(grant, "agent.invite_link_revoke", "failure", `request ${requestId}`);
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const result = await deps.inviteLinks.revoke(grant.userId, requestId);
@@ -5876,24 +5932,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/ask-invites/claim", askInviteClaimLimit, async (req, res) => {
     const action = "agent.ask_invite_claimed";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
-    if (!byorLinkEnabled()) return noStore(res).status(404).json({ error: "This link is not available" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!byorLinkEnabled()) return noStore(res).status(404).json(agentErrorBody("link_not_available", "This link is not available"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askInviteClaimScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.askInviteClaimScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.askInviteClaimScope, AGENT_ERROR.askInviteClaimScope));
     }
     const parsed = agentAskInviteClaimBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.askInviteClaimInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.askInviteClaimInvalid, AGENT_ERROR.askInviteClaimInvalid));
     }
     const claimInvite = deps.askInviteClaim?.claim;
     if (!claimInvite) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "askInviteClaimUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.askInviteClaimUnavailable, AGENT_ERROR.askInviteClaimUnavailable));
     }
     try {
       const result = await claimInvite(grant.userId, parsed.data.token);
@@ -5904,19 +5960,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const code = error instanceof AskInviteClaimError ? error.code : error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : undefined;
       if (code === "not_available") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: "This link is not available" });
+        return noStore(res).status(404).json(agentErrorBody("link_not_available", "This link is not available"));
       }
       if (code === "company_email_required" || code === "referrer_unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: code });
+        return noStore(res).status(403).json(agentErrorBody(code, code));
       }
       if (code === "link_used" || code === "link_expired" || code === "link_revoked" || code === "ask_unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(409).json({ error: code });
+        return noStore(res).status(409).json(agentErrorBody(code, code));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "askInviteClaimUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.askInviteClaimUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.askInviteClaimUnavailable, AGENT_ERROR.askInviteClaimUnavailable));
     }
   });
 
@@ -5931,7 +5987,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(raw);
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
   };
-  const blockUnavailable = (res: Response) => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json({ error: "Blocking is temporarily unavailable" }); }
+  const blockUnavailable = (res: Response) => { reportAgentFailure(res, "unavailable"); return noStore(res).status(503).json(agentErrorBody("blocking_unavailable", "Blocking is temporarily unavailable")); }
   const parseBlockBody = (body: unknown): { ok: true; referralRequestId: number; reason: string | null } | { ok: false; error: string } => {
     if (body === null || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "Choose who to block" };
     const record = body as Record<string, unknown>;
@@ -5961,7 +6017,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * carries the other account id, name or email. Audit detail names only the count.
    */
   app.get("/api/agent/v1/blocks", blockLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.blocks_list");
     if (!grant) return;
     if (!deps.blocks) {
@@ -5995,17 +6051,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * `created` only.
    */
   app.post("/api/agent/v1/blocks", blockLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.block_create");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: AGENT_ERROR.blocksScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.blocksScope, AGENT_ERROR.blocksScope));
     }
     const parsed = parseBlockBody(req.body);
     if (!parsed.ok) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: parsed.error });
+      return noStore(res).status(400).json(agentErrorBody("invalid_block_input", parsed.error));
     }
     if (!deps.blocks) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "failure", detail: `request ${parsed.referralRequestId}` });
@@ -6022,7 +6078,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const refusal = blockRefusal(error);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: refusal.status < 500 ? "denied" : "failure", detail: `request ${parsed.referralRequestId}` });
       if (refusal.status === 503) return blockUnavailable(res);
-      return noStore(res).status(refusal.status).json({ error: refusal.message });
+      return noStore(res).status(refusal.status).json(agentErrorBody(refusal.status === 404 ? "conversation_not_found" : "block_refused", refusal.message));
     }
   });
 
@@ -6032,17 +6088,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * the store's plain message. Audit detail names only the block id.
    */
   app.delete("/api/agent/v1/blocks/:blockId", blockLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.block_remove");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: AGENT_ERROR.blocksScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.blocksScope, AGENT_ERROR.blocksScope));
     }
     const blockId = blockIdOf(req);
     if (blockId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: "invalid block id" });
-      return noStore(res).status(400).json({ error: "Invalid block reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_block_reference", "Invalid block reference"));
     }
     if (!deps.blocks) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "failure", detail: `block ${blockId}` });
@@ -6057,7 +6113,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const refusal = blockRefusal(error);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: refusal.status < 500 ? "denied" : "failure", detail: `block ${blockId}` });
       if (refusal.status === 503) return blockUnavailable(res);
-      return noStore(res).status(refusal.status).json({ error: refusal.message });
+      return noStore(res).status(refusal.status).json(agentErrorBody(refusal.status === 404 ? "block_not_found" : "block_refused", refusal.message));
     }
   });
 
@@ -6067,7 +6123,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // read the owner's own reports; filing one needs `send` and is not idempotent. Audit detail names
   // only the report id; a store refusal detail is a fixed word, never the store's sentence.
   const safetyReportLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
-  const safetyReportsUnavailable = (res: Response) => { reportAgentFailure(res, "safetyReportsUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.safetyReportsUnavailable }); }
+  const safetyReportsUnavailable = (res: Response) => { reportAgentFailure(res, "safetyReportsUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.safetyReportsUnavailable, AGENT_ERROR.safetyReportsUnavailable)); }
   const safetyReportRefusal = (error: unknown): { status: number; message: string } => {
     const message = error instanceof Error ? error.message : "";
     return /choose|invalid|yourself|only report|several reports|up to/i.test(message)
@@ -6082,7 +6138,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.get("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
     const action = "agent.safety_reports_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.safetyReports) {
@@ -6115,17 +6171,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/safety-reports", safetyReportLimit, async (req, res) => {
     const action = "agent.safety_report_create";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.safetyReportsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.safetyReportsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.safetyReportsScope, AGENT_ERROR.safetyReportsScope));
     }
     const parsed = agentSafetyReportCreateSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.safetyReportsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.safetyReportsInvalid, AGENT_ERROR.safetyReportsInvalid));
     }
     if (!deps.safetyReports) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6143,7 +6199,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return safetyReportsUnavailable(res);
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
-      return noStore(res).status(400).json({ error: refusal.message });
+      return noStore(res).status(400).json(agentErrorBody("invalid_safety_report", refusal.message));
     }
   });
 
@@ -6155,7 +6211,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // Audit detail names only the call or report id and state — never details text, name or email.
   const referralCallsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referralCallsOn = () => deps.referralCalls?.enabled?.() ?? noShowBanEnabled();
-  const referralCallsUnavailable = (res: Response) => { reportAgentFailure(res, "referralCallsUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.referralCallsUnavailable }); }
+  const referralCallsUnavailable = (res: Response) => { reportAgentFailure(res, "referralCallsUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsUnavailable, AGENT_ERROR.referralCallsUnavailable)); }
   const positiveIdOf = (raw: string | undefined): number | null => {
     if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
     const id = Number(raw);
@@ -6169,14 +6225,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.get("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
     const action = "agent.referral_calls_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!referralCallsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = positiveIdOf(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(404).json({ error: "That referral could not be found." });
+      return noStore(res).status(404).json(agentErrorBody("referral_not_found", "That referral could not be found."));
     }
     if (!deps.referralCalls) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6186,7 +6242,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const result = await deps.referralCalls.list(grant.userId, requestId);
       if (!result) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: "That referral could not be found." });
+        return noStore(res).status(404).json(agentErrorBody("referral_not_found", "That referral could not be found."));
       }
       const view = agentReferralCallsResponseSchema.parse({
         calls: result.calls.map(call => ({
@@ -6215,24 +6271,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/requests/:requestId/calls", referralCallsLimit, async (req, res) => {
     const action = "agent.referral_call_propose";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!referralCallsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsScope, AGENT_ERROR.referralCallsScope));
     }
     const requestId = positiveIdOf(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(404).json({ error: "That referral could not be found." });
+      return noStore(res).status(404).json(agentErrorBody("referral_not_found", "That referral could not be found."));
     }
     const parsed = agentReferralCallProposeSchema.safeParse(req.body);
     const startsAt = parsed.success ? new Date(parsed.data.startsAt) : new Date(Number.NaN);
     if (!parsed.success || Number.isNaN(startsAt.getTime())) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsInvalid, AGENT_ERROR.referralCallsInvalid));
     }
     if (!deps.referralCalls) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6243,7 +6299,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
         const status = /could not be found/i.test(result.error) ? 404 : 400;
-        return noStore(res).status(status).json({ error: result.error });
+        return noStore(res).status(status).json(agentErrorBody(status === 404 ? "call_not_found" : "invalid_call_request", result.error));
       }
       const view = agentReferralCallProposedSchema.parse({ callId: result.value.callId, replayed: result.value.replayed });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${view.callId} ${view.replayed ? "replayed" : "proposed"}` });
@@ -6260,23 +6316,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/referral-calls/:callId/respond", referralCallsLimit, async (req, res) => {
     const action = "agent.referral_call_respond";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!referralCallsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsScope, AGENT_ERROR.referralCallsScope));
     }
     const callId = positiveIdOf(req.params.callId);
     if (callId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
-      return noStore(res).status(404).json({ error: "That call could not be found." });
+      return noStore(res).status(404).json(agentErrorBody("call_not_found", "That call could not be found."));
     }
     const parsed = agentReferralCallRespondSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsInvalid, AGENT_ERROR.referralCallsInvalid));
     }
     if (!deps.referralCalls) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6287,7 +6343,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
         const status = /could not be found|only answer a call you were part of/i.test(result.error) ? 404 : 400;
-        return noStore(res).status(status).json({ error: result.error });
+        return noStore(res).status(status).json(agentErrorBody(status === 404 ? "call_not_found" : "invalid_call_response", result.error));
       }
       const view = agentReferralCallAnsweredSchema.parse({ status: result.value.status });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.status}` });
@@ -6304,23 +6360,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/referral-calls/:callId/attendance", referralCallsLimit, async (req, res) => {
     const action = "agent.referral_call_attendance";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!referralCallsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsScope, AGENT_ERROR.referralCallsScope));
     }
     const callId = positiveIdOf(req.params.callId);
     if (callId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid call id" });
-      return noStore(res).status(404).json({ error: "That call could not be found." });
+      return noStore(res).status(404).json(agentErrorBody("call_not_found", "That call could not be found."));
     }
     const parsed = agentReferralCallAttendanceSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsInvalid, AGENT_ERROR.referralCallsInvalid));
     }
     if (!deps.referralCalls) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6331,7 +6387,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
         const status = /could not be found|only answer for a call you were part of/i.test(result.error) ? 404 : 400;
-        return noStore(res).status(status).json({ error: result.error });
+        return noStore(res).status(status).json(agentErrorBody(status === 404 ? "call_not_found" : "invalid_call_attendance", result.error));
       }
       const view = agentReferralCallAttendanceResultSchema.parse({ attendance: result.value.attendance });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `call ${callId} ${view.attendance}` });
@@ -6350,18 +6406,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    */
   app.post("/api/agent/v1/safety-reports/no-show", referralCallsLimit, async (req, res) => {
     const action = "agent.no_show_report";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!referralCallsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!referralCallsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralCallsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralCallsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsScope, AGENT_ERROR.referralCallsScope));
     }
     const parsed = agentNoShowReportSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralCallsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralCallsInvalid, AGENT_ERROR.referralCallsInvalid));
     }
     if (!deps.referralCalls) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -6377,11 +6433,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!result.ok) {
         if (/already reported this call/i.test(result.error)) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `call ${parsed.data.callId} already reported` });
-          return noStore(res).status(409).json({ error: AGENT_ERROR.noShowAlreadyReported });
+          return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.noShowAlreadyReported, AGENT_ERROR.noShowAlreadyReported));
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "refused" });
         const status = /could not be found|does not belong to this referral|only report a call you were part of/i.test(result.error) ? 404 : 400;
-        return noStore(res).status(status).json({ error: result.error });
+        return noStore(res).status(status).json(agentErrorBody(status === 404 ? "call_not_found" : "invalid_no_show_report", result.error));
       }
       const view = agentNoShowReportedSchema.parse(result.value);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `report ${view.reportId}` });
@@ -6420,13 +6476,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * own list. Any live grant may read it; the response carries only the hide's own fields.
    */
   app.get("/api/agent/v1/talent-hides", talentHidesLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_hides_list");
     if (!grant) return;
     if (!deps.talentHides) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hides_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("talent_hides_unavailable", TALENT_HIDE_MESSAGES.list));
     }
     try {
       const rows = await deps.talentHides.list(grant.userId);
@@ -6444,7 +6500,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hides_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("talent_hides_unavailable", TALENT_HIDE_MESSAGES.list));
     }
   });
 
@@ -6455,22 +6511,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * `created: false` for a duplicate. Never returns `revokedEmployers`.
    */
   app.post("/api/agent/v1/talent-hides", talentHidesLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_hide_added");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "denied", detail: AGENT_ERROR.talentHidesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.talentHidesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.talentHidesScope, AGENT_ERROR.talentHidesScope));
     }
     const parsed = talentHideInputSchema.safeParse(req.body ?? {});
     if (!parsed.success || (parsed.data.companyId === undefined && !parsed.data.companyName && !parsed.data.companyDomain)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: "Choose a company to hide from" });
+      return noStore(res).status(400).json(agentErrorBody("hidden_company_required", "Choose a company to hide from"));
     }
     if (!deps.talentHides) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.add });
+      return noStore(res).status(503).json(agentErrorBody("talent_hide_add_unavailable", TALENT_HIDE_MESSAGES.add));
     }
     try {
       const result = await deps.talentHides.add(grant.userId, parsed.data);
@@ -6484,10 +6540,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       const denied = message === "This company could not be found" || message === "Choose a company to hide from";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: denied ? "denied" : "failure" });
-      if (message === "This company could not be found") return noStore(res).status(404).json({ error: message });
-      if (message === "Choose a company to hide from") return noStore(res).status(400).json({ error: message });
+      if (message === "This company could not be found") return noStore(res).status(404).json(agentErrorBody("company_not_found", message));
+      if (message === "Choose a company to hide from") return noStore(res).status(400).json(agentErrorBody("hidden_company_required", message));
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.add });
+      return noStore(res).status(503).json(agentErrorBody("talent_hide_add_unavailable", TALENT_HIDE_MESSAGES.add));
     }
   });
 
@@ -6496,28 +6552,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * ownership delete. Needs the `send` scope; another person's or unknown hide answers 404.
    */
   app.delete("/api/agent/v1/talent-hides/:hideId", talentHidesLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_hide_removed");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: AGENT_ERROR.talentHidesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.talentHidesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.talentHidesScope, AGENT_ERROR.talentHidesScope));
     }
     const hideId = talentHideIdOf(req);
     if (hideId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: "invalid hide id" });
-      return noStore(res).status(400).json({ error: "Invalid company reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_reference", "Invalid company reference"));
     }
     if (!deps.talentHides) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "failure", detail: `hide ${hideId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.remove });
+      return noStore(res).status(503).json(agentErrorBody("talent_hide_remove_unavailable", TALENT_HIDE_MESSAGES.remove));
     }
     try {
       const result = await deps.talentHides.remove(grant.userId, hideId);
       if (!result.removed) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: `hide ${hideId}` });
-        return noStore(res).status(404).json({ error: "That hidden company could not be found" });
+        return noStore(res).status(404).json(agentErrorBody("hidden_company_not_found", "That hidden company could not be found"));
       }
       const view = agentTalentHideRemoveResultSchema.parse({ removed: true });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "success", detail: `hide ${hideId} removed true` });
@@ -6525,7 +6581,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "failure", detail: `hide ${hideId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.remove });
+      return noStore(res).status(503).json(agentErrorBody("talent_hide_remove_unavailable", TALENT_HIDE_MESSAGES.remove));
     }
   });
 
@@ -6556,13 +6612,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * history and hide rows with dates as ISO and field lists parsed.
    */
   app.get("/api/agent/v1/talent-consent", talentConsentLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_consent_read");
     if (!grant) return;
     if (!deps.talentConsent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
     try {
       const state = await deps.talentConsent.state(grant.userId);
@@ -6600,7 +6656,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
   });
 
@@ -6609,13 +6665,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * person's own list. Any live grant may read it; the rows carry only the person's own unlocks.
    */
   app.get("/api/agent/v1/talent-consent/access-history", talentConsentLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_access_history_read");
     if (!grant) return;
     if (!deps.talentConsent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_access_history_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
     try {
       const rows = await deps.talentConsent.accessHistory(grant.userId);
@@ -6637,7 +6693,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_access_history_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
   });
 
@@ -6647,22 +6703,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * answer themselves.
    */
   app.post("/api/agent/v1/talent-consent/grant", talentConsentLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_consent_granted");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.talentConsentScope, AGENT_ERROR.talentConsentScope));
     }
     const parsed = agentTalentConsentGrantSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+      return noStore(res).status(400).json(agentErrorBody("invalid_talent_consent", TALENT_CONSENT_INVALID));
     }
     if (!deps.talentConsent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
     try {
       const result = await deps.talentConsent.grant(grant.userId, {
@@ -6679,19 +6735,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (message === "Review the current talent-discovery consent before opting in") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "policy mismatch" });
-        return noStore(res).status(400).json({ error: message });
+        return noStore(res).status(400).json(agentErrorBody("talent_consent_policy_changed", message));
       }
       if (message === "Choose at least one field to share") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "no valid field" });
-        return noStore(res).status(400).json({ error: message });
+        return noStore(res).status(400).json(agentErrorBody("talent_consent_fields_required", message));
       }
       if (message === "Complete an active Job Seeker profile before opting in") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "denied", detail: "not an active job seeker" });
-        return noStore(res).status(409).json({ error: message });
+        return noStore(res).status(409).json(agentErrorBody("talent_consent_profile_required", message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_granted", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
   });
 
@@ -6701,24 +6757,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * records the reason text.
    */
   app.post("/api/agent/v1/talent-consent/revoke", talentConsentLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_consent_revoked");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.talentConsentScope, AGENT_ERROR.talentConsentScope));
     }
     const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
     const nonJsonBody = contentType !== "" && !contentType.includes("application/json");
     const parsed = agentTalentConsentRevokeSchema.safeParse(nonJsonBody ? null : req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+      return noStore(res).status(400).json(agentErrorBody("invalid_talent_consent", TALENT_CONSENT_INVALID));
     }
     if (!deps.talentConsent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
     try {
       const result = await deps.talentConsent.revoke(grant.userId, parsed.data.reason ?? "seeker_opt_out");
@@ -6728,7 +6784,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_consent_revoked", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
   });
 
@@ -6737,22 +6793,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * store. Needs the `send` scope; the audit never names the employer or its id.
    */
   app.post("/api/agent/v1/talent-consent/revoke-employer", talentConsentLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.talent_employer_revoked");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "denied", detail: AGENT_ERROR.talentConsentScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.talentConsentScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.talentConsentScope, AGENT_ERROR.talentConsentScope));
     }
     const parsed = agentTalentConsentRevokeEmployerSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: TALENT_CONSENT_INVALID });
+      return noStore(res).status(400).json(agentErrorBody("invalid_talent_consent", TALENT_CONSENT_INVALID));
     }
     if (!deps.talentConsent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
     try {
       const result = await deps.talentConsent.revokeEmployer(grant.userId, parsed.data.employerUserId);
@@ -6762,15 +6818,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_employer_revoked", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: AGENT_TALENT_CONSENT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("talent_consent_unavailable", AGENT_TALENT_CONSENT_UNAVAILABLE));
     }
   });
 
   app.get("/api/agent/v1/companies", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.companies");
     if (!grant) return;
-    if (!grant.canLookup) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.companies", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json({ error: AGENT_ERROR.scope }); }
+    if (!grant.canLookup) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.companies", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.scope, AGENT_ERROR.scope)); }
     try {
       const q = (typeof req.query.q === "string" ? req.query.q : "").trim().toLowerCase();
       let companies = await deps.listCompanies();
@@ -6780,15 +6836,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.companies", outcome: "failure" });
       reportAgentFailure(res, "failed");
-      noStore(res).status(500).json({ error: "Companies are unavailable right now" });
+      noStore(res).status(500).json(agentErrorBody("companies_unavailable", "Companies are unavailable right now"));
     }
   });
 
   app.get("/api/agent/v1/prices", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.prices");
     if (!grant) return;
-    if (!grant.canLookup) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json({ error: AGENT_ERROR.scope }); }
+    if (!grant.canLookup) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.scope, AGENT_ERROR.scope)); }
     try {
       const region = req.query.region === "IN" ? "IN" : "INTL";
       const catalog = await deps.prices(req, region);
@@ -6797,7 +6853,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      noStore(res).status(503).json({ error: "Prices are unavailable right now. Try again in a moment." });
+      noStore(res).status(503).json(agentErrorBody("prices_unavailable", "Prices are unavailable right now. Try again in a moment."));
     }
   });
 
@@ -6814,18 +6870,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const jobLinkPreviewBody = z.strictObject({ url: z.string() });
   app.post("/api/agent/v1/job-link/preview", jobLinkPreviewLimit, async (req, res) => {
     const action = "agent.job_link_previewed";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = jobLinkPreviewBody.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.jobLinkPreviewInvalid, AGENT_ERROR.jobLinkPreviewInvalid));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "jobLinkPreviewUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.jobLinkPreviewUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.jobLinkPreviewUnavailable, AGENT_ERROR.jobLinkPreviewUnavailable));
     };
     if (typeof deps.jobLinkPreview !== "function") return unavailable();
     let outcome: JobLinkPreviewRequestOutcome | undefined;
@@ -6838,7 +6894,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!outcome.ok) {
       if (outcome.kind === "invalid_url") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+        return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.jobLinkPreviewInvalid, AGENT_ERROR.jobLinkPreviewInvalid));
       }
       return unavailable();
     }
@@ -6857,19 +6913,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // sending and spending stay on the existing draft/send routes.
   const quoteLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.get("/api/agent/v1/quote", quoteLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.quote");
     if (!grant) return;
     if (!grant.canLookup) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: AGENT_ERROR.scope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.scope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.scope, AGENT_ERROR.scope));
     }
     const url = typeof req.query.url === "string" ? req.query.url.trim() : "";
     const catalogJobId = req.query.catalogJobId ? Number(req.query.catalogJobId) : undefined;
     const opportunityId = req.query.opportunityId ? Number(req.query.opportunityId) : undefined;
     const invalidTarget = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "denied", detail: "invalid target" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.quoteTarget });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.quoteTarget, AGENT_ERROR.quoteTarget));
     };
     if (!url && !catalogJobId && !opportunityId) return invalidTarget();
     if (url && !isValidTargetRoleUrl(url)) return invalidTarget();
@@ -6878,7 +6934,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.askQuote) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
       reportAgentFailure(res, "quoteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.quoteUnavailable, AGENT_ERROR.quoteUnavailable));
     }
     try {
       const quote = agentAskQuoteResponseSchema.parse(await deps.askQuote(grant.userId, {
@@ -6892,25 +6948,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.quote", outcome: "failure" });
       if (error instanceof AgentAskQuotePreviewError) res.set("Retry-After", "30");
       reportAgentFailure(res, "quoteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.quoteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.quoteUnavailable, AGENT_ERROR.quoteUnavailable));
     }
   });
 
   app.post("/api/agent/v1/drafts", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.draft_create");
     if (!grant) return;
-    if (!grant.canDraft) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json({ error: AGENT_ERROR.scope }); }
+    if (!grant.canDraft) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.scope, AGENT_ERROR.scope)); }
     const parsed = agentDraftInputSchema.safeParse(req.body);
-    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the draft and try again" });
+    if (!parsed.success) return noStore(res).status(400).json(agentErrorBody("invalid_draft_input", parsed.error.issues[0]?.message ?? "Check the draft and try again"));
     const input = parsed.data;
     try {
       const company = await deps.getCompanyDirectoryEntry(input.companySlug);
-      if (!company) return noStore(res).status(400).json({ error: "Choose a company from the list" });
+      if (!company) return noStore(res).status(400).json(agentErrorBody("company_required", "Choose a company from the list"));
       const { level, cost } = deps.quoteCost(input.targetRoleUrl);
       if (cost > grant.maxCreditsPerAsk) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+        return noStore(res).status(400).json({ ...agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit), cost, limit: grant.maxCreditsPerAsk });
       }
       const [draftsToday, creditsDay, creditsWeek] = await Promise.all([
         deps.store.countDraftsSince(grant.id, new Date(nowMs() - DAY_MS)),
@@ -6919,11 +6975,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       ]);
       if (draftsToday >= grant.maxAsksPerDay) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "denied", detail: AGENT_ERROR.askLimit });
-        return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+        return noStore(res).status(429).json({ ...agentErrorBody(AGENT_ERROR_CODE.askLimit, AGENT_ERROR.askLimit), limit: grant.maxAsksPerDay });
       }
       if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "denied", detail: "over daily/weekly credit limit" });
-        return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+        return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit));
       }
       const draft = await deps.store.createDraft({ grantId: grant.id, userId: grant.userId, companySlug: input.companySlug, targetRoleUrl: input.targetRoleUrl, note: input.note?.trim() ?? "", jobLevel: level, creditCost: cost });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "success", detail: `draft ${draft.id} for ${input.companySlug}, ${cost} credit(s)` });
@@ -6931,7 +6987,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_create", outcome: "failure" });
       reportAgentFailure(res, "failed");
-      noStore(res).status(500).json({ error: "The draft could not be saved" });
+      noStore(res).status(500).json(agentErrorBody("draft_save_unavailable", "The draft could not be saved"));
     }
   });
 
@@ -6939,14 +6995,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // on the person's device; neither successful nor failed reads log those facts.
   app.get("/api/agent/v1/pitch-card", pitchCardLimit, async (req, res) => {
     noStore(res);
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const action = "agent.pitch_card_read";
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.pitchCard) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "pitchCardUnavailable");
-      return res.status(503).json({ error: AGENT_ERROR.pitchCardUnavailable });
+      return res.status(503).json(agentErrorBody(AGENT_ERROR_CODE.pitchCardUnavailable, AGENT_ERROR.pitchCardUnavailable));
     }
     try {
       const prefill = await deps.pitchCard.read(grant.userId);
@@ -6956,7 +7012,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "pitchCardUnavailable");
-      return res.status(503).json({ error: AGENT_ERROR.pitchCardUnavailable });
+      return res.status(503).json(agentErrorBody(AGENT_ERROR_CODE.pitchCardUnavailable, AGENT_ERROR.pitchCardUnavailable));
     }
   });
 
@@ -6966,24 +7022,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * Needs the existing `draft` scope; the audit detail names only the attachment id and pdfUsed.
    */
   app.post("/api/agent/v1/smart-pitch", smartPitchLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.smart_pitch");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: AGENT_ERROR.smartPitchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.smartPitchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.smartPitchScope, AGENT_ERROR.smartPitchScope));
     }
     const parsed = agentSmartPitchInputSchema.safeParse(req.body);
-    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the starting draft request and try again" });
+    if (!parsed.success) return noStore(res).status(400).json(agentErrorBody("invalid_smart_pitch_input", parsed.error.issues[0]?.message ?? "Check the starting draft request and try again"));
     const input = parsed.data;
     if (!isValidTargetRoleUrl(input.targetRoleUrl)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "invalid target role URL" });
-      return noStore(res).status(400).json({ error: "Add a valid Target Role URL and uploaded resume first" });
+      return noStore(res).status(400).json(agentErrorBody("draft_target_and_resume_required", "Add a valid Target Role URL and uploaded resume first"));
     }
     if (!deps.smartPitch) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch unavailable" });
       reportAgentFailure(res, "smartPitchUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.smartPitchUnavailable, AGENT_ERROR.smartPitchUnavailable));
     }
     try {
       const result = await deps.smartPitch(grant.userId, {
@@ -6998,11 +7054,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/private resume is unavailable/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "denied", detail: "resume unavailable" });
-        return noStore(res).status(403).json({ error: "Your private resume is unavailable" });
+        return noStore(res).status(403).json(agentErrorBody("private_resume_unavailable", "Your private resume is unavailable"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch failed" });
       reportAgentFailure(res, "smartPitchUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.smartPitchUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.smartPitchUnavailable, AGENT_ERROR.smartPitchUnavailable));
     }
   });
 
@@ -7014,7 +7070,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * title, company name, questions, receipt or key.
    */
   app.post("/api/agent/v1/reasons-coach", reasonsCoachLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const action = "agent.reasons_coach";
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
@@ -7023,27 +7079,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const unavailable = (detail: string) => {
       record("failure", detail);
       reportAgentFailure(res, "reasonsCoachUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.reasonsCoachUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.reasonsCoachUnavailable, AGENT_ERROR.reasonsCoachUnavailable));
     };
     if (!grant.canDraft) {
       record("denied", AGENT_ERROR.reasonsCoachScope);
-      return noStore(res).status(403).json({ error: AGENT_ERROR.reasonsCoachScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.reasonsCoachScope, AGENT_ERROR.reasonsCoachScope));
     }
     // The person's route caps the body at 4096 bytes; the app-wide JSON parser runs first here.
     if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > 4096) {
       record("denied", "body too large");
-      return noStore(res).status(413).json({ error: "Request body is too large" });
+      return noStore(res).status(413).json(agentErrorBody("request_too_large", "Request body is too large"));
     }
     const parsed = reasonsCoachInputSchema.safeParse(req.body);
     if (!parsed.success) {
       record("denied", "invalid input");
-      return noStore(res).status(400).json({ error: "Send three reasons of up to 140 characters each, with only an optional role and company." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_reasons", "Send three reasons of up to 140 characters each, with only an optional role and company."));
     }
     const rawKey = req.headers["idempotency-key"];
     const key = typeof rawKey === "string" || rawKey === undefined ? reasonsCoachRequestKeySchema.safeParse(rawKey) : null;
     if (!key || !key.success) {
       record("denied", "invalid key");
-      return noStore(res).status(400).json({ error: "Send a valid Idempotency-Key header." });
+      return noStore(res).status(400).json(agentErrorBody("idempotency_key_required", "Send a valid Idempotency-Key header."));
     }
     // No key: help-only, with no admission, storage or provider call (as the person's route).
     if (key.data.state === "legacy") {
@@ -7061,12 +7117,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (admission.state === "key_conflict") {
         record("denied", "key conflict");
-        return noStore(res).status(409).json({ error: "This request conflicts with an earlier coaching attempt." });
+        return noStore(res).status(409).json(agentErrorBody("coaching_conflict", "This request conflicts with an earlier coaching attempt."));
       }
       if (admission.state === "exhausted") {
         record("denied", "daily limit");
         setRetryAfter(res, admission.retryAfterSeconds);
-        return noStore(res).status(429).json({ error: REASONS_COACH_LIMIT_MESSAGE });
+        return noStore(res).status(429).json(agentErrorBody("reasons_coach_limit", REASONS_COACH_LIMIT_MESSAGE));
       }
       if (admission.state !== "admitted") return unavailable("coach unavailable");
       const result = await coach.call({ capability: admission.capability, accountId: grant.userId, input: parsed.data });
@@ -7080,10 +7136,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/drafts", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.draft_list");
     if (!grant) return;
-    if (!grant.canDraft) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_list", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json({ error: AGENT_ERROR.scope }); }
+    if (!grant.canDraft) { event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_list", outcome: "denied", detail: AGENT_ERROR.scope }); return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.scope, AGENT_ERROR.scope)); }
     const drafts = await deps.store.listDraftsByGrant(grant.id, 100);
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.draft_list", outcome: "success" });
     noStore(res).json({ drafts: drafts.map(draftView) });
@@ -7096,21 +7152,21 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * approves in their own session.
    */
   app.post("/api/agent/v1/drafts/:id/send-request", agentBaseLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.send_request");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.send_request", outcome: "denied", detail: AGENT_ERROR.sendScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.sendScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.sendScope, AGENT_ERROR.sendScope));
     }
     const draftId = Number(req.params.id);
-    if (!Number.isInteger(draftId) || draftId <= 0) return noStore(res).status(400).json({ error: AGENT_ERROR.draftUnknown });
+    if (!Number.isInteger(draftId) || draftId <= 0) return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.draftUnknown, AGENT_ERROR.draftUnknown));
     try {
       const draft = await deps.store.getDraftForGrant(grant.id, draftId);
-      if (!draft) return noStore(res).status(404).json({ error: AGENT_ERROR.draftUnknown });
-      if (draft.status !== "draft") return noStore(res).status(409).json({ error: "This draft was discarded" });
+      if (!draft) return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.draftUnknown, AGENT_ERROR.draftUnknown));
+      if (draft.status !== "draft") return noStore(res).status(409).json(agentErrorBody("draft_discarded", "This draft was discarded"));
       const company = await deps.getCompanyDirectoryEntry(draft.companySlug);
-      if (!company) return noStore(res).status(400).json({ error: "Choose a company from the list" });
+      if (!company) return noStore(res).status(400).json(agentErrorBody("company_required", "Choose a company from the list"));
       const created = await deps.store.createSendRequest({
         userId: grant.userId,
         grantId: grant.id,
@@ -7166,7 +7222,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.send_request", outcome: "failure" });
       reportAgentFailure(res, "failed");
-      noStore(res).status(500).json({ error: "The send request could not be saved" });
+      noStore(res).status(500).json(agentErrorBody("send_request_save_failed", "The send request could not be saved"));
     }
   });
 
@@ -7176,13 +7232,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * 3-D Secure; nothing is charged off-session and no card data reaches here.
    */
   app.post("/api/agent/v1/checkout-intent", checkoutIntentLimit, async (req, res) => {
-    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.checkout_intent");
     if (!grant) return;
     const parsed = agentCheckoutIntentInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "denied", detail: "invalid request" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the checkout and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_checkout_input", parsed.error.issues[0]?.message ?? "Check the checkout and try again."));
     }
     try {
       const result = await payments.prepareCheckoutIntent({
@@ -7202,7 +7258,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Checkout is not available right now. Nothing has been charged." });
+      return noStore(res).status(503).json(agentErrorBody("checkout_unavailable", "Checkout is not available right now. Nothing has been charged."));
     }
   });
 
@@ -7217,22 +7273,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const checkoutConfirmLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.post("/api/agent/v1/checkout-intent/confirm", checkoutConfirmLimit, async (req, res) => {
     const action = "agent.checkout_intent_confirm";
-    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
-      return noStore(res).status(403).json({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR });
+      return noStore(res).status(403).json(agentErrorBody("checkout_confirm_scope", AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR));
     }
     const parsed = agentCheckoutConfirmInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid confirm" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Send the approvalId or the hostedPageId from your checkout-intent result." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_checkout_confirm", parsed.error.issues[0]?.message ?? "Send the approvalId or the hostedPageId from your checkout-intent result."));
     }
     if (!payments.confirmCheckoutIntent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Payment confirmation is temporarily unavailable. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("payment_confirm_unavailable", "Payment confirmation is temporarily unavailable. Try again in a moment."));
     }
     try {
       const result = await payments.confirmCheckoutIntent({
@@ -7253,33 +7309,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not confirm this checkout right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("checkout_confirm_unavailable", "We could not confirm this checkout right now. Try again in a moment."));
     }
   });
 
   /** The calling grant's own checkout proposal (approval, kind, prepare status, hosted page); any live grant reads, no scope. */
   app.get("/api/agent/v1/checkout-intent/:approvalId", checkoutIntentLimit, async (req, res) => {
     const action = "agent.checkout_intent_read";
-    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const approvalId = /^[1-9]\d{0,9}$/.test(req.params.approvalId ?? "") ? Number(req.params.approvalId) : NaN;
     if (!Number.isSafeInteger(approvalId) || approvalId <= 0 || approvalId > 2_147_483_647 || !payments.readCheckoutIntent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-      return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+      return noStore(res).status(404).json(agentErrorBody("checkout_not_found", "We could not find this checkout for your agent."));
     }
     try {
       const view = await payments.readCheckoutIntent({ userId: grant.userId, grantId: grant.id, approvalId });
       if (!view) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+        return noStore(res).status(404).json(agentErrorBody("checkout_not_found", "We could not find this checkout for your agent."));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(view);
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not read this checkout right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("checkout_read_unavailable", "We could not read this checkout right now. Try again in a moment."));
     }
   });
 
@@ -7305,21 +7361,21 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     if (profileInvalid(error)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: itemId === undefined ? "invalid input" : `work item ${itemId}` });
-      return noStore(res).status(400).json({ error: (error as Error).message });
+      return noStore(res).status(400).json(agentErrorBody(itemId === undefined ? "invalid_profile_input" : "invalid_work_item", (error as Error).message));
     }
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: itemId === undefined ? null : `work item ${itemId}` });
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: fallback });
+    return noStore(res).status(503).json(agentErrorBody(action === "agent.profile" ? "profile_unavailable" : action === "agent.profile_update" ? "profile_save_unavailable" : "work_item_unavailable", fallback));
   };
 
   app.get("/api/agent/v1/profile", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.profile");
     if (!grant) return;
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your profile is unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("profile_unavailable", "Your profile is unavailable right now. Try again in a moment."));
     }
     try {
       const [mine, setup] = await Promise.all([deps.profile.get(grant.userId), deps.profile.getSetup(grant.userId)]);
@@ -7331,22 +7387,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.put("/api/agent/v1/profile", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.profile_update");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.profileScope, AGENT_ERROR.profileScope));
     }
     const parsed = agentProfileUpdateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check your profile and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_profile", "Check your profile and try again."));
     }
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_update", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save your profile right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("profile_save_unavailable", "We could not save your profile right now. Try again in a moment."));
     }
     try {
       const result = await deps.profile.update(grant.userId, parsed.data);
@@ -7358,22 +7414,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.patch("/api/agent/v1/profile/setup", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.profile_setup_update");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.profileScope, AGENT_ERROR.profileScope));
     }
     const parsed = seekerSetupPatchSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check your setup answers and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_setup_answers", "Check your setup answers and try again."));
     }
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save your setup right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("setup_save_unavailable", "We could not save your setup right now. Try again in a moment."));
     }
     try {
       const setup = await deps.profile.updateSetup(grant.userId, parsed.data);
@@ -7382,22 +7438,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof SeekerSetupResumeError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "denied", detail: "resume unavailable" });
-        return noStore(res).status(400).json({ error: error.message });
+        return noStore(res).status(400).json(agentErrorBody("invalid_profile_setup", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.profile_setup_update", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save your setup right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("setup_save_unavailable", "We could not save your setup right now. Try again in a moment."));
     }
   });
 
   app.get("/api/agent/v1/work-items", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.work_items");
     if (!grant) return;
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your work right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("work_load_unavailable", "We could not load your work right now. Try again in a moment."));
     }
     try {
       const items = await deps.profile.listItems(grant.userId);
@@ -7406,27 +7462,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_items", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your work right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("work_load_unavailable", "We could not load your work right now. Try again in a moment."));
     }
   });
 
   app.post("/api/agent/v1/work-items", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.work_item_create");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "denied", detail: AGENT_ERROR.profileScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.profileScope, AGENT_ERROR.profileScope));
     }
     const parsed = agentWorkItemCreateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check the work item and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_work_item", "Check the work item and try again."));
     }
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_create", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not add this work right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("work_add_unavailable", "We could not add this work right now. Try again in a moment."));
     }
     try {
       const item = await deps.profile.createItem(grant.userId, parsed.data);
@@ -7438,27 +7494,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.patch("/api/agent/v1/work-items/:itemId", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.work_item_update");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: AGENT_ERROR.profileScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.profileScope, AGENT_ERROR.profileScope));
     }
     const itemId = profileItemIdOf(req.params.itemId);
     if (itemId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: "invalid work item" });
-      return noStore(res).status(400).json({ error: "Invalid work item" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_work_item", "Invalid work item"));
     }
     const parsed = agentWorkItemUpdateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: `work item ${itemId}` });
-      return noStore(res).status(400).json({ error: "Check the work item and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_work_item", "Check the work item and try again."));
     }
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "failure", detail: `work item ${itemId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not update this work right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("work_update_unavailable", "We could not update this work right now. Try again in a moment."));
     }
     try {
       const item = await deps.profile.updateItem(grant.userId, itemId, parsed.data);
@@ -7467,29 +7523,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof Error && /not in your account/i.test(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_update", outcome: "denied", detail: `work item ${itemId}` });
-        return noStore(res).status(404).json({ error: error.message });
+        return noStore(res).status(404).json(agentErrorBody("work_item_not_found", error.message));
       }
       return profileFailure(res, error, "We could not update this work right now. Try again in a moment.", "agent.work_item_update", grant, itemId);
     }
   });
 
   app.delete("/api/agent/v1/work-items/:itemId", profileLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.work_item_delete");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: AGENT_ERROR.profileScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.profileScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.profileScope, AGENT_ERROR.profileScope));
     }
     const itemId = profileItemIdOf(req.params.itemId);
     if (itemId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: "invalid work item" });
-      return noStore(res).status(400).json({ error: "Invalid work item" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_work_item", "Invalid work item"));
     }
     if (!deps.profile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "failure", detail: `work item ${itemId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not remove this work right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("work_remove_unavailable", "We could not remove this work right now. Try again in a moment."));
     }
     try {
       const result = await deps.profile.deleteItem(grant.userId, itemId);
@@ -7498,7 +7554,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof Error && /not in your account/i.test(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.work_item_delete", outcome: "denied", detail: `work item ${itemId}` });
-        return noStore(res).status(404).json({ error: error.message });
+        return noStore(res).status(404).json(agentErrorBody("work_item_not_found", error.message));
       }
       return profileFailure(res, error, "We could not remove this work right now. Try again in a moment.", "agent.work_item_delete", grant, itemId);
     }
@@ -7526,13 +7582,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.data_export_status");
     if (!grant) return;
     if (!deps.dataExport) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_unavailable", "Data export is unavailable right now"));
     }
     try {
       const latest = await deps.dataExport.latest(grant.userId);
@@ -7542,22 +7598,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not load your data export" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_load_unavailable", "We could not load your data export"));
     }
   });
 
   app.post("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.data_export_request");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.dataExportScope, AGENT_ERROR.dataExportScope));
     }
     if (!deps.dataExport) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_unavailable", "Data export is unavailable right now"));
     }
     try {
       const result = await deps.dataExport.request(grant.userId);
@@ -7565,7 +7621,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         const wait = setRetryAfter(res, result.retryAfterSeconds ?? 60);
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: `export ${result.id} cooldown` });
         return noStore(res).status(429).json({
-          error: "You can request one export every 24 hours. Your last one is below.",
+          ...agentErrorBody("data_export_rate_limited", "You can request one export every 24 hours. Your last one is below."),
           retryAfterSeconds: wait,
           id: result.id,
         });
@@ -7576,33 +7632,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not create your export request" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_create_failed", "We could not create your export request"));
     }
   });
 
   app.get("/api/agent/v1/data-export/:exportId/download", dataExportLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.data_export_download");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.dataExportScope, AGENT_ERROR.dataExportScope));
     }
     const exportId = exportIdOf(req.params.exportId);
     if (exportId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: "invalid export" });
-      return noStore(res).status(400).json({ error: "Invalid export reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_export_reference", "Invalid export reference"));
     }
     if (!deps.dataExport) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_unavailable", "Data export is unavailable right now"));
     }
     try {
       const file = await deps.dataExport.file(grant.userId, exportId);
       if (!file) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: `export ${exportId} unavailable` });
-        return noStore(res).status(404).json({ error: "This export is not available. It may have expired, so request a new one." });
+        return noStore(res).status(404).json(agentErrorBody("export_not_available", "This export is not available. It may have expired, so request a new one."));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "success", detail: `export ${exportId}` });
       noStore(res);
@@ -7612,7 +7668,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not download your data export" });
+      return noStore(res).status(503).json(agentErrorBody("data_export_download_failed", "We could not download your data export"));
     }
   });
 
@@ -7621,7 +7677,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // resolution stay single-sourced. Read-only, any live grant; account deletion stays person-only
   // (D-774). Audit detail carries only the outcome — never a request id, kind, status or resolution.
   const privacyRequestsGate = (_req: Request, res: Response, next: NextFunction) => {
-    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    if (!deps.enabled()) { noStore(res).status(404).json(agentErrorBody("not_found", "Not found")); return; }
     next();
   };
   const privacyRequestsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
@@ -7640,7 +7696,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.privacyRequests) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
       reportAgentFailure(res, "privacyRequestsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.privacyRequestsUnavailable, AGENT_ERROR.privacyRequestsUnavailable));
     }
     try {
       const rows = await deps.privacyRequests.list(grant.userId);
@@ -7650,7 +7706,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.privacy_requests_read", outcome: "failure" });
       reportAgentFailure(res, "privacyRequestsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.privacyRequestsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.privacyRequestsUnavailable, AGENT_ERROR.privacyRequestsUnavailable));
     }
   });
 
@@ -7664,11 +7720,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const resumeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const resumeUploadBody = express.raw({ type: [...AGENT_RESUME_MIME_TYPES], limit: "10mb" });
   const resumeUploadGate = (_req: Request, res: Response, next: NextFunction) => {
-    if (!deps.enabled()) { res.status(404).json({ error: "Not found" }); return; }
+    if (!deps.enabled()) { res.status(404).json(agentErrorBody("not_found", "Not found")); return; }
     next();
   };
   const resumeUploadParser = (req: Request, res: Response, next: NextFunction) => {
-    resumeUploadBody(req, res, error => error ? res.status(413).json({ error: "Documents must be 10 MB or smaller" }) : next());
+    resumeUploadBody(req, res, error => error ? res.status(413).json(agentErrorBody("document_too_large", "Documents must be 10 MB or smaller")) : next());
   };
   const resumeView = (row: { id: number; fileName: string; createdAt: Date }): AgentResume => agentResumeSchema.parse({
     id: row.id,
@@ -7677,7 +7733,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.resumes_list");
     if (!grant) return;
     try {
@@ -7688,7 +7744,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your resumes are unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("resumes_unavailable", "Your resumes are unavailable right now. Try again in a moment."));
     }
   });
 
@@ -7697,7 +7753,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.resumeScope, AGENT_ERROR.resumeScope));
     }
     const encodedName = String(req.header("x-resume-filename") ?? "");
     let fileName = "";
@@ -7706,12 +7762,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const allowedMime = (AGENT_RESUME_MIME_TYPES as readonly string[]).includes(mimeType);
     if (!fileName || fileName.length > 200 || !allowedMime || !Buffer.isBuffer(req.body) || req.body.length === 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "invalid resume upload" });
-      return noStore(res).status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+      return noStore(res).status(400).json(agentErrorBody("resume_type_invalid", "Use a PDF, Word document, PNG, or JPEG resume"));
     }
     if (!deps.uploadResume) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload unavailable" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Resume upload is unavailable right now" });
+      return noStore(res).status(503).json(agentErrorBody("resume_upload_unavailable", "Resume upload is unavailable right now"));
     }
     try {
       const uploaded = await deps.uploadResume(grant.userId, { fileName, mimeType, buffer: req.body });
@@ -7723,11 +7779,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof DocumentValidationError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "resume upload rejected" });
-        return noStore(res).status(error.status).json({ error: error.message });
+        return noStore(res).status(error.status).json(agentErrorBody("invalid_resume_upload", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
+      return noStore(res).status(503).json(agentErrorBody("document_upload_failed", "We could not upload that document. Please try again."));
     }
   });
 
@@ -7737,17 +7793,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // or a request-attached resume, and a replay clears 0. Needs the `send` scope; the audit detail
   // carries only the outcome and the cleared count, never a file name, file key or storage path.
   app.delete("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.resumes_clear");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "denied", detail: AGENT_ERROR.resumeClearScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeClearScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.resumeClearScope, AGENT_ERROR.resumeClearScope));
     }
     if (!deps.clearResumes) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear unavailable" });
       reportAgentFailure(res, "resumeClearUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.resumeClearUnavailable, AGENT_ERROR.resumeClearUnavailable));
     }
     try {
       const result = await deps.clearResumes(grant.userId);
@@ -7757,7 +7813,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_clear", outcome: "failure", detail: "resume clear failed" });
       reportAgentFailure(res, "resumeClearUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeClearUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.resumeClearUnavailable, AGENT_ERROR.resumeClearUnavailable));
     }
   });
 
@@ -7775,25 +7831,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId/resumes", agentActLimit, async (req, res) => {
     const action = "agent.request_resumes_list";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = requestResumeIdOf(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!deps.requestResumes) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const rows = await deps.requestResumes.list(grant.userId, requestId);
       if (rows === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "not_available" });
+        return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
       }
       const view: AgentRequestResumesResponse = agentRequestResumesResponseSchema.parse({ resumes: rows.map(resumeView) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
@@ -7801,40 +7857,40 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
   });
 
   app.delete("/api/agent/v1/requests/:requestId/resumes/:attachmentId", agentActLimit, async (req, res) => {
     const action = "agent.request_resume_remove";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.resumeRemoveScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeRemoveScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.resumeRemoveScope, AGENT_ERROR.resumeRemoveScope));
     }
     const requestId = requestResumeIdOf(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const attachmentId = requestResumeIdOf(req.params.attachmentId);
     if (attachmentId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} invalid attachment id` });
-      return noStore(res).status(400).json({ error: "Invalid document reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_document_reference", "Invalid document reference"));
     }
     const detail = `request ${requestId} attachment ${attachmentId}`;
     if (!deps.requestResumes) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
     try {
       const result = await deps.requestResumes.remove(grant.userId, requestId, attachmentId);
       if (!result) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "not_available" });
+        return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
       }
       const view: AgentResumeRemoveResponse = agentResumeRemoveResponseSchema.parse(result);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
@@ -7842,7 +7898,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+      return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", "temporarily_unavailable"));
     }
   });
 
@@ -7860,25 +7916,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/documents/:attachmentId", documentDownloadLimit, async (req, res) => {
     const action = "agent.document_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const attachmentId = documentAccessIdOf(req.params.attachmentId);
     if (attachmentId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid attachment id" });
-      return noStore(res).status(400).json({ error: "Invalid document reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_document_reference", "Invalid document reference"));
     }
     const detail = `attachment ${attachmentId}`;
     if (!deps.documents) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "documentUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.documentUnavailable, AGENT_ERROR.documentUnavailable));
     }
     try {
       const attachment = await deps.documents.getAccessible(grant.userId, attachmentId);
       if (!attachment) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.documentNotAvailable, AGENT_ERROR.documentNotAvailable));
       }
       // A referrer blocked with the seeker, either way, gets the same 404 as no access (blocks stay unenumerable);
       // the seeker always keeps their own file - the person route's own rule.
@@ -7887,18 +7943,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         const blocked = await deps.documents.blockedRequestIds(grant.userId, [askId]);
         if (blocked.has(askId)) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+          return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.documentNotAvailable, AGENT_ERROR.documentNotAvailable));
         }
       }
       const inline = req.query.view === "inline";
       if (inline && attachment.mimeType !== "application/pdf") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(415).json({ error: "Only PDFs can be opened here. Use Download for this file." });
+        return noStore(res).status(415).json(agentErrorBody("pdf_only", "Only PDFs can be opened here. Use Download for this file."));
       }
       if (inline && !deps.documents.storageGetBytes) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
         reportAgentFailure(res, "documentUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.documentUnavailable, AGENT_ERROR.documentUnavailable));
       }
       noStore(res);
       res.set("X-Content-Type-Options", "nosniff");
@@ -7908,7 +7964,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         const bytes = await deps.documents.storageGetBytes(attachment.fileKey || "").catch(() => undefined);
         if (!bytes) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+          return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.documentNotAvailable, AGENT_ERROR.documentNotAvailable));
         }
         const buffer = Buffer.from(bytes);
         if (inline) {
@@ -7916,7 +7972,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
           try { validatePrivateDocument({ fileName: safeName, mimeType: "application/pdf", buffer }); }
           catch {
             event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-            return noStore(res).status(415).json({ error: "We could not open this PDF. Use Download for this file." });
+            return noStore(res).status(415).json(agentErrorBody("pdf_open_failed", "We could not open this PDF. Use Download for this file."));
           }
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
@@ -7931,7 +7987,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "documentUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.documentUnavailable, AGENT_ERROR.documentUnavailable));
     }
   });
 
@@ -7941,24 +7997,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // audit detail carries only the attachment id, never a file name, file key, resume text or suggestion text.
   const resumeAutofillOn = () => (deps.resumeAutofillEnabled ? deps.resumeAutofillEnabled() : RESUME_AUTOFILL_ENABLED);
   app.post("/api/agent/v1/resume-autofill", resumeLimit, async (req, res) => {
-    if (!deps.enabled() || !resumeAutofillOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !resumeAutofillOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const action = "agent.resume_autofill";
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeAutofillScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillScope, AGENT_ERROR.resumeAutofillScope));
     }
     const parsed = resumeAutofillInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.resumeAutofillInvalidInput });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillInvalidInput, AGENT_ERROR.resumeAutofillInvalidInput));
     }
     const detail = `attachment ${parsed.data.attachmentId}`;
     if (!deps.resumeAutofill) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "resumeAutofillUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillUnavailable, AGENT_ERROR.resumeAutofillUnavailable));
     }
     try {
       const result = await deps.resumeAutofill(grant.userId, parsed.data.attachmentId);
@@ -7971,28 +8027,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       switch (result.code) {
         case "attachment_not_found":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(404).json({ error: AGENT_ERROR.resumeAutofillNotFound });
+          return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillNotFound, AGENT_ERROR.resumeAutofillNotFound));
         case "pdf_required":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(415).json({ error: AGENT_ERROR.resumeAutofillPdfRequired });
+          return noStore(res).status(415).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillPdfRequired, AGENT_ERROR.resumeAutofillPdfRequired));
         case "pdf_limit":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(413).json({ error: AGENT_ERROR.resumeAutofillPdfLimit });
+          return noStore(res).status(413).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillPdfLimit, AGENT_ERROR.resumeAutofillPdfLimit));
         case "invalid_pdf":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(422).json({ error: AGENT_ERROR.resumeAutofillInvalidPdf });
+          return noStore(res).status(422).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillInvalidPdf, AGENT_ERROR.resumeAutofillInvalidPdf));
         case "rate_limited":
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.resumeAutofillRateLimited });
+          return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillRateLimited, AGENT_ERROR.resumeAutofillRateLimited));
         default:
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
           reportAgentFailure(res, "resumeAutofillUnavailable");
-          return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
+          return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillUnavailable, AGENT_ERROR.resumeAutofillUnavailable));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "resumeAutofillUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.resumeAutofillUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.resumeAutofillUnavailable, AGENT_ERROR.resumeAutofillUnavailable));
     }
   });
 
@@ -8006,9 +8062,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     invalid_input: 400, not_available: 404, operation_conflict: 409, circle_full: 409,
     owner_required: 403, owner_cannot_leave: 409, temporarily_unavailable: 503,
   };
-  const circleUnavailable = (res: Response) => { reportAgentFailure(res, "temporarily_unavailable"); return noStore(res).status(503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable }); }
+  const circleUnavailable = (res: Response) => { reportAgentFailure(res, "temporarily_unavailable"); return noStore(res).status(503).json(agentErrorBody("temporarily_unavailable", REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable)); }
   const circleFailure = (res: Response, error: ReferralCircleStoreError) =>
-    noStore(res).status(circleStatus[error] ?? 503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES[error] ?? REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+    noStore(res).status(circleStatus[error] ?? 503).json(agentErrorBody(error, REFERRAL_CIRCLE_ERROR_MESSAGES[error] ?? REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable));
   const circleIdOf = (req: Request): number | undefined => {
     const raw = req.params.circleId ?? "";
     if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
@@ -8023,7 +8079,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * Any live grant may read it; no scope is required.
    */
   app.get("/api/agent/v1/circles", circleLimit, async (req, res) => {
-    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.circles_list");
     if (!grant) return;
     if (!deps.circles) {
@@ -8051,17 +8107,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * and 200 for an idempotent replay; the audit detail names the circle id, kind and role only.
    */
   app.post("/api/agent/v1/circles", circleLimit, async (req, res) => {
-    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.circle_create");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: AGENT_ERROR.circlesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.circlesScope, AGENT_ERROR.circlesScope));
     }
     const body = referralCircleCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (!body.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input));
     }
     if (!deps.circles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
@@ -8089,19 +8145,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * new member and 200 when the person is already a member.
    */
   app.post("/api/agent/v1/circles/join", circleLimit, async (req, res) => {
-    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.circle_join");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: AGENT_ERROR.circlesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.circlesScope, AGENT_ERROR.circlesScope));
     }
     const raw = req.body !== null && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
     const inviteCode = typeof raw.inviteCode === "string" ? extractReferralCircleInviteCode(raw.inviteCode) : null;
     const body = inviteCode === null ? null : referralCircleJoinInputSchema.safeParse({ ...raw, inviteCode });
     if (!body || !body.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: "invalid body" });
-      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input));
     }
     if (!deps.circles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
@@ -8129,18 +8185,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * disabled) only to the owner; a non-owner is refused 403 `owner_required` by the store.
    */
   app.post("/api/agent/v1/circles/:circleId/invite/revoke", circleLimit, async (req, res) => {
-    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.circle_invite_revoke");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: AGENT_ERROR.circlesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.circlesScope, AGENT_ERROR.circlesScope));
     }
     const circleId = circleIdOf(req);
     const body = referralCircleRevokeInviteInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
-      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input));
     }
     if (!deps.circles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
@@ -8167,18 +8223,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * left: true }`; the owner's own leave is refused 409 `owner_cannot_leave` by the store.
    */
   app.post("/api/agent/v1/circles/:circleId/leave", circleLimit, async (req, res) => {
-    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.circle_leave");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: AGENT_ERROR.circlesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.circlesScope, AGENT_ERROR.circlesScope));
     }
     const circleId = circleIdOf(req);
     const body = referralCircleLeaveInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
-      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input));
     }
     if (!deps.circles) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
@@ -8212,8 +8268,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(raw);
     return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
   };
-  const atsConsentFail = (res: Response, status: number, error: string, code?: string) =>
-    noStore(res).status(status).json(code ? { error, code } : { error });
+  const atsConsentFail = (res: Response, status: number, error: string, code = "unavailable") =>
+    noStore(res).status(status).json(agentErrorBody(code, error));
   const atsConsentError = (res: Response, error: unknown): Response => {
     if (error instanceof AtsSubmitError) return atsConsentFail(res, error.status, error.message, error.code);
     return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
@@ -8221,7 +8277,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const atsConsentView = (view: AtsSeekerConsentView) => agentAtsConsentViewSchema.parse(view);
 
   app.get("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
-    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.ats_consent_read");
     if (!grant) return;
     const requestId = atsConsentRequestId(req);
@@ -8244,12 +8300,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
-    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.ats_consent_approve");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.atsConsentScope, AGENT_ERROR.atsConsentScope));
     }
     const requestId = atsConsentRequestId(req);
     if (requestId === null) {
@@ -8276,12 +8332,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/requests/:requestId/ats-consent/withdraw", atsConsentLimit, async (req, res) => {
-    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.ats_consent_withdraw");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.atsConsentScope, AGENT_ERROR.atsConsentScope));
     }
     const requestId = atsConsentRequestId(req);
     if (requestId === null) {
@@ -8318,7 +8374,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
   };
   const atsProofGate = (_req: Request, res: Response, next: NextFunction) => {
-    if (!deps.enabled() || !atsProofOn()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    if (!deps.enabled() || !atsProofOn()) { noStore(res).status(404).json(agentErrorBody("not_found", "Not found")); return; }
     next();
   };
   const atsProofParser = (req: Request, res: Response, next: NextFunction) => {
@@ -8326,24 +8382,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     parser(req, res, error => {
       if (!error) return next();
       const tooLarge = typeof error === "object" && error !== null && "type" in error && (error as { type?: unknown }).type === "entity.too.large";
-      return noStore(res).status(tooLarge ? 413 : 400).json({ error: tooLarge ? "That email is too large" : "Upload an ATS email receipt (.eml)" });
+      return noStore(res).status(tooLarge ? 413 : 400).json(agentErrorBody(tooLarge ? "email_too_large" : "ats_receipt_required", tooLarge ? "That email is too large" : "Upload an ATS email receipt (.eml)"));
     });
   };
 
   app.get("/api/agent/v1/requests/:requestId/ats-proof", atsProofLimit, async (req, res) => {
     const action = "agent.ats_proof_status";
-    if (!deps.enabled() || !atsProofOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !atsProofOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = atsProofRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral request" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_request", "Invalid referral request"));
     }
     if (!deps.atsProof) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: atsProofUnavailable });
+      return noStore(res).status(503).json(agentErrorBody("ats_proof_unavailable", atsProofUnavailable));
     }
     try {
       const status = atsReferralProofStatusSchema.parse(await deps.atsProof.status(grant.userId, requestId));
@@ -8352,11 +8408,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof AtsProofServiceError && error.status < 500) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(error.status).json({ error: error.message });
+        return noStore(res).status(error.status).json(agentErrorBody(error.status === 404 ? "request_not_found" : "ats_proof_unavailable", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: atsProofUnavailable });
+      return noStore(res).status(503).json(agentErrorBody("ats_proof_unavailable", atsProofUnavailable));
     }
   });
 
@@ -8366,26 +8422,26 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.atsProofScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.atsProofScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.atsProofScope, AGENT_ERROR.atsProofScope));
     }
     const requestId = atsProofRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral request" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_request", "Invalid referral request"));
     }
     const body: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
     if (!body || body.byteLength === 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid email" });
-      return noStore(res).status(400).json({ error: "Upload an ATS email receipt (.eml)" });
+      return noStore(res).status(400).json(agentErrorBody("ats_receipt_required", "Upload an ATS email receipt (.eml)"));
     }
     if (body.byteLength > MAX_ATS_RECEIPT_BYTES) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "email too large" });
-      return noStore(res).status(413).json({ error: "That email is too large" });
+      return noStore(res).status(413).json(agentErrorBody("email_too_large", "That email is too large"));
     }
     if (!deps.atsProof) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: atsProofUnavailable });
+      return noStore(res).status(503).json(agentErrorBody("ats_proof_unavailable", atsProofUnavailable));
     }
     try {
       const result = await deps.atsProof.upload(grant.userId, requestId, body);
@@ -8399,22 +8455,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(result.status).json({ verified: false, reason: result.reason });
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status >= 500 ? "failure" : "denied", detail: `request ${requestId}` });
-      return noStore(res).status(result.status).json({ error: result.error });
+      return noStore(res).status(result.status).json(agentErrorBody(result.status === 404 ? "request_not_found" : result.status === 409 ? "ats_receipt_conflict" : result.status === 413 ? "email_too_large" : result.status === 503 ? "ats_proof_unavailable" : "invalid_ats_receipt", result.error));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: atsProofUnavailable });
+      return noStore(res).status(503).json(agentErrorBody("ats_proof_unavailable", atsProofUnavailable));
     }
   });
 
-  // ---- D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS referral submit status ----
-  // The same `getReferrerSubmitState` service, truth-label contract and owning-referrer / suspended /
-  // block-pair / verified-work-email authorization the person's GET /api/company-referrals/:requestId/ats-submit
-  // route calls, always on the grant owner's own user id. Read-only: any live grant reads and no scope
-  // is needed; nothing sends to the employer's ATS (`POST .../ats-submit` stays person-only). Off (either
-  // switch) answers 404 before identity or store work; a malformed or zero request answers the person
-  // route's own neutral 404. The audit event carries the outcome and the request id only — never the
-  // label, company, provider, copy, preview fields, receipt, sentAt or providerReference.
+  // ---- D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS referral submit status and send ----
+  // The same `getReferrerSubmitState` and `sendReferral` services, truth-label contract and
+  // owning-referrer / suspended / block-pair / verified-work-email authorization the person's
+  // GET/POST /api/company-referrals/:requestId/ats-submit routes call, always on the grant owner's
+  // own user id. The GET route is read-only: any live grant reads and no scope is needed. The POST
+  // route sends through the same service and needs the `send` scope; the service owns the send
+  // rules, lease and replay. Off (either switch) answers 404 before identity or store work; a
+  // malformed or zero request answers the person route's own neutral 404. The audit event carries
+  // the outcome and the request id only — never the label, company, provider, copy, preview fields,
+  // receipt, error code, sentAt or providerReference.
   const referrerAtsSubmitLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referrerAtsSubmitOn = () => (deps.referrerAtsSubmit?.enabled ? deps.referrerAtsSubmit.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
   const referrerAtsSubmitId = (req: Request): number | null => {
@@ -8426,7 +8484,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId/ats-submit", referrerAtsSubmitLimit, async (req, res) => {
     const action = "agent.referrer_ats_submit_read";
-    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = referrerAtsSubmitId(req);
@@ -8437,13 +8495,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerAtsSubmit) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerAtsSubmitUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
     }
     try {
       const access = await deps.referrerAtsSubmit.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnverified, AGENT_ERROR.referrerAtsSubmitUnverified));
       }
       const view = agentReferrerAtsSubmitResponseSchema.parse({ submit: await deps.referrerAtsSubmit.get(grant.userId, requestId) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
@@ -8455,7 +8513,47 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerAtsSubmitUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-submit", referrerAtsSubmitLimit, async (req, res) => {
+    const action = "agent.referrer_ats_submit_sent";
+    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = referrerAtsSubmitId(req);
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: requestId === null ? "invalid request id" : `request ${requestId}` });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSendScope, AGENT_ERROR.referrerAtsSendScope));
+    }
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerAtsSubmitNotAvailable, code: "not_found" });
+    }
+    const send = deps.referrerAtsSubmit?.send;
+    if (!deps.referrerAtsSubmit || typeof send !== "function") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      reportAgentFailure(res, "referrerAtsSubmitUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
+    }
+    try {
+      const access = await deps.referrerAtsSubmit.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnverified, AGENT_ERROR.referrerAtsSubmitUnverified));
+      }
+      const receipt = await send(grant.userId, requestId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).json(agentReferrerAtsSendResponseSchema.parse({ receipt }));
+    } catch (error) {
+      if (error instanceof AtsSubmitError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      reportAgentFailure(res, "referrerAtsSubmitUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
     }
   });
 
@@ -8493,34 +8591,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId/preview", referrerPreviewLimit, async (req, res) => {
     const action = "agent.request_preview_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = referrerPreviewRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewNotAvailable, AGENT_ERROR.referrerPreviewNotAvailable));
     }
     if (!deps.referrerPreview || typeof deps.referrerPreview.access !== "function" || typeof deps.referrerPreview.load !== "function" || !deps.getBlockedReferralRequestIds) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerPreviewUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreviewUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewUnavailable, AGENT_ERROR.referrerPreviewUnavailable));
     }
     try {
       const access = await deps.referrerPreview.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} unverified` });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreviewUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewUnverified, AGENT_ERROR.referrerPreviewUnverified));
       }
       const blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
       if (blocked) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewNotAvailable, AGENT_ERROR.referrerPreviewNotAvailable));
       }
       const request = await deps.referrerPreview.load(grant.userId, requestId);
       if (!request) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewNotAvailable, AGENT_ERROR.referrerPreviewNotAvailable));
       }
       const view = agentReferrerPreviewResponseSchema.parse({ request });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
@@ -8528,7 +8626,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerPreviewUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreviewUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerPreviewUnavailable, AGENT_ERROR.referrerPreviewUnavailable));
     }
   });
 
@@ -8551,29 +8649,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId/fit-packet", fitPacketLimit, async (req, res) => {
     const action = "agent.request_fit_packet_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = fitPacketRequestId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.fitPacketNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.fitPacketNotAvailable, AGENT_ERROR.fitPacketNotAvailable));
     }
     if (!deps.fitPacket) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "fitPacketUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.fitPacketUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.fitPacketUnavailable, AGENT_ERROR.fitPacketUnavailable));
     }
     try {
       const access = await deps.fitPacket.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.fitPacketUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.fitPacketUnverified, AGENT_ERROR.fitPacketUnverified));
       }
       const packet = await deps.fitPacket.load(grant.userId, requestId);
       if (!packet) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.fitPacketNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.fitPacketNotAvailable, AGENT_ERROR.fitPacketNotAvailable));
       }
       const view = fitPacketResponseSchema.parse(packet);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8581,30 +8679,30 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "fitPacketUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.fitPacketUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.fitPacketUnavailable, AGENT_ERROR.fitPacketUnavailable));
     }
   });
 
   app.get("/api/agent/v1/requests/:requestId/evidence", requestEvidenceLimit, async (req, res) => {
     const action = "agent.request_evidence_read";
-    if (!deps.enabled() || !requestEvidenceOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !requestEvidenceOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = requestEvidenceId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.requestEvidenceNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.requestEvidenceNotAvailable, AGENT_ERROR.requestEvidenceNotAvailable));
     }
     if (!deps.vouchEvidence?.evidence) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "requestEvidenceUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.requestEvidenceUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.requestEvidenceUnavailable, AGENT_ERROR.requestEvidenceUnavailable));
     }
     try {
       const evidence = await deps.vouchEvidence.evidence(grant.userId, requestId);
       if (evidence === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.requestEvidenceNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.requestEvidenceNotAvailable, AGENT_ERROR.requestEvidenceNotAvailable));
       }
       const parsed = vouchEvidenceResponseSchema.parse(evidence);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8612,7 +8710,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "requestEvidenceUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.requestEvidenceUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.requestEvidenceUnavailable, AGENT_ERROR.requestEvidenceUnavailable));
     }
   });
 
@@ -8633,34 +8731,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId", requestDetailLimit, async (req, res) => {
     const action = "agent.request_detail_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = requestDetailId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailNotAvailable, AGENT_ERROR.requestDetailNotAvailable));
     }
     if (!deps.requestDetail || typeof deps.requestDetail.access !== "function" || typeof deps.requestDetail.load !== "function" || !deps.getBlockedReferralRequestIds) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "requestDetailUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.requestDetailUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailUnavailable, AGENT_ERROR.requestDetailUnavailable));
     }
     try {
       const access = await deps.requestDetail.access(grant.userId);
       if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.requestDetailUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailUnverified, AGENT_ERROR.requestDetailUnverified));
       }
       const blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
       if (blocked) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailNotAvailable, AGENT_ERROR.requestDetailNotAvailable));
       }
       const result = await deps.requestDetail.load(grant.userId, requestId);
       if (result === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailNotAvailable, AGENT_ERROR.requestDetailNotAvailable));
       }
       const parsed = agentRequestDetailResponseSchema.parse(result);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8668,7 +8766,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "requestDetailUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.requestDetailUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.requestDetailUnavailable, AGENT_ERROR.requestDetailUnavailable));
     }
   });
 
@@ -8689,16 +8787,16 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     temporarily_unavailable: "We could not save this right now. Try again.",
   };
   const vouchError = (res: Response, error: unknown, fallback: string) => {
-    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json({ error: vouchCopy[error.code] });
+    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json(agentErrorBody(error.code, vouchCopy[error.code]));
     if (error instanceof AgentVouchEvidenceError) {
       if (error.retryAfterSeconds !== undefined) {
         const seconds = setRetryAfter(res, error.retryAfterSeconds);
-        return noStore(res).status(error.status).json({ error: error.message, retryAfterSeconds: seconds });
+        return noStore(res).status(error.status).json({ ...agentErrorBody(error.status === 429 ? "vouch_code_rate_limited" : error.status >= 500 ? "vouch_code_send_unavailable" : "invalid_vouch_email", error.message), retryAfterSeconds: seconds });
       }
-      return noStore(res).status(error.status).json({ error: error.message });
+      return noStore(res).status(error.status).json(agentErrorBody(error.status === 429 ? "vouch_code_rate_limited" : error.status >= 500 ? "vouch_code_send_unavailable" : "invalid_vouch_email", error.message));
     }
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: fallback });
+    return noStore(res).status(503).json(agentErrorBody("verified_employers_unavailable", fallback));
   };
   const vouchFieldMessage = (error: z.ZodError, fallback: string): string => {
     const message = error.issues[0]?.message ?? "";
@@ -8721,13 +8819,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/verified-employers", vouchLimit, async (req, res) => {
-    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.verified_employers_list");
     if (!grant) return;
     if (!deps.vouchEvidence) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("verified_employers_unavailable", "Your verified employers are unavailable right now. Try again in a moment."));
     }
     try {
       const rows = await deps.vouchEvidence.list(grant.userId);
@@ -8741,22 +8839,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/verified-employers/code", vouchLimit, async (req, res) => {
-    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.verified_employer_code");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: AGENT_ERROR.vouchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.vouchScope, AGENT_ERROR.vouchScope));
     }
     const parsed = vouchCodeBody.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.") });
+      return noStore(res).status(400).json(agentErrorBody("invalid_verified_employer_input", vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.")));
     }
     if (!deps.vouchEvidence) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not send a code right now. Try again." });
+      return noStore(res).status(503).json(agentErrorBody("vouch_code_send_unavailable", "We could not send a code right now. Try again."));
     }
     try {
       const created = await deps.vouchEvidence.createCode(grant.userId, parsed.data);
@@ -8771,22 +8869,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/verified-employers/verify", vouchLimit, async (req, res) => {
-    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.verified_employer_verify");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: AGENT_ERROR.vouchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.vouchScope, AGENT_ERROR.vouchScope));
     }
     const parsed = vouchVerifyBody.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
+      return noStore(res).status(400).json(agentErrorBody("vouch_code_required", "Enter the 6-digit code we emailed you."));
     }
     if (!deps.vouchEvidence) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
+      return noStore(res).status(503).json(agentErrorBody("vouch_verify_unavailable", "We could not verify that code right now. Try again."));
     }
     try {
       const employer = await deps.vouchEvidence.verifyCode(grant.userId, parsed.data);
@@ -8801,22 +8899,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.delete("/api/agent/v1/verified-employers/:employerId", vouchLimit, async (req, res) => {
-    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.verified_employer_remove");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: AGENT_ERROR.vouchScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.vouchScope, AGENT_ERROR.vouchScope));
     }
     const employerId = vouchEmployerIdOf(req);
     if (employerId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" });
-      return noStore(res).status(404).json({ error: vouchCopy.employer_not_found });
+      return noStore(res).status(404).json(agentErrorBody("employer_not_found", vouchCopy.employer_not_found));
     }
     if (!deps.vouchEvidence) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "failure", detail: `employer ${employerId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not remove that verified employer right now. Try again." });
+      return noStore(res).status(503).json(agentErrorBody("verified_employer_remove_unavailable", "We could not remove that verified employer right now. Try again."));
     }
     try {
       await deps.vouchEvidence.remove(grant.userId, employerId);
@@ -8839,19 +8937,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/verified-history", verifiedHistoryLimit, async (req, res) => {
     const action = "agent.verified_history_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.verifiedHistory) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
     try {
       const history = await deps.verifiedHistory.me(grant.userId);
       if (history === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "account unavailable" });
-        return noStore(res).status(403).json({ error: "account_unavailable" });
+        return noStore(res).status(403).json(agentErrorBody("account_unavailable", "account_unavailable"));
       }
       const view = agentVerifiedHistoryResponseSchema.parse({ history });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8859,34 +8957,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
   });
 
   app.post("/api/agent/v1/verified-history/share", verifiedHistoryLimit, async (req, res) => {
     const action = "agent.verified_history_share";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.verifiedHistoryScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.verifiedHistoryScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryScope, AGENT_ERROR.verifiedHistoryScope));
     }
     const parsed = verifiedHistoryShareCreateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.verifiedHistory) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
     try {
       const outcome = await deps.verifiedHistory.share(grant.userId, parsed.data.expiresInDays);
       if ("error" in outcome) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: outcome.error });
-        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json({ error: outcome.error });
+        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json(agentErrorBody(outcome.error, outcome.error));
       }
       const view = agentVerifiedHistoryResponseSchema.parse({ history: outcome.history });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8894,34 +8992,34 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
   });
 
   app.post("/api/agent/v1/verified-history/share/revoke", verifiedHistoryLimit, async (req, res) => {
     const action = "agent.verified_history_revoke";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.verifiedHistoryScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.verifiedHistoryScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryScope, AGENT_ERROR.verifiedHistoryScope));
     }
     const parsed = verifiedHistoryRevokeSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "invalid_input" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_input", "invalid_input"));
     }
     if (!deps.verifiedHistory) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
     try {
       const outcome = await deps.verifiedHistory.revoke(grant.userId);
       if ("error" in outcome) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: outcome.error });
-        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json({ error: outcome.error });
+        return noStore(res).status(outcome.error === "no_verified_history" ? 409 : 403).json(agentErrorBody(outcome.error, outcome.error));
       }
       const view = agentVerifiedHistoryResponseSchema.parse({ history: outcome.history });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -8929,7 +9027,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "verifiedHistoryUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.verifiedHistoryUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.verifiedHistoryUnavailable, AGENT_ERROR.verifiedHistoryUnavailable));
     }
   });
 
@@ -8943,13 +9041,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/impact-card", impactCardLimit, async (req, res) => {
     const action = "agent.impact_card_read";
-    if (!deps.enabled() || (deps.impactCard && !deps.impactCard.enabled())) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || (deps.impactCard && !deps.impactCard.enabled())) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.impactCard) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "impactCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.impactCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.impactCardUnavailable, AGENT_ERROR.impactCardUnavailable));
     }
     try {
       const card = impactCardPayloadSchema.parse(await deps.impactCard.load(grant.userId));
@@ -8958,7 +9056,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "impactCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.impactCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.impactCardUnavailable, AGENT_ERROR.impactCardUnavailable));
     }
   });
 
@@ -8972,13 +9070,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer-record", referrerRecordLimit, async (req, res) => {
     const action = "agent.referrer_record_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerRecord) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerRecordUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerRecordUnavailable, AGENT_ERROR.referrerRecordUnavailable));
     }
     try {
       const record = referrerRecordResponseSchema.parse(await deps.referrerRecord.load(grant.userId));
@@ -8987,11 +9085,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof ReferrerRecordUnverifiedError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerRecordUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerRecordUnverified, AGENT_ERROR.referrerRecordUnverified));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerRecordUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerRecordUnavailable, AGENT_ERROR.referrerRecordUnavailable));
     }
   });
 
@@ -9005,19 +9103,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer/thank-yous", referrerThankYousLimit, async (req, res) => {
     const action = "agent.referrer_thank_yous_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerThankYous) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerThankYousUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerThankYousUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerThankYousUnavailable, AGENT_ERROR.referrerThankYousUnavailable));
     }
     try {
       const wall = await deps.referrerThankYous.load(grant.userId);
       if (wall === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerThankYousUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerThankYousUnverified, AGENT_ERROR.referrerThankYousUnverified));
       }
       const parsed = referrerThankYouWallSchema.parse(wall);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -9025,7 +9123,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerThankYousUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerThankYousUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerThankYousUnavailable, AGENT_ERROR.referrerThankYousUnavailable));
     }
   });
 
@@ -9040,25 +9138,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   app.get("/api/agent/v1/referrer/bonus-tracker", referrerBonusTrackerLimit, async (req, res) => {
     const action = "agent.referrer_bonus_tracker_read";
     if (!deps.enabled() || (deps.referrerBonusTracker && !deps.referrerBonusTracker.enabled())) {
-      return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
+      return res.status(404).set("Cache-Control", "no-store").json(agentErrorBody("not_found", "Not found"));
     }
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerBonusTracker) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerBonusTrackerUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerBonusTrackerUnavailable, AGENT_ERROR.referrerBonusTrackerUnavailable));
     }
     try {
       const result = await deps.referrerBonusTracker.load(grant.userId);
       if (!result.ok) {
         if (result.reason === "unverified") {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerBonusTrackerUnverified });
+          return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerBonusTrackerUnverified, AGENT_ERROR.referrerBonusTrackerUnverified));
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "referrerBonusTrackerUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerBonusTrackerUnavailable, AGENT_ERROR.referrerBonusTrackerUnavailable));
       }
       const tracker = referrerBonusTrackerResponseSchema.parse(result.response);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -9066,7 +9164,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerBonusTrackerUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerBonusTrackerUnavailable, AGENT_ERROR.referrerBonusTrackerUnavailable));
     }
   });
 
@@ -9083,28 +9181,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!dep) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerSlackWebhookUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnavailable, AGENT_ERROR.referrerSlackWebhookUnavailable));
       return undefined;
     }
     try {
       const access = await dep.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookUnverified });
+        noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnverified, AGENT_ERROR.referrerSlackWebhookUnverified));
         return undefined;
       }
       return dep;
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerSlackWebhookUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnavailable, AGENT_ERROR.referrerSlackWebhookUnavailable));
       return undefined;
     }
   };
 
   app.get("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
     const action = "agent.referrer_slack_webhook_read";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const dep = await referrerSlackWebhookAllowed(grant, res, action);
@@ -9117,25 +9215,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerSlackWebhookUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnavailable, AGENT_ERROR.referrerSlackWebhookUnavailable));
     }
   });
 
   app.put("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
     const action = "agent.referrer_slack_webhook_connect";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const dep = await referrerSlackWebhookAllowed(grant, res, action);
     if (!dep) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookScope, AGENT_ERROR.referrerSlackWebhookScope));
     }
     const parsed = agentReferrerSlackWebhookConnectBodySchema.safeParse(req.body);
     if (!parsed.success || !isValidSlackIncomingWebhookUrl(parsed.data.webhookUrl)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: "Use a valid Slack incoming-webhook URL (https://hooks.slack.com/...)" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_slack_webhook", "Use a valid Slack incoming-webhook URL (https://hooks.slack.com/...)"));
     }
     try {
       await dep.connect(grant.userId, parsed.data.webhookUrl);
@@ -9145,20 +9243,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerSlackWebhookUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnavailable, AGENT_ERROR.referrerSlackWebhookUnavailable));
     }
   });
 
   app.delete("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
     const action = "agent.referrer_slack_webhook_disconnect";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const dep = await referrerSlackWebhookAllowed(grant, res, action);
     if (!dep) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookScope, AGENT_ERROR.referrerSlackWebhookScope));
     }
     try {
       await dep.disconnect(grant.userId);
@@ -9168,7 +9266,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerSlackWebhookUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerSlackWebhookUnavailable, AGENT_ERROR.referrerSlackWebhookUnavailable));
     }
   });
 
@@ -9182,94 +9280,94 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/wall-link", wallLinkLimit, async (req, res) => {
     const action = "agent.wall_link_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.wallLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
     try {
       const view = await deps.wallLink.read(grant.userId);
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkVerifiedOnly, AGENT_ERROR.wallLinkVerifiedOnly));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
   });
 
   app.put("/api/agent/v1/wall-link", wallLinkLimit, async (req, res) => {
     const action = "agent.wall_link_update";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallLinkScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkScope, AGENT_ERROR.wallLinkScope));
     }
     const parsed = wallReferrerLinkUpdateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.wallLinkInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkInvalid, AGENT_ERROR.wallLinkInvalid));
     }
     if (!deps.wallLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
     try {
       const view = await deps.wallLink.save(grant.userId, parsed.data);
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkVerifiedOnly, AGENT_ERROR.wallLinkVerifiedOnly));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
   });
 
   app.post("/api/agent/v1/wall-link/revoke", wallLinkLimit, async (req, res) => {
     const action = "agent.wall_link_revoke";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallLinkScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkScope, AGENT_ERROR.wallLinkScope));
     }
     const parsed = wallLinkRevokeBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.wallLinkInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkInvalid, AGENT_ERROR.wallLinkInvalid));
     }
     if (!deps.wallLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
     try {
       const view = await deps.wallLink.revoke(grant.userId);
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.wallLinkVerifiedOnly });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkVerifiedOnly, AGENT_ERROR.wallLinkVerifiedOnly));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(wallReferrerLinkManageSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallLinkUnavailable, AGENT_ERROR.wallLinkUnavailable));
     }
   });
 
@@ -9289,12 +9387,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       userId: grant.userId, grantId: grant.id, agentName: grant.name, action,
       outcome: status >= 500 ? "failure" : "denied", ...(status >= 500 ? {} : { detail: error }),
     });
-    return noStore(res).status(status).json({ error });
+    return noStore(res).status(status).json(agentErrorBody(agentErrorCodeOf(error) ?? "referral_drive_unavailable", error));
   };
 
   app.get("/api/agent/v1/drives", referralDriveLimit, async (req, res) => {
     const action = "agent.referral_drive_list";
-    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    if (referralDriveOff()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const drives = deps.referralDrives;
@@ -9310,7 +9408,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/drives/:slug", referralDriveLimit, async (req, res) => {
     const action = "agent.referral_drive_read";
-    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    if (referralDriveOff()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const drives = deps.referralDrives;
@@ -9330,14 +9428,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/drives", referralDriveLimit, async (req, res) => {
     const action = "agent.referral_drive_publish";
-    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    if (referralDriveOff()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
     const parsed = referralDriveCreateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralDriveInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralDriveInvalid, AGENT_ERROR.referralDriveInvalid));
     }
     const drives = deps.referralDrives;
     if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
@@ -9360,14 +9458,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/drives/co-host", referralDriveLimit, async (req, res) => {
     const action = "agent.referral_drive_co_host";
-    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    if (referralDriveOff()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
     const parsed = referralDriveCoHostJoinSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralDriveInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralDriveInvalid, AGENT_ERROR.referralDriveInvalid));
     }
     const drives = deps.referralDrives;
     if (!drives) return referralDriveRefuse(res, grant, action, 503, AGENT_ERROR.referralDriveUnavailable);
@@ -9388,7 +9486,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/drives/:slug/close", referralDriveLimit, async (req, res) => {
     const action = "agent.referral_drive_close";
-    if (referralDriveOff()) return res.status(404).json({ error: "Not found" });
+    if (referralDriveOff()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) return referralDriveRefuse(res, grant, action, 403, AGENT_ERROR.referralDriveScope);
@@ -9430,13 +9528,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referral-link", referralLinkLimit, async (req, res) => {
     const action = "agent.referral_link_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referralLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
     try {
       const link = await deps.referralLink.read(grant.userId);
@@ -9446,22 +9544,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/verify your company email/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: message });
+        return noStore(res).status(403).json(agentErrorBody("referral_link_verified_only", message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
   });
 
   app.put("/api/agent/v1/referral-link/screen-name", referralLinkLimit, async (req, res) => {
     const action = "agent.referral_link_screen_name_set";
-    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkScope, AGENT_ERROR.referralLinkScope));
     }
     const parsed = screenNameInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
@@ -9471,7 +9569,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referralLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
     try {
       const result = await deps.referralLink.setScreenName(grant.userId, parsed.data);
@@ -9484,32 +9582,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (error instanceof Error && /verify your company email/i.test(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: "Verify your company email before naming your link" });
+        return noStore(res).status(403).json(agentErrorBody("verify_company_email_to_name_link", "Verify your company email before naming your link"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
   });
 
   app.post("/api/agent/v1/referral-link/pause", referralLinkLimit, async (req, res) => {
     const action = "agent.referral_link_paused";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkScope, AGENT_ERROR.referralLinkScope));
     }
     const parsed = referralLinkEmptyBodySchema.safeParse(req.body === undefined ? {} : req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralLinkInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkInvalid, AGENT_ERROR.referralLinkInvalid));
     }
     if (!deps.referralLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
     try {
       const result = await deps.referralLink.pause(grant.userId);
@@ -9518,28 +9616,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
   });
 
   app.post("/api/agent/v1/referral-link/resume", referralLinkLimit, async (req, res) => {
     const action = "agent.referral_link_resumed";
-    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkScope, AGENT_ERROR.referralLinkScope));
     }
     const parsed = referralLinkEmptyBodySchema.safeParse(req.body === undefined ? {} : req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.referralLinkInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkInvalid, AGENT_ERROR.referralLinkInvalid));
     }
     if (!deps.referralLink) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
     try {
       const result = await deps.referralLink.resume(grant.userId);
@@ -9548,11 +9646,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof Error && /verify your company email/i.test(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: "Verify your company email before turning your link back on" });
+        return noStore(res).status(403).json(agentErrorBody("verify_company_email_to_resume_link", "Verify your company email before turning your link back on"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referralLinkUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referralLinkUnavailable, AGENT_ERROR.referralLinkUnavailable));
     }
   });
 
@@ -9566,28 +9664,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/account/own-employer-domains", ownEmployerDomainsLimit, async (req, res) => {
     const action = "agent.own_employer_domains_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
-    if (deps.ownEmployerDomains && !deps.ownEmployerDomains.enabled()) return res.status(404).json({ error: "Not found" });
+    if (deps.ownEmployerDomains && !deps.ownEmployerDomains.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (!deps.ownEmployerDomains) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "ownEmployerDomainsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.ownEmployerDomainsUnavailable, AGENT_ERROR.ownEmployerDomainsUnavailable));
     }
     try {
       const domains = await deps.ownEmployerDomains.read(grant.userId);
       if (domains === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "ownEmployerDomainsUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.ownEmployerDomainsUnavailable, AGENT_ERROR.ownEmployerDomainsUnavailable));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(warmOwnDomainsResponseSchema.parse({ domains }));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "ownEmployerDomainsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.ownEmployerDomainsUnavailable, AGENT_ERROR.ownEmployerDomainsUnavailable));
     }
   });
 
@@ -9601,84 +9699,84 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/giving-card", givingCardLimit, async (req, res) => {
     const action = "agent.giving_card_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.givingCard) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
     try {
       const view = await deps.givingCard.owner(grant.userId, publicOutboundOrigin(req));
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardVerifiedOnly });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.givingCardVerifiedOnly, AGENT_ERROR.givingCardVerifiedOnly));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(givingCardOwnerResponseSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
   });
 
   app.put("/api/agent/v1/giving-card", givingCardLimit, async (req, res) => {
     const action = "agent.giving_card_update";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.givingCardScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.givingCardScope, AGENT_ERROR.givingCardScope));
     }
     const parsed = givingCardWriteSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.givingCardInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.givingCardInvalid, AGENT_ERROR.givingCardInvalid));
     }
     if (!deps.givingCard) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
     try {
       const view = await deps.givingCard.save(grant.userId, parsed.data, publicOutboundOrigin(req));
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.givingCardVerifiedOnly });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.givingCardVerifiedOnly, AGENT_ERROR.givingCardVerifiedOnly));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
       return noStore(res).json(givingCardOwnerResponseSchema.parse(view));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
   });
 
   // ---- AGENT-ACT-giving-card-request (D-443 (2), D-675000): the giving card beside the accepted referrer ----
   app.get("/api/agent/v1/requests/:requestId/giving-card", agentActLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.giving_card_request_read");
     if (!grant) return;
     const requestId = shareRequestIdOf(req.params.requestId);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_referral_reference", "Invalid referral reference"));
     }
     const detail = `request ${requestId}`;
     if (!deps.givingCard?.request) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "failure", detail });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
     try {
       const view = await deps.givingCard.request(grant.userId, requestId);
       if (view === null) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.givingCardNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.givingCardNotAvailable, AGENT_ERROR.givingCardNotAvailable));
       }
       const parsed = givingCardPublicResponseSchema.parse(view);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "success", detail });
@@ -9686,7 +9784,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.giving_card_request_read", outcome: "failure", detail });
       reportAgentFailure(res, "givingCardUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.givingCardUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.givingCardUnavailable, AGENT_ERROR.givingCardUnavailable));
     }
   });
 
@@ -9705,27 +9803,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const opportunityWallWrite = async (res: Response, grant: GrantRow, action: string): Promise<NonNullable<SeekerAgentRouteDeps["opportunityWall"]> | null> => {
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.opportunityWallScope });
-      noStore(res).status(403).json({ error: AGENT_ERROR.opportunityWallScope });
+      noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallScope, AGENT_ERROR.opportunityWallScope));
       return null;
     }
     const wall = deps.opportunityWall;
     if (!wall) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
       return null;
     }
     try {
       const access = await wall.verified(grant.userId);
       if (!access?.workEmailDomain) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.opportunityWallVerifiedOnly });
-        noStore(res).status(403).json({ error: AGENT_ERROR.opportunityWallVerifiedOnly });
+        noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallVerifiedOnly, AGENT_ERROR.opportunityWallVerifiedOnly));
         return null;
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
       return null;
     }
     return wall;
@@ -9733,13 +9831,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/opportunities/mine", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunities_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.opportunityWall) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
     try {
       const opportunities = await deps.opportunityWall.listMine(grant.userId);
@@ -9749,19 +9847,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
   app.get("/api/agent/v1/opportunities/last-rules", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunities_last_rules_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.opportunityWall) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
     try {
       const last = await deps.opportunityWall.lastRules(grant.userId);
@@ -9771,13 +9869,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
   app.post("/api/agent/v1/opportunities", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunity_post";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const wall = await opportunityWallWrite(res, grant, action);
@@ -9785,12 +9883,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const parsed = agentOpportunityPostSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallInvalid, AGENT_ERROR.opportunityWallInvalid));
     }
     const checked = checkOpportunityAskRules(parsed.data.rules);
     if (!checked.ok) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
-      return noStore(res).status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+      return noStore(res).status(400).json({ ...agentErrorBody("invalid_opening_rules", checked.message), ruleIndex: checked.ruleIndex });
     }
     const parseDate = (value: string | undefined): Date | undefined | null => {
       if (!value) return undefined;
@@ -9801,7 +9899,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const walkInEndsAt = parseDate(parsed.data.walkInEndsAt);
     if (walkInAt === null || walkInEndsAt === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid walk-in dates" });
-      return noStore(res).status(400).json({ error: "Use valid walk-in dates" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_walk_in_dates", "Use valid walk-in dates"));
     }
     let opportunity: unknown;
     try {
@@ -9820,10 +9918,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!message || message === "Database unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "opportunityWallUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "store refusal" });
-      return noStore(res).status(400).json({ error: message });
+      return noStore(res).status(400).json(agentErrorBody("invalid_opening_input", message));
     }
     let posted = opportunity as Record<string, unknown>;
     if (checked.rules.length > 0 && typeof posted.id === "number") {
@@ -9833,7 +9931,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       } catch {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "failed");
-        return noStore(res).status(500).json({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings." });
+        return noStore(res).status(500).json(agentErrorBody("opening_rules_not_saved", "Your opening is live, but its rules could not be saved. Add them from Your openings."));
       }
     }
     try {
@@ -9843,13 +9941,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
   app.put("/api/agent/v1/opportunities/:id/rules", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunity_rules_update";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const wall = await opportunityWallWrite(res, grant, action);
@@ -9857,32 +9955,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const opportunityId = opportunityIdOf(req.params.id);
     if (opportunityId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallInvalid, AGENT_ERROR.opportunityWallInvalid));
     }
     const parsed = agentOpportunityRulesUpdateSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallInvalid, AGENT_ERROR.opportunityWallInvalid));
     }
     const checked = checkOpportunityAskRules(parsed.data.rules);
     if (!checked.ok) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
-      return noStore(res).status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+      return noStore(res).status(400).json({ ...agentErrorBody("invalid_opening_rules", checked.message), ruleIndex: checked.ruleIndex });
     }
     try {
       const result = await wall.updateRules(grant.userId, opportunityId, checked.rules);
       if (result.status === "invalid") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
-        return noStore(res).status(400).json({ error: result.message, ruleIndex: result.ruleIndex });
+        return noStore(res).status(400).json({ ...agentErrorBody("invalid_opening_rules", result.message), ruleIndex: result.ruleIndex });
       }
       if (result.status === "not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallNotFound, AGENT_ERROR.opportunityWallNotFound));
       }
       if (result.status === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "opportunityWallUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
       }
       const view = agentOpportunityRulesResponseSchema.parse({ rules: result.rules, rulesVersion: result.rulesVersion });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -9890,13 +9988,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
   app.post("/api/agent/v1/opportunities/:id/renew", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunity_renew";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const wall = await opportunityWallWrite(res, grant, action);
@@ -9904,13 +10002,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const opportunityId = opportunityIdOf(req.params.id);
     if (opportunityId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallInvalid, AGENT_ERROR.opportunityWallInvalid));
     }
     try {
       const renewed = await wall.renew(grant.userId, opportunityId, nowMs());
       if (!renewed) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallNotFound, AGENT_ERROR.opportunityWallNotFound));
       }
       const view = agentOpportunityRenewedResponseSchema.parse({
         renewed: true,
@@ -9922,13 +10020,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
   app.post("/api/agent/v1/opportunities/:id/close", opportunityWallLimit, async (req, res) => {
     const action = "agent.opportunity_close";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const wall = await opportunityWallWrite(res, grant, action);
@@ -9936,13 +10034,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const opportunityId = opportunityIdOf(req.params.id);
     if (opportunityId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.opportunityWallInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallInvalid, AGENT_ERROR.opportunityWallInvalid));
     }
     try {
       const closed = await wall.close(grant.userId, opportunityId);
       if (!closed) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.opportunityWallNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallNotFound, AGENT_ERROR.opportunityWallNotFound));
       }
       const view = agentOpportunityClosedResponseSchema.parse({ closed: true, id: closed.id });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -9950,7 +10048,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.opportunityWallUnavailable, AGENT_ERROR.opportunityWallUnavailable));
     }
   });
 
@@ -9968,35 +10066,35 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   ): Promise<{ dep: NonNullable<SeekerAgentRouteDeps["wallCareersPicks"]>; workEmailDomain: string } | null> => {
     if (needSend && !grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksScope });
-      noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksScope });
+      noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksScope, AGENT_ERROR.wallCareersPicksScope));
       return null;
     }
     const dep = deps.wallCareersPicks;
     if (!dep) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallCareersPicksUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksUnavailable, AGENT_ERROR.wallCareersPicksUnavailable));
       return null;
     }
     try {
       const access = await dep.verified(grant.userId);
       if (!access?.workEmailDomain) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksVerifiedOnly });
-        noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksVerifiedOnly });
+        noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksVerifiedOnly, AGENT_ERROR.wallCareersPicksVerifiedOnly));
         return null;
       }
       return { dep, workEmailDomain: access.workEmailDomain.trim().toLowerCase() };
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallCareersPicksUnavailable");
-      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksUnavailable, AGENT_ERROR.wallCareersPicksUnavailable));
       return null;
     }
   };
 
   app.get("/api/agent/v1/wall/careers-jobs", wallCareersPicksLimit, async (req, res) => {
     const action = "agent.wall_careers_jobs_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const ctx = await wallCareersPicksAccess(res, grant, action, false);
@@ -10013,13 +10111,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallCareersPicksUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksUnavailable, AGENT_ERROR.wallCareersPicksUnavailable));
     }
   });
 
   app.post("/api/agent/v1/wall/careers-jobs/:jobId/tick", wallCareersPicksLimit, async (req, res) => {
     const action = "agent.wall_careers_jobs_tick";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const ctx = await wallCareersPicksAccess(res, grant, action, true);
@@ -10032,7 +10130,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const parsed = wallCareersPicksTickRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.wallCareersPicksInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksInvalid, AGENT_ERROR.wallCareersPicksInvalid));
     }
     try {
       const outcome = await ctx.dep.tickOf(grant.userId, ctx.workEmailDomain, jobId, parsed.data);
@@ -10070,13 +10168,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallCareersPicksUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksUnavailable, AGENT_ERROR.wallCareersPicksUnavailable));
     }
   });
 
   app.post("/api/agent/v1/wall/careers-jobs/:jobId/untick", wallCareersPicksLimit, async (req, res) => {
     const action = "agent.wall_careers_jobs_untick";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const ctx = await wallCareersPicksAccess(res, grant, action, true);
@@ -10102,7 +10200,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "wallCareersPicksUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.wallCareersPicksUnavailable, AGENT_ERROR.wallCareersPicksUnavailable));
     }
   });
 
@@ -10134,13 +10232,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/dms/threads", dmsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.dms_threads");
     if (!grant) return;
     if (!deps.dms) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dms_threads", outcome: "failure" });
       reportAgentFailure(res, "dmsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.dmsUnavailable, AGENT_ERROR.dmsUnavailable));
     }
     try {
       const rows = await deps.dms.listThreads(grant.userId);
@@ -10150,33 +10248,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dms_threads", outcome: "failure" });
       reportAgentFailure(res, "dmsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.dmsUnavailable, AGENT_ERROR.dmsUnavailable));
     }
   });
 
   app.get("/api/agent/v1/dms/threads/:userId", dmsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.dm_thread");
     if (!grant) return;
     const counterpartUserId = dmUserIdOf(req.params.userId);
     if (counterpartUserId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: "invalid member" });
-      return noStore(res).status(400).json({ error: "Invalid member" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_member", "Invalid member"));
     }
     if (counterpartUserId === grant.userId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: "self" });
-      return noStore(res).status(400).json({ error: "You cannot message yourself" });
+      return noStore(res).status(400).json(agentErrorBody("cannot_message_self", "You cannot message yourself"));
     }
     if (!deps.dms) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "failure", detail: `member ${counterpartUserId}` });
       reportAgentFailure(res, "dmsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.dmsUnavailable, AGENT_ERROR.dmsUnavailable));
     }
     try {
       const thread = await deps.dms.thread(grant.userId, counterpartUserId);
       if (!thread) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "denied", detail: `member ${counterpartUserId}` });
-        return noStore(res).status(404).json({ error: "No direct messages with this member yet" });
+        return noStore(res).status(404).json(agentErrorBody("no_direct_messages_yet", "No direct messages with this member yet"));
       }
       const gate = await deps.dms.referrerGate(grant.userId, counterpartUserId);
       const view: AgentDmThreadResponse = agentDmThreadResponseSchema.parse({
@@ -10192,63 +10290,63 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_thread", outcome: "failure", detail: `member ${counterpartUserId}` });
       reportAgentFailure(res, "dmsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.dmsUnavailable, AGENT_ERROR.dmsUnavailable));
     }
   });
 
   app.post("/api/agent/v1/dms/threads/:userId", dmsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.dm_send");
     if (!grant) return;
     const counterpartUserId = dmUserIdOf(req.params.userId);
     if (counterpartUserId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "invalid member" });
-      return noStore(res).status(400).json({ error: "Invalid member" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_member", "Invalid member"));
     }
     if (counterpartUserId === grant.userId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "self" });
-      return noStore(res).status(400).json({ error: "You cannot message yourself" });
+      return noStore(res).status(400).json(agentErrorBody("cannot_message_self", "You cannot message yourself"));
     }
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: AGENT_ERROR.dmsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.dmsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.dmsScope, AGENT_ERROR.dmsScope));
     }
     const idempotencyKey = typeof req.get("Idempotency-Key") === "string" ? req.get("Idempotency-Key")!.trim() : "";
     if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "invalid idempotency key" });
-      return noStore(res).status(428).json({ error: AGENT_ERROR.dmsKey });
+      return noStore(res).status(428).json(agentErrorBody(AGENT_ERROR_CODE.dmsKey, AGENT_ERROR.dmsKey));
     }
     const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
     if (!body) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "empty message" });
-      return noStore(res).status(400).json({ error: "Write a message before sending" });
+      return noStore(res).status(400).json(agentErrorBody("message_required", "Write a message before sending"));
     }
     if (body.length > 3000) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: "message too long" });
-      return noStore(res).status(400).json({ error: "Messages can be up to 3,000 characters" });
+      return noStore(res).status(400).json(agentErrorBody("message_too_long", "Messages can be up to 3,000 characters"));
     }
     const detail = (replayed: boolean) => `member ${counterpartUserId}, bodyLength ${body.length}, replayed ${replayed}`;
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "failure", detail: detail(false) });
       reportAgentFailure(res, "dmsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.dmsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.dmsUnavailable, AGENT_ERROR.dmsUnavailable));
     };
     const dms = deps.dms;
     if (!dms) return unavailable();
     try {
       if (!(await dms.recipientExists(counterpartUserId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `member ${counterpartUserId}` });
-        return noStore(res).status(404).json({ error: "This member is not available" });
+        return noStore(res).status(404).json(agentErrorBody("member_not_available", "This member is not available"));
       }
       const refuse = async (refusal: DmSendBlock | DmFollowRequired) => {
         if (isDmRefusalLimited(await dms.recentRefusals(grant.userId))) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${DM_REFUSAL_LIMITED_REASON}` });
           const retryAt = new Date(nowMs() + DM_REFUSAL_WINDOW_MS);
           setRetryAfter(res, retryAfterSecondsUntil(retryAt.getTime(), nowMs()));
-          return noStore(res).status(429).json({ error: DM_REFUSAL_LIMIT_ERROR, retryAt });
+          return noStore(res).status(429).json({ ...agentErrorBody("dm_refusal_limit", DM_REFUSAL_LIMIT_ERROR), retryAt });
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${refusal.reason}` });
-        return noStore(res).status(403).json(refusal);
+        return noStore(res).status(403).json({ ...refusal, code: refusal.reason });
       };
       const gate = await dms.referrerGate(grant.userId, counterpartUserId);
       const block = dmSendBlockFor(gate);
@@ -10260,7 +10358,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         if (recentCount >= 30) {
           setRetryAfter(res, 60);
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
-          return noStore(res).status(429).json({ error: "You're sending messages too quickly. Try again in a few minutes." });
+          return noStore(res).status(429).json(agentErrorBody("message_rate_limited", "You're sending messages too quickly. Try again in a few minutes."));
         }
       }
       const message = await dms.send(grant.userId, counterpartUserId, body, idempotencyKey);
@@ -10274,22 +10372,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof DirectMessageReferrerGateError || error instanceof DirectMessageFollowRequiredError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `${detail(false)}, ${error.block.reason}` });
-        return noStore(res).status(403).json(error.block);
+        return noStore(res).status(403).json({ ...error.block, code: error.block.reason });
       }
       if (error instanceof DirectMessageConflictError || (error instanceof Error && error.name === "DirectMessageConflictError")) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
-        return noStore(res).status(409).json({ error: "This message key was already used for different content" });
+        return noStore(res).status(409).json(agentErrorBody("message_key_conflict", "This message key was already used for different content"));
       }
       if (error instanceof DirectMessageRateLimitError || (error instanceof Error && error.name === "DirectMessageRateLimitError")) {
         const retryAt = error instanceof DirectMessageRateLimitError ? error.retryAt : undefined;
         if (retryAt instanceof Date) setRetryAfter(res, retryAfterSecondsUntil(retryAt.getTime(), nowMs()));
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: detail(false) });
-        return noStore(res).status(429).json({ error: error instanceof Error ? error.message : "You're sending messages too quickly. Try again later.", ...(retryAt ? { retryAt } : {}) });
+        return noStore(res).status(429).json({ ...agentErrorBody("message_rate_limited", error instanceof Error ? error.message : "You're sending messages too quickly. Try again later."), ...(retryAt ? { retryAt } : {}) });
       }
       const message = error instanceof Error ? error.message : "";
       if (/not available/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.dm_send", outcome: "denied", detail: `member ${counterpartUserId}` });
-        return noStore(res).status(404).json({ error: "This member is not available" });
+        return noStore(res).status(404).json(agentErrorBody("member_not_available", "This member is not available"));
       }
       return unavailable();
     }
@@ -10306,7 +10404,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const id = Number(raw);
     return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
   };
-  const followUnavailable = (res: Response) => { reportAgentFailure(res, "followUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.followUnavailable }); }
+  const followUnavailable = (res: Response) => { reportAgentFailure(res, "followUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.followUnavailable, AGENT_ERROR.followUnavailable)); }
   const followStateView = (state: FollowSummary): AgentFollowStateView => agentFollowStateSchema.parse({
     followers: state.followers,
     followingCount: state.followingCount,
@@ -10321,13 +10419,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/users/:userId/follow-state", followLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.follow_state_read");
     if (!grant) return;
     const targetUserId = followUserIdOf(req.params.userId);
     if (targetUserId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "denied", detail: "invalid member" });
-      return noStore(res).status(404).json({ error: "This member is not available" });
+      return noStore(res).status(404).json(agentErrorBody("member_not_available", "This member is not available"));
     }
     if (!deps.follow) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "failure", detail: `member ${targetUserId}` });
@@ -10336,7 +10434,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       if (!(await deps.follow.userExists(targetUserId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_state_read", outcome: "denied", detail: `member ${targetUserId}` });
-        return noStore(res).status(404).json({ error: "This member is not available" });
+        return noStore(res).status(404).json(agentErrorBody("member_not_available", "This member is not available"));
       }
       const state = await deps.follow.state(grant.userId, targetUserId);
       const view = followStateView(state);
@@ -10349,21 +10447,21 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/users/:userId/follow", followLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.follow_created");
     if (!grant) return;
     const targetUserId = followUserIdOf(req.params.userId);
     if (targetUserId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: "invalid member" });
-      return noStore(res).status(400).json({ error: "Invalid member" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_member", "Invalid member"));
     }
     if (targetUserId === grant.userId) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: "self" });
-      return noStore(res).status(400).json({ error: "You cannot follow yourself" });
+      return noStore(res).status(400).json(agentErrorBody("cannot_follow_self", "You cannot follow yourself"));
     }
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: AGENT_ERROR.followScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.followScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.followScope, AGENT_ERROR.followScope));
     }
     if (!deps.follow) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "failure", detail: `member ${targetUserId}` });
@@ -10372,7 +10470,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     try {
       if (!(await deps.follow.userExists(targetUserId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_created", outcome: "denied", detail: `member ${targetUserId}` });
-        return noStore(res).status(404).json({ error: "This member is not available" });
+        return noStore(res).status(404).json(agentErrorBody("member_not_available", "This member is not available"));
       }
       await deps.follow.follow(grant.userId, targetUserId);
       const state = await deps.follow.state(grant.userId, targetUserId);
@@ -10386,17 +10484,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.delete("/api/agent/v1/users/:userId/follow", followLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.follow_removed");
     if (!grant) return;
     const targetUserId = followUserIdOf(req.params.userId);
     if (targetUserId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "denied", detail: "invalid member" });
-      return noStore(res).status(400).json({ error: "Invalid member" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_member", "Invalid member"));
     }
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "denied", detail: AGENT_ERROR.followScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.followScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.followScope, AGENT_ERROR.followScope));
     }
     if (!deps.follow) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.follow_removed", outcome: "failure", detail: `member ${targetUserId}` });
@@ -10430,19 +10528,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return message;
   };
   const alertChannelError = (res: Response, error: unknown, fallback: string) => {
-    if (error instanceof AlertChannelsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    if (error instanceof AlertChannelsStoreError) return noStore(res).status(error.status).json(agentErrorBody(error.code, error.message));
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json({ error: fallback });
+    return noStore(res).status(503).json(agentErrorBody("alert_channel_unavailable", fallback));
   };
 
   app.get("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
-    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.alert_channel_status");
     if (!grant) return;
     if (!deps.alertChannels) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your alert channel is unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("alert_channel_unavailable", "Your alert channel is unavailable right now. Try again in a moment."));
     }
     try {
       const status = await deps.alertChannels.status(grant.userId);
@@ -10456,21 +10554,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   const connectAlertChannel = (channel: "slack" | "teams") => async (req: Request, res: Response) => {
-    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.alert_channel_connect");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.alertChannelScope, AGENT_ERROR.alertChannelScope));
     }
     const parsed = (channel === "slack" ? slackChannelPutInputSchema : teamsChannelPutInputSchema).safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
-      return noStore(res).status(400).json({
-        error: alertChannelFieldMessage(parsed.error, channel === "slack"
+      return noStore(res).status(400).json(agentErrorBody("invalid_alert_channel", alertChannelFieldMessage(parsed.error, channel === "slack"
           ? "Paste a Slack incoming webhook URL that starts with https://hooks.slack.com/."
-          : "Paste a Microsoft Teams webhook URL from webhook.office.com or logic.azure.com."),
-      });
+          : "Paste a Microsoft Teams webhook URL from webhook.office.com or logic.azure.com.")));
     }
     const unavailableMessage = channel === "slack"
       ? "We could not connect Slack alerts right now. Try again."
@@ -10478,7 +10574,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.alertChannels) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "failure", detail: channel });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: unavailableMessage });
+      return noStore(res).status(503).json(agentErrorBody("alert_channel_unavailable", unavailableMessage));
     }
     try {
       const saved = await deps.alertChannels.connect(grant.userId, channel, parsed.data);
@@ -10497,17 +10593,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   app.put("/api/agent/v1/alert-channels/teams", alertChannelLimit, connectAlertChannel("teams"));
 
   app.delete("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
-    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.alert_channel_disconnect");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.alertChannelScope, AGENT_ERROR.alertChannelScope));
     }
     if (!deps.alertChannels) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not disconnect your alert channel right now. Try again." });
+      return noStore(res).status(503).json(agentErrorBody("alert_channel_disconnect_failed", "We could not disconnect your alert channel right now. Try again."));
     }
     try {
       const status = await deps.alertChannels.disconnect(grant.userId);
@@ -10562,13 +10658,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.company_suggestions_list");
     if (!grant) return;
     if (!deps.companySuggestions) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("company_suggestions_unavailable", COMPANY_SUGGESTION_MESSAGES.list));
     }
     try {
       const rows = await deps.companySuggestions.list(grant.userId);
@@ -10578,28 +10674,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("company_suggestions_unavailable", COMPANY_SUGGESTION_MESSAGES.list));
     }
   });
 
   app.post("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
     const action = "agent.company_suggestion_create";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companySuggestionScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companySuggestionScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companySuggestionScope, AGENT_ERROR.companySuggestionScope));
     }
     const parsed = agentCompanySuggestionInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: companySuggestionInputMessage(parsed.error) });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_suggestion", companySuggestionInputMessage(parsed.error)));
     }
     if (!deps.companySuggestions) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+      return noStore(res).status(503).json(agentErrorBody("company_suggestion_create_unavailable", COMPANY_SUGGESTION_MESSAGES.create));
     }
     try {
       const created = await deps.companySuggestions.create(grant.userId, parsed.data);
@@ -10619,11 +10715,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof Error && COMPANY_SUGGESTION_STORE_MESSAGES.has(error.message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "rejected" });
-        return noStore(res).status(400).json({ error: error.message });
+        return noStore(res).status(400).json(agentErrorBody("invalid_company_suggestion", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+      return noStore(res).status(503).json(agentErrorBody("company_suggestion_create_unavailable", COMPANY_SUGGESTION_MESSAGES.create));
     }
   });
 
@@ -10636,22 +10732,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const COMPANY_REFERRAL_DEMAND_UNAVAILABLE = "We could not save that right now. Please try again.";
   app.post("/api/agent/v1/company-referral-demand", companyReferralDemandLimit, async (req, res) => {
     const action = "agent.company_referral_demand_saved";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyReferralDemandScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyReferralDemandScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyReferralDemandScope, AGENT_ERROR.companyReferralDemandScope));
     }
     const parsed = agentCompanyReferralDemandInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Pick a company first." });
+      return noStore(res).status(400).json(agentErrorBody("company_required", "Pick a company first."));
     }
     if (!deps.companyReferralDemand) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_REFERRAL_DEMAND_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("company_referral_demand_unavailable", COMPANY_REFERRAL_DEMAND_UNAVAILABLE));
     }
     try {
       const companyName = companyReferralDemandDisplayName(parsed.data.companySlug, parsed.data.companyName);
@@ -10670,7 +10766,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_REFERRAL_DEMAND_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("company_referral_demand_unavailable", COMPANY_REFERRAL_DEMAND_UNAVAILABLE));
     }
   });
 
@@ -10685,22 +10781,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const companyClaimEmailBody = z.object({ email: z.string().email().max(320) }).strict();
   const companyClaimTokenBody = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
   const companyClaimSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
-  const companyClaimUnavailable = (res: Response) => { reportAgentFailure(res, "companyClaimUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.companyClaimUnavailable }); }
+  const companyClaimUnavailable = (res: Response) => { reportAgentFailure(res, "companyClaimUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.companyClaimUnavailable, AGENT_ERROR.companyClaimUnavailable)); }
 
   app.post("/api/agent/v1/company-claim/send", companyClaimLimit, async (req, res) => {
     const action = "agent.company_claim_send";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!companyClaimFlagOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyClaimScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyClaimScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyClaimScope, AGENT_ERROR.companyClaimScope));
     }
     const parsed = companyClaimEmailBody.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_claim", COMPANY_CLAIM_DETAIL_MESSAGE));
     }
     if (!deps.companyClaim) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -10714,7 +10810,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof CompanyClaimError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
-        return noStore(res).status(error.status).json({ error: error.message });
+        return noStore(res).status(error.status).json(agentErrorBody(error.status >= 500 ? "company_claim_unavailable" : "company_claim_refused", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return companyClaimUnavailable(res);
@@ -10723,18 +10819,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/company-claim/confirm", companyClaimLimit, async (req, res) => {
     const action = "agent.company_claim_confirm";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!companyClaimFlagOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyClaimScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyClaimScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyClaimScope, AGENT_ERROR.companyClaimScope));
     }
     const parsed = companyClaimTokenBody.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_claim", COMPANY_CLAIM_DETAIL_MESSAGE));
     }
     if (!deps.companyClaim) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -10748,7 +10844,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof CompanyClaimError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
-        return noStore(res).status(error.status).json({ error: error.message });
+        return noStore(res).status(error.status).json(agentErrorBody(error.status >= 500 ? "company_claim_unavailable" : "company_claim_refused", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return companyClaimUnavailable(res);
@@ -10757,14 +10853,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/company-claim/dashboard/:slug", companyClaimLimit, async (req, res) => {
     const action = "agent.company_claim_dashboard_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!companyClaimFlagOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!companyClaimFlagOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = companyClaimSlugSchema.safeParse(req.params.slug ?? "");
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: COMPANY_CLAIM_DETAIL_MESSAGE });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_claim", COMPANY_CLAIM_DETAIL_MESSAGE));
     }
     if (!deps.companyClaim) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -10778,7 +10874,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof CompanyClaimError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.status >= 500 ? "failure" : "denied" });
-        return noStore(res).status(error.status).json({ error: error.message });
+        return noStore(res).status(error.status).json(agentErrorBody(error.status >= 500 ? "company_claim_unavailable" : "company_claim_refused", error.message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return companyClaimUnavailable(res);
@@ -10794,13 +10890,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/personal-invite", personalInviteLimit, async (req, res) => {
     const action = "agent.personal_invite_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.personalInvite) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "personalInviteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteUnavailable, AGENT_ERROR.personalInviteUnavailable));
     }
     try {
       const invite = await deps.personalInvite.getOrCreate(grant.userId);
@@ -10810,7 +10906,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "personalInviteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteUnavailable, AGENT_ERROR.personalInviteUnavailable));
     }
   });
 
@@ -10823,17 +10919,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/personal-invite/claim", personalInviteClaimLimit, async (req, res) => {
     const action = "agent.personal_invite_claimed";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteClaimScope, AGENT_ERROR.personalInviteClaimScope));
     }
     const parsed = agentPersonalInviteClaimInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.personalInviteClaimCode });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteClaimCode, AGENT_ERROR.personalInviteClaimCode));
     }
     const inviteDep = deps.personalInvite;
     const claimInvite = inviteDep?.claim;
@@ -10841,13 +10937,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!claimInvite || !readVerifiedEmail) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "personalInviteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteUnavailable, AGENT_ERROR.personalInviteUnavailable));
     }
     try {
       const verifiedEmail = (await readVerifiedEmail(grant.userId))?.trim().toLowerCase() ?? "";
       if (!verifiedEmail) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.personalInviteClaimVerify });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.personalInviteClaimVerify });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteClaimVerify, AGENT_ERROR.personalInviteClaimVerify));
       }
       const reward = await claimInvite(grant.userId, { inviteCode: parsed.data.inviteCode, verifiedEmail });
       const view = agentPersonalInviteClaimResponseSchema.parse({ reward });
@@ -10860,7 +10956,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "personalInviteUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.personalInviteUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.personalInviteUnavailable, AGENT_ERROR.personalInviteUnavailable));
     }
   });
 
@@ -10875,37 +10971,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/company-bonuses/:slug/reports", companyBonusReportLimit, async (req, res) => {
     const action = "agent.company_bonus_report_create";
-    if (!deps.enabled() || !companyBonusReportsOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !companyBonusReportsOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyBonusReportScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.companyBonusReportScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.companyBonusReportScope, AGENT_ERROR.companyBonusReportScope));
     }
     const parsed = bonusReportInputSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check the report and try again" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_report", "Check the report and try again"));
     }
     const slug = req.params.slug ?? "";
     if (!COMPANY_SLUG_PATTERN.test(slug)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid slug" });
-      return noStore(res).status(400).json({ error: "Invalid company link" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_company_link", "Invalid company link"));
     }
     if (!deps.companyBonusReports) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("company_bonus_report_unavailable", COMPANY_BONUS_REPORT_UNAVAILABLE));
     }
     try {
       const outcome = await deps.companyBonusReports.report(grant.userId, slug, parsed.data);
       if (outcome === "not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not_found" });
-        return noStore(res).status(404).json({ error: "This door doesn't lead anywhere" });
+        return noStore(res).status(404).json(agentErrorBody("door_not_found", "This door doesn't lead anywhere"));
       }
       if (outcome === "limited") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "limited" });
-        return noStore(res).status(429).json({ error: BONUS_REPORT_LIMIT_MESSAGE });
+        return noStore(res).status(429).json(agentErrorBody("bonus_report_limit", BONUS_REPORT_LIMIT_MESSAGE));
       }
       const view: AgentCompanyBonusReportResponse = agentCompanyBonusReportResponseSchema.parse({ ok: true });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: "created" });
@@ -10913,7 +11009,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: COMPANY_BONUS_REPORT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("company_bonus_report_unavailable", COMPANY_BONUS_REPORT_UNAVAILABLE));
     }
   });
 
@@ -10949,41 +11045,41 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (error.code === "rate_limited") setRetryAfter(res, 60);
       const status = FEEDBACK_STORE_STATUS[error.code] ?? 503;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: status < 500 ? "denied" : "failure", detail: error.code });
-      noStore(res).status(status).json({ error: FEEDBACK_STORE_ERROR[error.code] ?? FEEDBACK_UNAVAILABLE });
+      noStore(res).status(status).json(agentErrorBody(error.code, FEEDBACK_STORE_ERROR[error.code] ?? FEEDBACK_UNAVAILABLE));
       return;
     }
     if (error instanceof FeedbackSessionError) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: error.code });
-      noStore(res).status(error.status).json({ error: FEEDBACK_UNAVAILABLE });
+      noStore(res).status(error.status).json(agentErrorBody("feedback_unavailable", FEEDBACK_UNAVAILABLE));
       return;
     }
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
     reportAgentFailure(res, "unavailable");
-    noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+    noStore(res).status(503).json(agentErrorBody("feedback_unavailable", FEEDBACK_UNAVAILABLE));
   };
 
   app.post("/api/agent/v1/feedback", feedbackLimit, async (req, res) => {
     const action = "agent.feedback_submit";
-    if (!deps.enabled() || !feedbackOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !feedbackOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.feedbackScope, AGENT_ERROR.feedbackScope));
     }
     const parsed = feedbackSubmissionSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your feedback and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_feedback", parsed.error.issues[0]?.message ?? "Check your feedback and try again."));
     }
     if (parsed.data.contactEmail != null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Account contact comes from the verified session" });
+      return noStore(res).status(400).json(agentErrorBody("contact_from_session", "Account contact comes from the verified session"));
     }
     if (!deps.feedback) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: FEEDBACK_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("feedback_unavailable", FEEDBACK_UNAVAILABLE));
     }
     try {
       const account = await deps.feedback.account(grant.userId);
@@ -10998,11 +11094,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   const feedbackScreenshotGate = (_req: Request, res: Response, next: NextFunction) => {
-    if (!deps.enabled() || !feedbackOn()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    if (!deps.enabled() || !feedbackOn()) { noStore(res).status(404).json(agentErrorBody("not_found", "Not found")); return; }
     next();
   };
   app.post("/api/agent/v1/feedback/screenshot", feedbackScreenshotGate, feedbackLimit, express.raw({ type: () => true, limit: FEEDBACK_SCREENSHOT_MAX_BYTES }), (error: unknown, _req: Request, res: Response, next: NextFunction) => {
-    if (error) { noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE }); return; }
+    if (error) { noStore(res).status(413).json(agentErrorBody("feedback_screenshot_size", FEEDBACK_SCREENSHOT_SIZE)); return; }
     next();
   }, async (req: Request, res: Response) => {
     const action = "agent.feedback_screenshot";
@@ -11010,7 +11106,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.feedbackScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.feedbackScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.feedbackScope, AGENT_ERROR.feedbackScope));
     }
     const rawRequestId = req.headers["x-feedback-request-id"];
     const rawSendAsUser = req.headers["x-feedback-send-as-user"];
@@ -11018,30 +11114,30 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const sendAsUser = (typeof rawSendAsUser === "string" ? rawSendAsUser : "") === "true";
     if (!requestId.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
-      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_NO_REQUEST });
+      return noStore(res).status(400).json(agentErrorBody("feedback_screenshot_request_required", FEEDBACK_SCREENSHOT_NO_REQUEST));
     }
     const metaParsed = feedbackScreenshotUploadRequestSchema.safeParse({ clientRequestId: requestId.data, sendAsUser });
     if (!metaParsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Check the screenshot upload details and try again." });
+      return noStore(res).status(400).json(agentErrorBody("invalid_screenshot_upload", "Check the screenshot upload details and try again."));
     }
     const rawContentType = req.headers["content-type"];
     const contentType = (typeof rawContentType === "string" ? rawContentType : "").split(";")[0]?.trim().toLowerCase() ?? "";
     const rawBody = req.body;
     if (!FEEDBACK_SCREENSHOT_TYPES.has(contentType) || Array.isArray(rawBody) || typeof rawBody === "string" || !Buffer.isBuffer(rawBody) || rawBody.length === 0 || rawBody.length > FEEDBACK_SCREENSHOT_MAX_BYTES) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
-      return noStore(res).status(413).json({ error: FEEDBACK_SCREENSHOT_SIZE });
+      return noStore(res).status(413).json(agentErrorBody("feedback_screenshot_size", FEEDBACK_SCREENSHOT_SIZE));
     }
     const bytes = new Uint8Array(rawBody);
     const validation = validateFeedbackScreenshot(bytes, contentType);
     if (!validation.ok) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid screenshot" });
-      return noStore(res).status(400).json({ error: FEEDBACK_SCREENSHOT_BAD });
+      return noStore(res).status(400).json(agentErrorBody("feedback_screenshot_invalid", FEEDBACK_SCREENSHOT_BAD));
     }
     if (!deps.feedback?.screenshots) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: FEEDBACK_SCREENSHOT_UNAVAILABLE });
+      return noStore(res).status(503).json(agentErrorBody("feedback_screenshot_unavailable", FEEDBACK_SCREENSHOT_UNAVAILABLE));
     }
     try {
       const account = await deps.feedback.account(grant.userId);
@@ -11049,7 +11145,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const result = await deps.feedback.screenshots.upload(metaParsed.data, bytes, contentType, actor, new Date(nowMs()));
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: result.status < 500 ? "denied" : "failure", detail: `upload ${result.status}` });
-        return noStore(res).status(result.status).json({ error: result.error });
+        return noStore(res).status(result.status).json(agentErrorBody("feedback_screenshot_upload_failed", result.error));
       }
       const view = feedbackScreenshotUploadResultSchema.parse({ uploadId: result.uploadId });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -11068,11 +11164,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // audited; the audit detail names only the request id or link id.
   const referralProofLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referralProofFail = (res: Response, status: number, error: ReferralProofError["error"]) =>
-    noStore(res).status(status).json(referralProofErrorSchema.parse({ error }));
+    noStore(res).status(status).json({ ...referralProofErrorSchema.parse({ error }), code: error });
   const referralProofError = (res: Response, error: unknown) => {
-    if (error instanceof ReferralProofStoreError) return noStore(res).status(error.status).json(referralProofErrorSchema.parse(error.response));
+    if (error instanceof ReferralProofStoreError) {
+      const body = referralProofErrorSchema.parse(error.response);
+      return noStore(res).status(error.status).json({ ...body, code: body.error });
+    }
     reportAgentFailure(res, "unavailable");
-    return noStore(res).status(503).json(referralProofErrorSchema.parse({ error: "temporarily_unavailable" }));
+    const body = referralProofErrorSchema.parse({ error: "temporarily_unavailable" });
+    return noStore(res).status(503).json({ ...body, code: body.error });
   };
   const referralProofLinkId = (value: string | undefined): number | null => {
     if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
@@ -11086,7 +11186,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
 
   app.get("/api/agent/v1/referral-proof", referralProofLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.referral_proof_list");
     if (!grant) return;
     if (!deps.referralProof) {
@@ -11105,12 +11205,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/referral-proof", referralProofLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.referral_proof_create");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referral_proof_create", outcome: "denied", detail: AGENT_ERROR.referralProofScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralProofScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralProofScope, AGENT_ERROR.referralProofScope));
     }
     const parsed = referralProofCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
     if (!parsed.success) {
@@ -11142,12 +11242,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   const referralProofAction = (action: "consent" | "revoke") => async (req: Request, res: Response) => {
     const actionName = action === "consent" ? "agent.referral_proof_consent" : "agent.referral_proof_revoke";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, actionName);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: actionName, outcome: "denied", detail: AGENT_ERROR.referralProofScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referralProofScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referralProofScope, AGENT_ERROR.referralProofScope));
     }
     const linkId = referralProofLinkId(req.params.id);
     if (linkId === null) {
@@ -11197,17 +11297,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const cardValidationLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.post("/api/agent/v1/card-validation", cardValidationLimit, async (req, res) => {
     const action = "agent.card_validation";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.cardValidationScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.cardValidationScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.cardValidationScope, AGENT_ERROR.cardValidationScope));
     }
     const cardValidation = deps.cardValidation;
     if (!cardValidation || !cardValidation.enabled()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
-      return noStore(res).status(503).json({ error: AGENT_ERROR.cardValidationNotAvailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.cardValidationNotAvailable, AGENT_ERROR.cardValidationNotAvailable));
     }
     try {
       const contact = cardValidation.ownerContact ? await cardValidation.ownerContact(grant.userId).catch(() => null) : null;
@@ -11224,7 +11324,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       console.error("[Chargebee] agent card-validation page failed", error);
       await Promise.resolve(cardValidation.alertPageError?.(error)).catch(() => undefined);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
-      return noStore(res).status(502).json({ error: AGENT_ERROR.cardValidationUnavailable });
+      return noStore(res).status(502).json(agentErrorBody(AGENT_ERROR_CODE.cardValidationUnavailable, AGENT_ERROR.cardValidationUnavailable));
     }
   });
 
@@ -11249,7 +11349,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/credits", creditsLimit, async (req, res) => {
     const action = "agent.credits_summary";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     // D-443 (2), AGENT-ACT-card-validation: after the person returns from the hosted card-validation
@@ -11260,7 +11360,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.credits) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.summary });
+      return noStore(res).status(503).json(agentErrorBody("credits_unavailable", CREDITS_MESSAGES.summary));
     }
     try {
       const { summary, slots } = await deps.credits.summary(grant.userId);
@@ -11270,24 +11370,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.summary });
+      return noStore(res).status(503).json(agentErrorBody("credits_unavailable", CREDITS_MESSAGES.summary));
     }
   });
 
   app.get("/api/agent/v1/credits/ledger", creditsLimit, async (req, res) => {
     const action = "agent.credits_ledger";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const limit = creditsLedgerLimit(req.query);
     if (limit === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: CREDITS_MESSAGES.ledgerLimit });
+      return noStore(res).status(400).json(agentErrorBody("invalid_credit_ledger_limit", CREDITS_MESSAGES.ledgerLimit));
     }
     if (!deps.credits) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+      return noStore(res).status(503).json(agentErrorBody("credit_history_unavailable", CREDITS_MESSAGES.ledger));
     }
     try {
       const entries = await deps.credits.ledger(grant.userId, limit);
@@ -11297,7 +11397,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+      return noStore(res).status(503).json(agentErrorBody("credit_history_unavailable", CREDITS_MESSAGES.ledger));
     }
   });
 
@@ -11308,7 +11408,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // refunds stay person-only (D-141). The audit detail carries only the outcome — never a receipt
   // id, amount, currency, provider, invoice id or count.
   const billingReceiptsGate = (_req: Request, res: Response, next: NextFunction) => {
-    if (!deps.enabled()) { noStore(res).status(404).json({ error: "Not found" }); return; }
+    if (!deps.enabled()) { noStore(res).status(404).json(agentErrorBody("not_found", "Not found")); return; }
     next();
   };
   const billingReceiptsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
@@ -11330,7 +11430,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.billingReceipts) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "billingReceiptsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.billingReceiptsUnavailable, AGENT_ERROR.billingReceiptsUnavailable));
     }
     try {
       const rows = await deps.billingReceipts.list(grant.userId);
@@ -11340,7 +11440,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "billingReceiptsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.billingReceiptsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.billingReceiptsUnavailable, AGENT_ERROR.billingReceiptsUnavailable));
     }
   });
 
@@ -11438,13 +11538,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_account_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.employerTools) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
     try {
       const account = await deps.employerTools.account(grant.userId);
@@ -11454,7 +11554,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
   });
 
@@ -11468,27 +11568,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // email, account id, application version or unlock row.
   app.post("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_account_opened";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAccountScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccountScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccountScope, AGENT_ERROR.employerAccountScope));
     }
     const parsed = agentEmployerAccountOpenBodySchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerAccountInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerAccountInvalid, AGENT_ERROR.employerAccountInvalid));
     }
     const companyName = parsed.data.companyName.trim();
     if (companyName.length < 2) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid company name" });
-      return noStore(res).status(400).json({ error: "Add your company name for employer review" });
+      return noStore(res).status(400).json(agentErrorBody("employer_name_required", "Add your company name for employer review"));
     }
     if (!deps.employerTools?.openAccount || !deps.employerTools.primaryEmail) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerAccountUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAccountUnavailable, AGENT_ERROR.employerAccountUnavailable));
     }
     try {
       const rawEmail = await deps.employerTools.primaryEmail(grant.userId);
@@ -11496,13 +11596,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const billingEmail = parsed.data.billingEmail === undefined ? verifiedEmail : parsed.data.billingEmail.trim().toLowerCase();
       if (!verifiedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(verifiedEmail) || billingEmail !== verifiedEmail) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid billing email" });
-        return noStore(res).status(400).json({ error: "Use your verified sign-in email for employer review" });
+        return noStore(res).status(400).json(agentErrorBody("employer_email_required", "Use your verified sign-in email for employer review"));
       }
       const row = await deps.employerTools.openAccount(grant.userId, companyName, billingEmail);
       if (!row) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "employerAccountUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAccountUnavailable, AGENT_ERROR.employerAccountUnavailable));
       }
       const view = agentEmployerAccountResponseSchema.parse({ account: employerAccountView(row) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -11511,33 +11611,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (message === "Add your company name to open an employer account" || message === "Add a billing email for your employer account") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: message });
-        return noStore(res).status(400).json({ error: message });
+        return noStore(res).status(400).json(agentErrorBody("invalid_employer_account", message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerAccountUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAccountUnavailable, AGENT_ERROR.employerAccountUnavailable));
     }
   });
 
   app.get("/api/agent/v1/employer/talent", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_talent_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const filters = employerToolsQueryOf(req.query);
     if (!filters) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerToolsQuery });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsQuery, AGENT_ERROR.employerToolsQuery));
     }
     if (!deps.employerTools) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
     try {
       if (!(await deps.employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
       const talent = await deps.employerTools.talent(grant.userId, filters);
       const view = agentEmployerTalentResponseSchema.parse({ talent });
@@ -11546,7 +11646,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
   });
 
@@ -11559,29 +11659,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // and the unlock's unlockedAt/expiresAt leave; the audit event names only the outcome.
   app.get("/api/agent/v1/employer/talent/:displayRef", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_talent_profile_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const employerTools = deps.employerTools;
     if (!employerTools?.talentProfile) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
     try {
       if (!(await employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
       const displayRef = typeof req.params.displayRef === "string" ? req.params.displayRef : "";
       const found = await employerTools.talentProfile(grant.userId, displayRef);
       if (!found) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileNotFound, AGENT_ERROR.talentProfileNotFound));
       }
       if ("locked" in found) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(402).json({ error: AGENT_ERROR.talentProfileLocked });
+        return noStore(res).status(402).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileLocked, AGENT_ERROR.talentProfileLocked));
       }
       const view = agentEmployerTalentProfileResponseSchema.parse({ profile: employerTalentProfileView(found.profile) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -11589,7 +11689,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
   });
 
@@ -11601,43 +11701,43 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // only the outcome, never the displayRef, seeker id, company or profile field.
   app.post("/api/agent/v1/employer/talent/:displayRef/intro", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_talent_intro";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerIntroScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerIntroScope, AGENT_ERROR.employerIntroScope));
     }
     const employerTools = deps.employerTools;
     if (!employerTools?.talentIntro) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerIntroUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerIntroUnavailable, AGENT_ERROR.employerIntroUnavailable));
     }
     try {
       if (!(await employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerIntroUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerIntroUnavailable, AGENT_ERROR.employerIntroUnavailable));
     }
     const displayRef = typeof req.params.displayRef === "string" ? req.params.displayRef : "";
     if (!/^tal_[A-Za-z0-9_-]{20,60}$/.test(displayRef)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileNotFound, AGENT_ERROR.talentProfileNotFound));
     }
     try {
       const result = await employerTools.talentIntro(grant.userId, displayRef);
       if (result.status === "not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileNotFound, AGENT_ERROR.talentProfileNotFound));
       }
       if (result.status === "requires_unlock") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(409).json({ error: AGENT_ERROR.employerIntroRequiresUnlock });
+        return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.employerIntroRequiresUnlock, AGENT_ERROR.employerIntroRequiresUnlock));
       }
       const view = agentEmployerTalentIntroResponseSchema.parse({ requested: true });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -11645,7 +11745,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerIntroUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerIntroUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerIntroUnavailable, AGENT_ERROR.employerIntroUnavailable));
     }
   });
 
@@ -11660,33 +11760,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // snapshot field, consent id or company domain.
   app.post("/api/agent/v1/employer/talent/:displayRef/unlock", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_talent_unlocked";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerTalentUnlockScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerTalentUnlockScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerTalentUnlockScope, AGENT_ERROR.employerTalentUnlockScope));
     }
     const employerTools = deps.employerTools;
     if (!employerTools?.unlockTalent) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerTalentUnlockUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerTalentUnlockUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerTalentUnlockUnavailable, AGENT_ERROR.employerTalentUnlockUnavailable));
     }
     try {
       if (!(await employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerTalentUnlockUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerTalentUnlockUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerTalentUnlockUnavailable, AGENT_ERROR.employerTalentUnlockUnavailable));
     }
     const displayRef = typeof req.params.displayRef === "string" ? req.params.displayRef : "";
     if (!/^tal_[A-Za-z0-9_-]{20,60}$/.test(displayRef)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileNotFound, AGENT_ERROR.talentProfileNotFound));
     }
     try {
       const result = await employerTools.unlockTalent(grant.userId, displayRef);
@@ -11698,10 +11798,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         }
         if (result.reason === "not_found" || result.reason === "unavailable_talent") {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-          return noStore(res).status(404).json({ error: AGENT_ERROR.talentProfileNotFound });
+          return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.talentProfileNotFound, AGENT_ERROR.talentProfileNotFound));
         }
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(409).json({ error: "Open an employer account before unlocking talent" });
+        return noStore(res).status(409).json(agentErrorBody("employer_account_required", "Open an employer account before unlocking talent"));
       }
       const view = agentEmployerTalentUnlockResultSchema.parse({ unlocked: true, remaining: result.remaining });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `remainingCredits=${result.remaining}` });
@@ -11709,24 +11809,24 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerTalentUnlockUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerTalentUnlockUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerTalentUnlockUnavailable, AGENT_ERROR.employerTalentUnlockUnavailable));
     }
   });
 
   app.get("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_opportunities_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.employerTools) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
     try {
       if (!(await deps.employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
       const opportunities = await deps.employerTools.opportunities(grant.userId);
       const view = agentEmployerOpportunitiesResponseSchema.parse({ opportunities: opportunities.map(employerOpportunityView) });
@@ -11735,7 +11835,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
   });
 
@@ -11747,32 +11847,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // compensation or company domain.
   app.post("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_opportunity_posted";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerPostScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerPostScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerPostScope, AGENT_ERROR.employerPostScope));
     }
     const parsed = agentEmployerOpportunityPostSchema.safeParse(req.body);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerPostInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerPostInvalid, AGENT_ERROR.employerPostInvalid));
     }
     if (!deps.employerTools?.publishOpportunity) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerPostUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerPostUnavailable, AGENT_ERROR.employerPostUnavailable));
     }
     try {
       if (!(await deps.employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerPostUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerPostUnavailable, AGENT_ERROR.employerPostUnavailable));
     }
     try {
       const opportunity = await deps.employerTools.publishOpportunity(grant.userId, parsed.data);
@@ -11783,15 +11883,15 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (message === AGENT_ERROR.employerAccessRequired) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
       if (employerPostingRefusal(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(400).json({ error: message });
+        return noStore(res).status(400).json(agentErrorBody("invalid_employer_opportunity", message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerPostUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerPostUnavailable, AGENT_ERROR.employerPostUnavailable));
     }
   });
 
@@ -11807,54 +11907,54 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const employerSponsorRefusalSentence = /^(?:This opportunity is not active and publishable|Sponsoring costs \d+ unlock credits; you have \d+|Refunded credit debt must be resolved before further spending|Not enough unlock credits for this sponsorship|The opportunity owner wallet must fund this sponsorship|Idempotency-Key is already bound to a different sponsorship|A valid Idempotency-Key header is required|This opportunity changed while sponsorship was being purchased)$/;
   app.post("/api/agent/v1/employer/opportunities/:opportunityId/sponsor", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_opportunity_sponsored";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerSponsorScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorScope, AGENT_ERROR.employerSponsorScope));
     }
     const employerTools = deps.employerTools;
     if (!employerTools?.sponsorEnabled) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerSponsorUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorUnavailable, AGENT_ERROR.employerSponsorUnavailable));
     }
     if (!employerTools.sponsorEnabled()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       reportAgentFailure(res, "employerSponsorPaused");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorPaused });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorPaused, AGENT_ERROR.employerSponsorPaused));
     }
     const opportunityId = Number(req.params.opportunityId);
     if (!Number.isInteger(opportunityId) || opportunityId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalidReference });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorInvalidReference, AGENT_ERROR.employerSponsorInvalidReference));
     }
     const rawTier = req.body?.tier;
     if (rawTier !== "featured" && rawTier !== "spotlight") {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorInvalid, AGENT_ERROR.employerSponsorInvalid));
     }
     const tier: "featured" | "spotlight" = rawTier;
     const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
     if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+      return noStore(res).status(428).json(agentErrorBody("idempotency_key_required", "A valid Idempotency-Key header is required"));
     }
     if (!employerTools.sponsorOpportunity) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerSponsorUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorUnavailable, AGENT_ERROR.employerSponsorUnavailable));
     }
     try {
       if (!(await employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerSponsorUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorUnavailable, AGENT_ERROR.employerSponsorUnavailable));
     }
     try {
       const result = await employerTools.sponsorOpportunity(grant.userId, opportunityId, { tier, idempotencyKey });
@@ -11875,36 +11975,36 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (message === "Database unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "employerSponsorUnavailable");
-        return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+        return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorUnavailable, AGENT_ERROR.employerSponsorUnavailable));
       }
       if (/owner or an administrator|employer account|not currently|could not be found|tier/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(400).json({ error: message });
+        return noStore(res).status(400).json(agentErrorBody("invalid_employer_sponsor", message));
       }
       if (employerSponsorRefusalSentence.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(402).json({ error: message });
+        return noStore(res).status(402).json(agentErrorBody("employer_sponsor_payment_required", message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerSponsorUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerSponsorUnavailable, AGENT_ERROR.employerSponsorUnavailable));
     }
   });
 
   app.get("/api/agent/v1/employer/spend-history", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_spend_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.employerTools) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
     try {
       if (!(await deps.employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
       const spend = await deps.employerTools.spendHistory(grant.userId);
       const view = agentEmployerSpendResponseSchema.parse({ spend: spend.map(employerSpendView) });
@@ -11913,7 +12013,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerToolsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerToolsUnavailable, AGENT_ERROR.employerToolsUnavailable));
     }
   });
 
@@ -11959,19 +12059,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const employerAtsFail = (res: Response, error: unknown): Response => {
     if (error instanceof AtsSubmitError) return noStore(res).status(error.status).json({ error: error.message, code: error.code });
     reportAgentFailure(res, "employerAtsUnavailable");
-    return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+    return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsUnavailable, AGENT_ERROR.employerAtsUnavailable));
   };
 
   app.get("/api/agent/v1/employer/ats/connections", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_ats_connections_read";
-    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const employerAts = deps.employerAts;
     if (!employerAts?.listConnections) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerAtsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsUnavailable, AGENT_ERROR.employerAtsUnavailable));
     }
     try {
       const connections = await employerAts.listConnections({ userId: grant.userId, role: "user" });
@@ -11986,18 +12086,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/employer/ats/connections", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_ats_connection_connected";
-    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAtsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAtsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsScope, AGENT_ERROR.employerAtsScope));
     }
     const provider = employerAtsProviderOf(req.body);
     if (!deps.employerAts?.connect) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", ...(provider ? { detail: `provider ${provider}` } : {}) });
       reportAgentFailure(res, "employerAtsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsUnavailable, AGENT_ERROR.employerAtsUnavailable));
     }
     try {
       const connection = await deps.employerAts.connect({ userId: grant.userId, role: "user" }, req.body);
@@ -12013,22 +12113,22 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/employer/ats/connections/:connectionId/disconnect", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_ats_connection_disconnected";
-    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAtsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAtsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsScope, AGENT_ERROR.employerAtsScope));
     }
     const connectionId = employerAtsConnectionId(req);
     if (connectionId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.employerAtsInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsInvalid, AGENT_ERROR.employerAtsInvalid));
     }
     if (!deps.employerAts?.disconnect) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerAtsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerAtsUnavailable, AGENT_ERROR.employerAtsUnavailable));
     }
     try {
       const connection = await deps.employerAts.disconnect({ userId: grant.userId, role: "user" }, connectionId);
@@ -12053,38 +12153,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // never the order id, key id, amount, credits, owner id or idempotency key.
   app.post("/api/agent/v1/employer/unlock-credits/purchase", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_unlock_credits_purchase";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerUnlockCreditsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.employerUnlockCreditsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerUnlockCreditsScope, AGENT_ERROR.employerUnlockCreditsScope));
     }
     const employerTools = deps.employerTools;
     if (!employerTools?.purchaseUnlockCredits) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerUnlockCreditsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerUnlockCreditsUnavailable, AGENT_ERROR.employerUnlockCreditsUnavailable));
     }
     try {
       if (!(await employerTools.isEmployer(grant.userId))) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.employerAccessRequired, AGENT_ERROR.employerAccessRequired));
       }
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "employerUnlockCreditsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerUnlockCreditsUnavailable, AGENT_ERROR.employerUnlockCreditsUnavailable));
     }
     const pack = req.body?.pack;
     if (pack !== "starter" && pack !== "growth" && pack !== "scale") {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Choose the starter, growth, or scale credit pack" });
+      return noStore(res).status(400).json(agentErrorBody("credit_pack_required", "Choose the starter, growth, or scale credit pack"));
     }
     const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
     if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `pack ${pack}` });
-      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+      return noStore(res).status(428).json(agentErrorBody("idempotency_key_required", "A valid Idempotency-Key header is required"));
     }
     try {
       const answer = await employerTools.purchaseUnlockCredits(grant.userId, { pack, idempotencyKey });
@@ -12093,17 +12193,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `pack ${pack}` });
         return noStore(res).status(200).json(view);
       }
-      if (answer.status === 202 || answer.status === 409 || answer.status === 502 || answer.status === 503) {
-        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: answer.status === 202 || answer.status === 409 ? "denied" : "failure", detail: `pack ${pack}` });
-        return noStore(res).status(answer.status).json(answer.body);
+      if (answer.status === 202) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `pack ${pack}` });
+        return noStore(res).status(202).json(answer.body);
+      }
+      if (answer.status === 409 || answer.status === 502 || answer.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: answer.status === 409 ? "denied" : "failure", detail: `pack ${pack}` });
+        const message = typeof answer.body.error === "string" ? answer.body.error : "";
+        const code = answer.status === 409
+          ? (/reconciliation/i.test(message) ? "checkout_reconciliation_required" : "checkout_review_required")
+          : answer.status === 502 ? "checkout_start_failed" : "checkout_unavailable";
+        return noStore(res).status(answer.status).json(agentErrorBody(code, message));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
       reportAgentFailure(res, "employerUnlockCreditsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerUnlockCreditsUnavailable, AGENT_ERROR.employerUnlockCreditsUnavailable));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
       reportAgentFailure(res, "employerUnlockCreditsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.employerUnlockCreditsUnavailable, AGENT_ERROR.employerUnlockCreditsUnavailable));
     }
   });
 
@@ -12117,21 +12225,21 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/trust-score", trustScoreLimit, async (req, res) => {
     const action = "agent.trust_score_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!trustScoreOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!trustScoreOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.trustScore) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "trustScoreUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.trustScoreUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.trustScoreUnavailable, AGENT_ERROR.trustScoreUnavailable));
     }
     try {
       const result = await deps.trustScore.getScoreSummary(grant.userId);
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not available" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.trustScoreNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.trustScoreNotAvailable, AGENT_ERROR.trustScoreNotAvailable));
       }
       const view = agentTrustScoreResponseSchema.parse({ enabled: true, seeker: result.summary.seeker });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -12140,7 +12248,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "trustScoreUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.trustScoreUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.trustScoreUnavailable, AGENT_ERROR.trustScoreUnavailable));
     }
   });
 
@@ -12162,25 +12270,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/requests/:requestId/readiness-tag", readinessTagLimit, async (req, res) => {
     const action = "agent.request_readiness_read";
-    if (!deps.enabled() || !(deps.trustScoreEnabled ? deps.trustScoreEnabled() : TRUST_SCORING_ENABLED)) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !(deps.trustScoreEnabled ? deps.trustScoreEnabled() : TRUST_SCORING_ENABLED)) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = readinessTagId(req);
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.readinessTagNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.readinessTagNotAvailable, AGENT_ERROR.readinessTagNotAvailable));
     }
     if (!deps.readinessTag || typeof deps.readinessTag.load !== "function") {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "readinessTagUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.readinessTagUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.readinessTagUnavailable, AGENT_ERROR.readinessTagUnavailable));
     }
     try {
       const result = await deps.readinessTag.load(grant.userId, requestId);
       if (!result.ok) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.readinessTagNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.readinessTagNotAvailable, AGENT_ERROR.readinessTagNotAvailable));
       }
       const view = preAcceptReadinessProjectionSchema.parse(result.readiness);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -12189,7 +12297,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "readinessTagUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.readinessTagUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.readinessTagUnavailable, AGENT_ERROR.readinessTagUnavailable));
     }
   });
 
@@ -12201,17 +12309,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/best-bets", bestBetsLimit, async (req, res) => {
     const action = "agent.best_bets_read";
-    if (!deps.enabled() || !(deps.bestBets?.enabled?.() ?? BEST_BETS_ENABLED)) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !(deps.bestBets?.enabled?.() ?? BEST_BETS_ENABLED)) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!bestBetsQuerySchema.safeParse(req.query).success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.bestBetsQuery });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.bestBetsQuery, AGENT_ERROR.bestBetsQuery));
     }
     if (!deps.bestBets) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "bestBetsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.bestBetsUnavailable, AGENT_ERROR.bestBetsUnavailable));
     }
     try {
       const view = bestBetsResponseSchema.parse(await deps.bestBets.load(grant.userId));
@@ -12220,7 +12328,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "bestBetsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.bestBetsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.bestBetsUnavailable, AGENT_ERROR.bestBetsUnavailable));
     }
   });
 
@@ -12235,14 +12343,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/company-response-time", companyResponseTimeLimit, async (req, res) => {
     const action = "agent.company_response_time";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
-    if (!companyResponseTimeOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
+    if (!companyResponseTimeOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = companyResponseTimeQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.companyResponseTimeTarget, AGENT_ERROR.companyResponseTimeTarget));
     }
     const selector = "companySlug" in parsed.data ? "company" : "request";
     const detail = `selector ${selector}`;
@@ -12250,7 +12358,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "companyResponseTimeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.companyResponseTimeUnavailable, AGENT_ERROR.companyResponseTimeUnavailable));
     }
     try {
       const outcome = await deps.companyResponseTime.read(grant.userId, req.query);
@@ -12260,25 +12368,25 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (outcome.kind === "invalid_query") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid selector" });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.companyResponseTimeTarget });
+        return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.companyResponseTimeTarget, AGENT_ERROR.companyResponseTimeTarget));
       }
       if (outcome.kind === "company_not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "not_available" });
+        return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
       }
       if (outcome.kind === "request_not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "request_not_available" });
+        return noStore(res).status(404).json(agentErrorBody("request_not_available", "request_not_available"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "companyResponseTimeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.companyResponseTimeUnavailable, AGENT_ERROR.companyResponseTimeUnavailable));
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       setRetryAfter(res, 60);
       reportAgentFailure(res, "companyResponseTimeUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.companyResponseTimeUnavailable, AGENT_ERROR.companyResponseTimeUnavailable));
     }
   });
 
@@ -12292,23 +12400,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/subscription-cancel", subscriptionCancelLimit, async (req, res) => {
     const action = "agent.subscription_cancel";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.subscriptionCancelScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.subscriptionCancelScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.subscriptionCancelScope, AGENT_ERROR.subscriptionCancelScope));
     }
     if (!deps.subscription) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "subscriptionCancelUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.subscriptionCancelUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.subscriptionCancelUnavailable, AGENT_ERROR.subscriptionCancelUnavailable));
     }
     try {
       const subscription = await deps.subscription.get(grant.userId);
       if (!subscription) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "no active subscription" });
-        return noStore(res).status(404).json({ error: "No active subscription was found for this account" });
+        return noStore(res).status(404).json(agentErrorBody("subscription_not_found", "No active subscription was found for this account"));
       }
       if (subscription.status === "non_renewing") {
         const view = agentSubscriptionCancelResponseSchema.parse({ status: "non_renewing", currentTermEnd: isoOf(subscription.currentTermEnd) });
@@ -12323,7 +12431,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "subscriptionCancelUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.subscriptionCancelUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.subscriptionCancelUnavailable, AGENT_ERROR.subscriptionCancelUnavailable));
     }
   });
 
@@ -12334,16 +12442,16 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const supplyRewardsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   app.get("/api/agent/v1/supply-rewards", supplyRewardsLimit, async (req, res) => {
     const action = "agent.supply_rewards_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     if (deps.supplyRewards && !deps.supplyRewards.enabled()) {
-      return noStore(res).status(404).json({ error: "Supply rewards are not available yet" });
+      return noStore(res).status(404).json(agentErrorBody("supply_rewards_unavailable", "Supply rewards are not available yet"));
     }
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.supplyRewards) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "supplyRewardsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.supplyRewardsUnavailable, AGENT_ERROR.supplyRewardsUnavailable));
     }
     try {
       const summary = await deps.supplyRewards.summary(grant.userId);
@@ -12353,7 +12461,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "supplyRewardsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.supplyRewardsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.supplyRewardsUnavailable, AGENT_ERROR.supplyRewardsUnavailable));
     }
   });
 
@@ -12369,13 +12477,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.preferences_read");
     if (!grant) return;
     if (!deps.preferences) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("settings_unavailable", "Your settings are unavailable right now. Try again in a moment."));
     }
     try {
       const [preferences, language] = await Promise.all([deps.preferences.get(grant.userId), deps.preferences.getLanguage(grant.userId)]);
@@ -12384,29 +12492,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("settings_unavailable", "Your settings are unavailable right now. Try again in a moment."));
     }
   });
 
   app.put("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.preferences_update");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: AGENT_ERROR.preferencesScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.preferencesScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.preferencesScope, AGENT_ERROR.preferencesScope));
     }
     const parsed = parsePreferencesPatch(req.body === undefined ? {} : req.body);
     if ("error" in parsed) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: parsed.error });
+      return noStore(res).status(400).json(agentErrorBody("invalid_preferences", parsed.error));
     }
     const hasLanguage = "language" in parsed;
     const changed = [...Object.keys(parsed.patch), ...(hasLanguage ? ["language"] : [])];
     if (!deps.preferences) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("settings_save_unavailable", "We could not save your settings right now. Try again in a moment."));
     }
     try {
       // Never send an empty preferences patch to savePreferences.
@@ -12425,7 +12533,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("settings_save_unavailable", "We could not save your settings right now. Try again in a moment."));
     }
   });
 
@@ -12437,17 +12545,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // request id, employer or work-email state. Verifying a work email stays person-only.
   const bothRolesPromptLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const bothRolesPromptOn = () => (deps.bothRolesPrompt?.enabled ? deps.bothRolesPrompt.enabled() : BOTH_ROLES_PROMPT);
-  const bothRolesPromptUnavailable = (res: Response) => { reportAgentFailure(res, "bothRolesPromptUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.bothRolesPromptUnavailable }); }
+  const bothRolesPromptUnavailable = (res: Response) => { reportAgentFailure(res, "bothRolesPromptUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.bothRolesPromptUnavailable, AGENT_ERROR.bothRolesPromptUnavailable)); }
   const bothRolesPromptAccess = () => ({ enabled: bothRolesPromptOn, store: deps.bothRolesPrompt!.store });
 
   app.get("/api/agent/v1/both-roles-prompt", bothRolesPromptLimit, async (req, res) => {
-    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.both_roles_prompt_read");
     if (!grant) return;
     const query = bothRolesPromptQuerySchema.safeParse(req.query);
     if (!query.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "denied" });
-      return noStore(res).status(400).json({ error: "Send the request you just sent" });
+      return noStore(res).status(400).json(agentErrorBody("recent_request_required", "Send the request you just sent"));
     }
     if (!deps.bothRolesPrompt) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "failure" });
@@ -12457,7 +12565,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const result = await readBothRolesPrompt(grant.userId, query.data.requestId, bothRolesPromptAccess());
       if (result.outcome === "off") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "denied" });
-        return noStore(res).status(404).json({ error: "Not found" });
+        return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
       }
       if (result.outcome === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_read", outcome: "failure" });
@@ -12472,17 +12580,17 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/both-roles-prompt/dismiss", bothRolesPromptLimit, async (req, res) => {
-    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !bothRolesPromptOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.both_roles_prompt_dismissed");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.bothRolesPromptScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.bothRolesPromptScope, AGENT_ERROR.bothRolesPromptScope));
     }
     const body = bothRolesPromptDismissRequestSchema.safeParse(req.body);
     if (!body.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
-      return noStore(res).status(400).json({ error: "Choose the request you just sent" });
+      return noStore(res).status(400).json(agentErrorBody("recent_request_choice_required", "Choose the request you just sent"));
     }
     if (!deps.bothRolesPrompt) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "failure" });
@@ -12492,7 +12600,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const result = await dismissBothRolesPromptForUser(grant.userId, body.data.requestId, bothRolesPromptAccess());
       if (result.outcome === "off") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
-        return noStore(res).status(404).json({ error: "Not found" });
+        return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
       }
       if (result.outcome === "unavailable") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "failure" });
@@ -12500,7 +12608,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (result.outcome === "not_eligible") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
-        return noStore(res).status(404).json({ error: "This offer is no longer available" });
+        return noStore(res).status(404).json(agentErrorBody("offer_not_available", "This offer is no longer available"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.both_roles_prompt_dismissed", outcome: "success" });
       return noStore(res).json(bothRolesPromptDismissResponseSchema.parse({ dismissed: true }));
@@ -12516,10 +12624,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // `send` scope. The agent never gets a `current` flag (a grant is not a hosted device session)
   // and "Sign out everywhere else" stays in the person's own signed-in session.
   const accountSessionsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
-  const accountSessionsUnavailable = (res: Response) => { reportAgentFailure(res, "sessionManagementUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.sessionManagementUnavailable }); }
+  const accountSessionsUnavailable = (res: Response) => { reportAgentFailure(res, "sessionManagementUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.sessionManagementUnavailable, AGENT_ERROR.sessionManagementUnavailable)); }
 
   app.get("/api/agent/v1/account/sessions", accountSessionsLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.account_sessions_list");
     if (!grant) return;
     if (!deps.accountSessions || !deps.accountSessions.available()) {
@@ -12537,12 +12645,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/agent/v1/account/sessions/:sessionId/revoke", accountSessionsLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.account_session_revoke");
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.sessionsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.sessionsScope, AGENT_ERROR.sessionsScope));
     }
     if (!deps.accountSessions || !deps.accountSessions.available()) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
@@ -12551,7 +12659,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const sessionId = String(req.params.sessionId ?? "").trim();
     if (!sessionId || sessionId.length > 255) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.sessionNotAvailable, AGENT_ERROR.sessionNotAvailable));
     }
     try {
       const result = await deps.accountSessions.revoke(grant.userId, sessionId);
@@ -12560,7 +12668,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       if (error instanceof AccountSessionServiceError && error.code === "not_found") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.sessionNotAvailable });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.sessionNotAvailable, AGENT_ERROR.sessionNotAvailable));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.account_session_revoke", outcome: "failure" });
       return accountSessionsUnavailable(res);
@@ -12599,13 +12707,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/developer-apps", developerAppsLimit, async (req, res) => {
     const action = "agent.developer_app_list";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.developerApps) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("developer_apps_unavailable", DEVELOPER_APP_MESSAGES.list));
     }
     try {
       const apps = await deps.developerApps.list(grant.userId);
@@ -12614,23 +12722,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("developer_apps_unavailable", DEVELOPER_APP_MESSAGES.list));
     }
   });
 
   app.post("/api/agent/v1/developer-apps", developerAppsLimit, async (req, res) => {
     const action = "agent.developer_app_create";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.developerAppsScope, AGENT_ERROR.developerAppsScope));
     }
     if (!deps.developerApps) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.create });
+      return noStore(res).status(503).json(agentErrorBody("developer_app_create_unavailable", DEVELOPER_APP_MESSAGES.create));
     }
     try {
       const app = await deps.developerApps.create(grant.userId, {
@@ -12641,7 +12749,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (!app) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
         reportAgentFailure(res, "unavailable");
-        return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.create });
+        return noStore(res).status(503).json(agentErrorBody("developer_app_create_unavailable", DEVELOPER_APP_MESSAGES.create));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `app ${app.id}` });
       return noStore(res).status(201).json({ app });
@@ -12649,60 +12757,60 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.create);
       const detail = mapped.status === 400 ? "invalid input" : mapped.status === 402 ? "plan required" : undefined;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
-      return noStore(res).status(mapped.status).json({ error: mapped.message });
+      return noStore(res).status(mapped.status).json(agentErrorBody("developer_app_create_refused", mapped.message));
     }
   });
 
   app.get("/api/agent/v1/developer-apps/:appId", developerAppsLimit, async (req, res) => {
     const action = "agent.developer_app_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(404).json({ error: "This app is not in your console" });
+      return noStore(res).status(404).json(agentErrorBody("app_not_in_console", "This app is not in your console"));
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.read });
+      return noStore(res).status(503).json(agentErrorBody("developer_app_unavailable", DEVELOPER_APP_MESSAGES.read));
     }
     try {
       const app = await deps.developerApps.get(grant.userId, appId);
       if (!app) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
-        return noStore(res).status(404).json({ error: "This app is not in your console" });
+        return noStore(res).status(404).json(agentErrorBody("app_not_in_console", "This app is not in your console"));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
       return noStore(res).json({ app });
     } catch (error) {
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.read);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
-      return noStore(res).status(mapped.status).json({ error: mapped.message });
+      return noStore(res).status(mapped.status).json(agentErrorBody("developer_app_refused", mapped.message));
     }
   });
 
   app.put("/api/agent/v1/developer-apps/:appId/webhook", developerAppsLimit, async (req, res) => {
     const action = "agent.developer_app_webhook";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.developerAppsScope, AGENT_ERROR.developerAppsScope));
     }
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(404).json({ error: "This app is not in your console" });
+      return noStore(res).status(404).json(agentErrorBody("app_not_in_console", "This app is not in your console"));
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.webhook });
+      return noStore(res).status(503).json(agentErrorBody("developer_app_webhook_unavailable", DEVELOPER_APP_MESSAGES.webhook));
     }
     try {
       const app = await deps.developerApps.updateWebhook(grant.userId, appId, { webhookUrl: req.body?.webhookUrl });
@@ -12711,29 +12819,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.webhook);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
-      return noStore(res).status(mapped.status).json({ error: mapped.message });
+      return noStore(res).status(mapped.status).json(agentErrorBody("developer_app_webhook_refused", mapped.message));
     }
   });
 
   app.post("/api/agent/v1/developer-apps/:appId/submit", developerAppsLimit, async (req, res) => {
     const action = "agent.developer_app_submit";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.developerAppsScope, AGENT_ERROR.developerAppsScope));
     }
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(404).json({ error: "This app is not in your console" });
+      return noStore(res).status(404).json(agentErrorBody("app_not_in_console", "This app is not in your console"));
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.submit });
+      return noStore(res).status(503).json(agentErrorBody("developer_app_submit_unavailable", DEVELOPER_APP_MESSAGES.submit));
     }
     try {
       const app = await deps.developerApps.submit(grant.userId, appId);
@@ -12742,7 +12850,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch (error) {
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.submit);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
-      return noStore(res).status(mapped.status).json({ error: mapped.message });
+      return noStore(res).status(mapped.status).json(agentErrorBody("developer_app_submit_refused", mapped.message));
     }
   });
 
@@ -12763,13 +12871,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
 
   app.get("/api/agent/v1/notifications", notificationsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.notifications_list");
     if (!grant) return;
     if (!deps.listNotifications) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("notifications_unavailable", NOTIFICATION_MESSAGES.list));
     }
     try {
       const notifications = await deps.listNotifications(grant.userId);
@@ -12778,27 +12886,27 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notifications_list", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.list });
+      return noStore(res).status(503).json(agentErrorBody("notifications_unavailable", NOTIFICATION_MESSAGES.list));
     }
   });
 
   app.post("/api/agent/v1/notifications/:notificationId/read", notificationsLimit, async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.notification_read");
     if (!grant) return;
     if (!grant.canDraft) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "denied", detail: AGENT_ERROR.notificationsScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.notificationsScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.notificationsScope, AGENT_ERROR.notificationsScope));
     }
     const notificationId = notificationIdOf(req);
     if (notificationId === undefined) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "denied", detail: "invalid notification id" });
-      return noStore(res).status(400).json({ error: "Invalid notification reference" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_notification_reference", "Invalid notification reference"));
     }
     if (!deps.markNotificationRead) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
+      return noStore(res).status(503).json(agentErrorBody("notification_update_unavailable", NOTIFICATION_MESSAGES.read));
     }
     try {
       await deps.markNotificationRead(grant.userId, notificationId);
@@ -12807,7 +12915,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.notification_read", outcome: "failure", detail: `notification ${notificationId}` });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: NOTIFICATION_MESSAGES.read });
+      return noStore(res).status(503).json(agentErrorBody("notification_update_unavailable", NOTIFICATION_MESSAGES.read));
     }
   });
 
@@ -12818,21 +12926,21 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // detail never carries an endpoint, key, subscription id or company label.
   const pushLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const pushFlagOn = () => deps.pushNotifications?.enabled() ?? false;
-  const pushUnavailable = (res: Response) => { reportAgentFailure(res, "pushUnavailable"); return noStore(res).status(503).json({ error: AGENT_ERROR.pushUnavailable }); }
+  const pushUnavailable = (res: Response) => { reportAgentFailure(res, "pushUnavailable"); return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.pushUnavailable, AGENT_ERROR.pushUnavailable)); }
   const pushRefusal = (res: Response, error: unknown): boolean => {
     if (!(error instanceof PushStoreError)) return false;
-    if (error.code === "invalid_input") { res.status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid }); return true; }
-    if (error.code === "not_found") { res.status(404).json({ error: AGENT_ERROR.pushSubscriptionNotFound }); return true; }
-    if (error.code === "stale_generation") { res.status(409).json({ error: AGENT_ERROR.pushStaleGeneration }); return true; }
-    if (error.code === "conflict") { res.status(409).json({ error: AGENT_ERROR.pushOperationConflict }); return true; }
+    if (error.code === "invalid_input") { res.status(400).json(agentErrorBody(AGENT_ERROR_CODE.pushPreferencesInvalid, AGENT_ERROR.pushPreferencesInvalid)); return true; }
+    if (error.code === "not_found") { res.status(404).json(agentErrorBody(AGENT_ERROR_CODE.pushSubscriptionNotFound, AGENT_ERROR.pushSubscriptionNotFound)); return true; }
+    if (error.code === "stale_generation") { res.status(409).json(agentErrorBody(AGENT_ERROR_CODE.pushStaleGeneration, AGENT_ERROR.pushStaleGeneration)); return true; }
+    if (error.code === "conflict") { res.status(409).json(agentErrorBody(AGENT_ERROR_CODE.pushOperationConflict, AGENT_ERROR.pushOperationConflict)); return true; }
     reportAgentFailure(res, "pushUnavailable");
-    res.status(503).json({ error: AGENT_ERROR.pushUnavailable });
+    res.status(503).json(agentErrorBody(AGENT_ERROR_CODE.pushUnavailable, AGENT_ERROR.pushUnavailable));
     return true;
   };
 
   app.get("/api/agent/v1/push", pushLimit, async (req, res) => {
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
-    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, "agent.push_read");
     if (!grant) return;
     if (!deps.pushNotifications) {
@@ -12852,14 +12960,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/push/preferences", pushLimit, async (req, res) => {
     const action = "agent.push_preferences";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
-    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = pushPreferencesInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.pushPreferencesInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.pushPreferencesInvalid, AGENT_ERROR.pushPreferencesInvalid));
     }
     if (!deps.pushNotifications) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -12878,14 +12986,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/push/preview", pushLimit, async (req, res) => {
     const action = "agent.push_preview";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
-    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = pushPreviewInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: "Invalid notification preview" });
+      return noStore(res).status(400).json(agentErrorBody("invalid_notification_preview", "Invalid notification preview"));
     }
     if (!deps.pushNotifications) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -12916,13 +13024,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/assistants/connections", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_connections_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.assistants) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
     try {
       const connections = await deps.assistants.listConnections(grant.userId);
@@ -12932,29 +13040,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
   });
 
   app.delete("/api/agent/v1/assistants/connections/:connectionId", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_disconnected";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.assistantScope, AGENT_ERROR.assistantScope));
     }
     const connectionId = assistantIdOf(req.params.connectionId);
     if (connectionId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid connection id" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.assistantConnectionNotFound, AGENT_ERROR.assistantConnectionNotFound));
     }
     const detail = `connection ${connectionId}`;
     if (!deps.assistants) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
     try {
       const result = await deps.assistants.disconnect(grant.userId, connectionId);
@@ -12965,23 +13073,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/not connected to your account/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantConnectionNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.assistantConnectionNotFound, AGENT_ERROR.assistantConnectionNotFound));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
   });
 
   app.get("/api/agent/v1/assistants/tokens", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_tokens_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.assistants) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
     try {
       const tokens = await deps.assistants.listTokens(grant.userId);
@@ -12991,29 +13099,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
   });
 
   app.delete("/api/agent/v1/assistants/tokens/:tokenId", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_token_revoked";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.assistantScope });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.assistantScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.assistantScope, AGENT_ERROR.assistantScope));
     }
     const tokenId = assistantIdOf(req.params.tokenId);
     if (tokenId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid token id" });
-      return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+      return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.assistantTokenNotFound, AGENT_ERROR.assistantTokenNotFound));
     }
     const detail = `token ${tokenId}`;
     if (!deps.assistants) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
     try {
       const result = await deps.assistants.revokeToken(grant.userId, tokenId);
@@ -13024,23 +13132,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const message = error instanceof Error ? error.message : "";
       if (/not in your account/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.assistantTokenNotFound });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.assistantTokenNotFound, AGENT_ERROR.assistantTokenNotFound));
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
   });
 
   app.get("/api/agent/v1/assistants/activity", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_activity_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.assistants) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
     try {
       const activity = await deps.assistants.listActivity(grant.userId);
@@ -13050,7 +13158,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantsUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantsUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantsUnavailable, AGENT_ERROR.assistantsUnavailable));
     }
   });
 
@@ -13060,13 +13168,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // carries the outcome only, never the plan, planLabel, tier or hasAccess.
   app.get("/api/agent/v1/assistants/access", assistantsLimit, async (req, res) => {
     const action = "agent.assistant_access_read";
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.assistantsAccess) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantAccessUnavailable, AGENT_ERROR.assistantAccessUnavailable));
     }
     try {
       const access = await deps.assistantsAccess.load(grant.userId);
@@ -13076,7 +13184,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "assistantAccessUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.assistantAccessUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.assistantAccessUnavailable, AGENT_ERROR.assistantAccessUnavailable));
     }
   });
 
@@ -13086,14 +13194,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // revoked or another person's id; the audit event names no endpoint, key, subscription id or operation id.
   app.delete("/api/agent/v1/push/subscriptions/:subscriptionId", pushLimit, async (req, res) => {
     const action = "agent.push_subscription_off";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
-    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    if (deps.pushNotifications && !pushFlagOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const parsed = pushSubscriptionDeleteInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.pushSubscriptionOffInvalid });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.pushSubscriptionOffInvalid, AGENT_ERROR.pushSubscriptionOffInvalid));
     }
     if (!deps.pushNotifications) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
@@ -13111,7 +13219,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/seeker/agents/access", async (req, res) => {
     const identity = await deps.resolveIdentity(req);
-    if (!identity) return noStore(res).status(401).json({ error: "Sign in to continue" });
+    if (!identity) return noStore(res).status(401).json(agentErrorBody("sign_in_required", "Sign in to continue"));
     return noStore(res).json(seekerAgentAccessSchema.parse({
       available: deps.enabled() && deps.allowedUser(identity.account.id),
     }));
@@ -13119,13 +13227,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   const seekerGuard = async (req: Request, res: Response): Promise<number | undefined> => {
     const identity = await deps.resolveIdentity(req);
-    if (!identity) { noStore(res).status(401).json({ error: "Sign in to continue" }); return undefined; }
-    if (!deps.allowedUser(identity.account.id)) { noStore(res).status(404).json({ error: "Not found" }); return undefined; }
+    if (!identity) { noStore(res).status(401).json(agentErrorBody("sign_in_required", "Sign in to continue")); return undefined; }
+    if (!deps.allowedUser(identity.account.id)) { noStore(res).status(404).json(agentErrorBody("not_found", "Not found")); return undefined; }
     return identity.account.id;
   };
 
   app.get("/api/seeker/agents", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const [grants, paused] = await Promise.all([deps.store.listGrants(userId), deps.store.isPaused(userId)]);
@@ -13138,18 +13246,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   /** SKIPPY-6: the resumes the approval card can offer, newest first (the card's default). */
   app.get("/api/seeker/agents/resumes", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const resumes = await deps.listResumes(userId);
     noStore(res).json({ resumes: resumes.map(row => ({ id: row.id, fileName: row.fileName, createdAt: row.createdAt.toISOString() })) });
   });
 
-  app.post("/api/seeker/agents", async (req, res) => {    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+  app.post("/api/seeker/agents", async (req, res) => {    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const parsed = createAgentGrantInputSchema.safeParse(req.body);
-    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the details and try again" });
+    if (!parsed.success) return noStore(res).status(400).json(agentErrorBody("invalid_agent_input", parsed.error.issues[0]?.message ?? "Check the details and try again"));
     const input = parsed.data;
     const scopes = new Set<AgentScope>(input.scopes ?? ["lookup", "draft"]);
     const limits: AgentLimits = { ...AGENT_LIMIT_DEFAULTS, ...(input.limits ?? {}) };
@@ -13173,18 +13281,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId, grantId: null, agentName: input.name.slice(0, 120), action: "grant.create", outcome: "failure" });
       reportAgentFailure(res, "failed");
-      noStore(res).status(500).json({ error: "The agent could not be created" });
+      noStore(res).status(500).json(agentErrorBody("agent_create_failed", "The agent could not be created"));
     }
   });
 
   app.post("/api/seeker/agents/:id/revoke", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json(agentErrorBody("unknown_agent", "Unknown agent"));
     const grant = await deps.store.getGrantForUser(userId, id); // ownership check: another seeker's agent is invisible
-    if (!grant) return noStore(res).status(404).json({ error: "Unknown agent" });
+    if (!grant) return noStore(res).status(404).json(agentErrorBody("unknown_agent", "Unknown agent"));
     await deps.store.revokeGrant(userId, id, new Date(nowMs()));
     event({ userId, grantId: id, agentName: grant.name, action: "grant.revoke", outcome: "success" });
     noStore(res).json({ ok: true });
@@ -13196,20 +13304,20 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * Turning off is always allowed, including on a revoked or expired grant.
    */
   app.post("/api/seeker/agents/:id/auto-send", async (req, res) => {
-    if (!deps.enabled() || !autoSendOn()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !autoSendOn()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json(agentErrorBody("unknown_agent", "Unknown agent"));
     const grant = await deps.store.getGrantForUser(userId, id);
-    if (!grant) return noStore(res).status(404).json({ error: "Unknown agent" });
+    if (!grant) return noStore(res).status(404).json(agentErrorBody("unknown_agent", "Unknown agent"));
 
     const parsed = setAgentAutoSendInputSchema.safeParse(req.body);
-    if (!parsed.success) return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the details and try again" });
+    if (!parsed.success) return noStore(res).status(400).json(agentErrorBody("invalid_auto_send_input", parsed.error.issues[0]?.message ?? "Check the details and try again"));
     const { enabled } = parsed.data;
 
     if (enabled && !grant.canSend) {
-      return noStore(res).status(400).json({ error: AGENT_ERROR.autoSendScope });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.autoSendScope, AGENT_ERROR.autoSendScope));
     }
 
     await deps.store.setAutoSend(userId, id, enabled);
@@ -13218,7 +13326,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/seeker/agents/pause-all", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     await deps.store.setPaused(userId, true, new Date(nowMs()));
@@ -13227,7 +13335,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.post("/api/seeker/agents/resume-all", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     await deps.store.setPaused(userId, false, new Date(nowMs()));
@@ -13236,23 +13344,23 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   app.get("/api/seeker/agents/:id/drafts", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
     const grant = Number.isInteger(id) && id > 0 ? await deps.store.getGrantForUser(userId, id) : undefined;
-    if (!grant) return noStore(res).status(404).json({ error: "Unknown agent" });
+    if (!grant) return noStore(res).status(404).json(agentErrorBody("unknown_agent", "Unknown agent"));
     const drafts = await deps.store.listDraftsByGrant(grant.id, 100);
     noStore(res).json({ drafts: drafts.map(draftView) });
   });
 
   app.get("/api/seeker/agents/:id/events", async (req, res) => {
-    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
     const grant = Number.isInteger(id) && id > 0 ? await deps.store.getGrantForUser(userId, id) : undefined;
-    if (!grant) return noStore(res).status(404).json({ error: "Unknown agent" });
+    if (!grant) return noStore(res).status(404).json(agentErrorBody("unknown_agent", "Unknown agent"));
     const events = await deps.store.listEvents(userId, grant.id, 100);
     noStore(res).json({ events: events.map(eventView) });
   });
@@ -13264,28 +13372,28 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend
   // counter is read-only here and never reset.
   app.get("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
-    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json(agentErrorBody("unknown_agent", "Unknown agent"));
     try {
       return noStore(res).json(await payments.readGrantState(userId, id));
     } catch (error) {
       if (error instanceof AgentPaymentError) return noStore(res).status(error.status).json({ error: error.message, code: error.code });
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Your agent payment settings are unavailable right now. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("payment_grant_unavailable", "Your agent payment settings are unavailable right now. Try again in a moment."));
     }
   });
 
   app.post("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
-    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json(agentErrorBody("not_found", "Not found"));
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json(agentErrorBody("unknown_agent", "Unknown agent"));
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null;
-    if (!body || Object.keys(body).some(key => key !== "settings")) return noStore(res).status(400).json({ error: "Send only the payment settings." });
+    if (!body || Object.keys(body).some(key => key !== "settings")) return noStore(res).status(400).json(agentErrorBody("payment_settings_only", "Send only the payment settings."));
     const parsed = agentPaymentGrantSettingsSchema.safeParse(body.settings);
     if (!parsed.success) {
       event({ userId, grantId: id, agentName: "(payment settings)", action: "grant.payment_settings", outcome: "denied", detail: "invalid_settings" });
@@ -13301,7 +13409,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(error.status).json({ error: error.message, code: error.code });
       }
       reportAgentFailure(res, "unavailable");
-      return noStore(res).status(503).json({ error: "Those payment limits did not save. Try again in a moment." });
+      return noStore(res).status(503).json(agentErrorBody("payment_limits_save_failed", "Those payment limits did not save. Try again in a moment."));
     }
   });
 
@@ -13315,37 +13423,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/appeals", appealLimit, async (req, res) => {
     const action = "agent.appeal_submitted";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.appealScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.appealScope, AGENT_ERROR.appealScope));
     }
     const parsed = agentAppealBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.appealStatement });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.appealStatement, AGENT_ERROR.appealStatement));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "appealUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.appealUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.appealUnavailable, AGENT_ERROR.appealUnavailable));
     };
     if (!deps.appeal) return unavailable();
     try {
       const result = await deps.appeal.submit(grant.userId, parsed.data.token, parsed.data.statement);
       if (result.status === "invalid") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.appealInvalid });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.appealInvalid, AGENT_ERROR.appealInvalid));
       }
       if (result.status === "expired") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "appeal window closed" });
-        return noStore(res).status(409).json({ error: AGENT_ERROR.appealExpired });
+        return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.appealExpired, AGENT_ERROR.appealExpired));
       }
       if (result.status === "already_submitted") {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "already submitted" });
-        return noStore(res).status(409).json({ error: AGENT_ERROR.appealSubmitted });
+        return noStore(res).status(409).json(agentErrorBody(AGENT_ERROR_CODE.appealSubmitted, AGENT_ERROR.appealSubmitted));
       }
       const view = agentAppealSubmittedSchema.parse({ appeal: { status: "submitted", submittedAt: result.submittedAt.toISOString() } });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -13357,29 +13465,29 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/appeals/preview", appealLimit, async (req, res) => {
     const action = "agent.appeal_previewed";
-    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.appealScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.appealScope, AGENT_ERROR.appealScope));
     }
     const parsed = agentAppealPreviewBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal body" });
-      return noStore(res).status(400).json({ error: AGENT_ERROR.appealStatement });
+      return noStore(res).status(400).json(agentErrorBody(AGENT_ERROR_CODE.appealStatement, AGENT_ERROR.appealStatement));
     }
     const unavailable = () => {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "appealUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.appealUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.appealUnavailable, AGENT_ERROR.appealUnavailable));
     };
     if (!deps.appeal) return unavailable();
     try {
       const resolved = await deps.appeal.preview(grant.userId, parsed.data.token);
       if (resolved.status === "invalid" || !resolved.preview) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal" });
-        return noStore(res).status(404).json({ error: AGENT_ERROR.appealInvalid });
+        return noStore(res).status(404).json(agentErrorBody(AGENT_ERROR_CODE.appealInvalid, AGENT_ERROR.appealInvalid));
       }
       const view = moderationAppealPreviewSchema.parse(resolved.preview);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });

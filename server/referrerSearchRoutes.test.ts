@@ -1,7 +1,8 @@
-import express from "express";
+import express, { type Express } from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { REFERRER_SEARCH_POLICY_VERSION, referrerSearchSendInputSchema } from "../shared/referrerSearch";
+import { AGENT_ERROR } from "../shared/seekerAgents";
 import { createMemoryStepUpStore } from "./referrerStepUp";
 import {
   REFERRER_SEARCH_PATHS, parseReferrerSearchQuery, registerReferrerSearchRoutes,
@@ -21,7 +22,9 @@ const profile = {
 
 type Gate = ReferrerSearchRouteDeps["gate"];
 
-function memoryStore(): ReferrerSearchStore {
+type MemoryStore = ReferrerSearchStore & { state: { requests: Array<Record<string, unknown>>; interests: Array<Record<string, unknown>> } };
+
+function memoryStore(): MemoryStore {
   const state = {
     consents: [] as Array<{ id: number; canonicalPersonId: number; operationId: string; payloadDigest: string; consent: boolean; profileJson: unknown; createdAt: Date; policyVersion: string }>,
     grants: [] as Array<{ cardRef: string; consentId: number; seekerPersonId: number; referrerPersonId: number; companyId: number; createdAt: Date; expiresAt: Date }>,
@@ -116,7 +119,7 @@ function memoryStore(): ReferrerSearchStore {
     async disableWeeklyNote() { return true; },
   };
   void refId; void interestId; void uuid;
-  return { async transaction<T>(run: (t: ReferrerSearchTransaction) => Promise<T>): Promise<T> { return run(tx); } };
+  return { state, async transaction<T>(run: (t: ReferrerSearchTransaction) => Promise<T>): Promise<T> { return run(tx); } };
 }
 let nextRef = 1000;
 const ref = () => `00000000-0000-4000-8000-${String(++nextRef).padStart(12, "0")}`;
@@ -150,6 +153,23 @@ function appFor(overrides: Partial<ReferrerSearchRouteDeps> = {}, serviceOverrid
 const optInBody = () => ({
   policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: ref(), consent: true, profile, excludedCompanySlugs: [],
 });
+
+const acceptBody = () => ({
+  decision: "accept", idempotencyKey: ref(), request: { attachmentIds: [12], candidateMessage: "Relevant shipped work", expectedCost: cost },
+});
+
+/** Opts the seeker in, searches as the referrer and sends one interest; returns its ref. */
+async function seedSentInterest(app: Express): Promise<string> {
+  const optIn = await request(app).put(REFERRER_SEARCH_PATHS.seekerVisibility).set("x-test-user", "11").send(optInBody());
+  expect(optIn.status).toBe(200);
+  const search = await request(app).get(`${REFERRER_SEARCH_PATHS.referrerSearch}?role=engineer`).set("x-test-user", "7");
+  expect(search.status).toBe(200);
+  const send = await request(app).post(REFERRER_SEARCH_PATHS.referrerInterests).set("x-test-user", "7").send({
+    cardRef: search.body.cards[0].cardRef, job: { kind: "catalog", catalogJobId: 11 }, note: "Relevant experience.", idempotencyKey: ref(),
+  });
+  expect(send.status).toBe(201);
+  return send.body.interestRef as string;
+}
 
 describe("referrer search routes", () => {
   it("answers 404 before identity, access or storage while the switch is off", async () => {
@@ -250,12 +270,59 @@ describe("referrer search routes", () => {
   });
 
   it("answers 403 when an agent tries to change visibility, and accepts a signed seeker decision", async () => {
-    const agent: ReferrerSearchAgentAuth = { ok: true, userId: 11, grant: { grantId: 1, canDraft: true } };
+    const agent: ReferrerSearchAgentAuth = { ok: true, userId: 11, grant: { grantId: 1, canDraft: true, canSend: false } };
     const { app } = appFor({ resolveAgentBearer: async req => (req.header("authorization") ? agent : undefined) });
     const viaAgent = await request(app).put(REFERRER_SEARCH_PATHS.seekerVisibility).set("authorization", "Bearer swa_test").send(optInBody());
     expect(viaAgent.status).toBe(403);
     const isAgent = await request(app).get(REFERRER_SEARCH_PATHS.seekerInterests).set("authorization", "Bearer swa_test");
     expect(isAgent.status).toBe(200);
+  });
+
+  it("refuses the interest decision for an agent grant without the send scope or a legacy token, keeping the reads", async () => {
+    const bearers: ReferrerSearchAgentAuth[] = [
+      { ok: true, userId: 11, grant: { grantId: 1, canDraft: true, canSend: false } },
+      { ok: true, userId: 11, grant: { grantId: 0, canDraft: false, canSend: false } },
+    ];
+    for (const bearer of bearers) {
+      const { app, store } = appFor({ resolveAgentBearer: async req => (req.header("authorization") ? bearer : undefined) });
+      const interestRef = await seedSentInterest(app);
+      const accepted = await request(app).post(`/api/referrer-search/interests/${interestRef}/decision`).set("authorization", "Bearer swa_test").send(acceptBody());
+      expect(accepted.status).toBe(403);
+      expect(accepted.body).toEqual({ error: AGENT_ERROR.interestScope });
+      expect(store.state.requests).toHaveLength(0);
+      const declined = await request(app).post(`/api/referrer-search/interests/${interestRef}/decision`).set("authorization", "Bearer swa_test").send({ decision: "decline", idempotencyKey: ref() });
+      expect(declined.status).toBe(403);
+      expect(declined.body).toEqual({ error: AGENT_ERROR.interestScope });
+      expect(store.state.requests).toHaveLength(0);
+      const mine = await request(app).get(REFERRER_SEARCH_PATHS.seekerInterests).set("authorization", "Bearer swa_test");
+      expect(mine.status).toBe(200);
+      expect(mine.body.interests[0]).toMatchObject({ state: "sent" });
+      const quote = await request(app).get(`/api/referrer-search/interests/${interestRef}/quote`).set("authorization", "Bearer swa_test");
+      expect(quote.status).toBe(200);
+    }
+  });
+
+  it("accepts an interest decision through an agent grant with the send scope and replays the service's answer", async () => {
+    const agent: ReferrerSearchAgentAuth = { ok: true, userId: 11, grant: { grantId: 1, canDraft: true, canSend: true } };
+    const { app, store } = appFor({ resolveAgentBearer: async req => (req.header("authorization") ? agent : undefined) });
+    const interestRef = await seedSentInterest(app);
+    const body = acceptBody();
+    const accepted = await request(app).post(`/api/referrer-search/interests/${interestRef}/decision`).set("authorization", "Bearer swa_test").send(body);
+    expect(accepted.status).toBe(201);
+    expect(accepted.body).toEqual({ requestId: 501 });
+    expect(store.state.requests).toHaveLength(1);
+    const replayed = await request(app).post(`/api/referrer-search/interests/${interestRef}/decision`).set("authorization", "Bearer swa_test").send(body);
+    expect(replayed.status).toBe(200);
+    expect(replayed.body).toEqual({ requestId: 501 });
+    expect(store.state.requests).toHaveLength(1);
+  });
+
+  it("keeps a signed-in seeker's decline unchanged", async () => {
+    const { app } = appFor();
+    const interestRef = await seedSentInterest(app);
+    const declined = await request(app).post(`/api/referrer-search/interests/${interestRef}/decision`).set("x-test-user", "11").send({ decision: "decline", idempotencyKey: ref() });
+    expect(declined.status).toBe(200);
+    expect(declined.body).toEqual({ declined: true });
   });
 
   it("withdraws an interest and maps conflict/not-found statuses", async () => {

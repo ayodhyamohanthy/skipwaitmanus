@@ -213,18 +213,18 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
     const revoked = makeApp({ grant: grantFor({ canSend: true, revokedAt: NOW }) });
     const denied = await mineRequest(revoked.app);
     expect(denied.status).toBe(401);
-    expect(denied.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(denied.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.listMine).not.toHaveBeenCalled();
   });
 
   it("answers 503 on every route when the opportunity-wall dep is missing", async () => {
     const { app } = makeApp({ noDep: true });
-    expect((await mineRequest(app)).body).toEqual({ error: UNAVAILABLE });
-    expect((await lastRulesRequest(app)).body).toEqual({ error: UNAVAILABLE });
-    expect((await postRequest(app, { kind: "hiring_now", roleTitle: "Engineer" })).body).toEqual({ error: UNAVAILABLE });
-    expect((await rulesRequest(app, 1, { rules: RULES })).body).toEqual({ error: UNAVAILABLE });
-    expect((await renewRequest(app, 1)).body).toEqual({ error: UNAVAILABLE });
-    expect((await closeRequest(app, 1)).body).toEqual({ error: UNAVAILABLE });
+    expect((await mineRequest(app)).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
+    expect((await lastRulesRequest(app)).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
+    expect((await postRequest(app, { kind: "hiring_now", roleTitle: "Engineer" })).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
+    expect((await rulesRequest(app, 1, { rules: RULES })).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
+    expect((await renewRequest(app, 1)).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
+    expect((await closeRequest(app, 1)).body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
   });
 
   it("reads the grant owner's own openings and last rules with any live grant and no send scope", async () => {
@@ -271,7 +271,7 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
     ];
     for (const response of attempts) {
       expect(response.status).toBe(403);
-      expect(response.body).toEqual({ error: SCOPE });
+      expect(response.body).toEqual({ error: SCOPE, code: "opportunity_wall_scope"});
     }
     expect(harness.publish).not.toHaveBeenCalled();
     expect(harness.saveRules).not.toHaveBeenCalled();
@@ -289,7 +289,7 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
       await closeRequest(harness.app, 3),
     ]) {
       expect(response.status).toBe(403);
-      expect(response.body).toEqual({ error: VERIFIED_ONLY });
+      expect(response.body).toEqual({ error: VERIFIED_ONLY, code: "opportunity_wall_verified_only"});
     }
     expect(harness.publish).not.toHaveBeenCalled();
     expect(harness.updateRules).not.toHaveBeenCalled();
@@ -335,16 +335,16 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
     const harness = makeApp({ grant: grantFor({ canSend: true }) });
     const extra = await postRequest(harness.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1", ownerId: OTHER_USER });
     expect(extra.status).toBe(400);
-    expect(extra.body).toEqual({ error: INVALID });
+    expect(extra.body).toEqual({ error: INVALID, code: "opportunity_wall_invalid"});
     const falseName = await postRequest(harness.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1", showPosterFirstName: false });
     expect(falseName.status).toBe(400);
-    expect(falseName.body).toEqual({ error: INVALID });
+    expect(falseName.body).toEqual({ error: INVALID, code: "opportunity_wall_invalid"});
     const badRule = await postRequest(harness.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1", rules: [{ kind: "check", text: "short" }] });
     expect(badRule.status).toBe(400);
-    expect(badRule.body).toEqual({ error: "Write at least 8 characters so the seeker knows what this rule asks.", ruleIndex: 0 });
+    expect(badRule.body).toEqual({ error: "Write at least 8 characters so the seeker knows what this rule asks.", code: "invalid_opening_rules", ruleIndex: 0 });
     const badDates = await postRequest(harness.app, { kind: "walk_in", roleTitle: "Engineer", location: "Pune", walkInAt: "not-a-date", walkInEndsAt: "2027-01-01T10:00:00.000Z" });
     expect(badDates.status).toBe(400);
-    expect(badDates.body).toEqual({ error: "Use valid walk-in dates" });
+    expect(badDates.body).toEqual({ error: "Use valid walk-in dates", code: "invalid_walk_in_dates"});
     expect(harness.publish).not.toHaveBeenCalled();
     expect(harness.saveRules).not.toHaveBeenCalled();
   });
@@ -366,13 +366,13 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
 
     const foreignRules = await rulesRequest(harness.app, 6, { rules: RULES });
     expect(foreignRules.status).toBe(404);
-    expect(foreignRules.body).toEqual({ error: NOT_FOUND });
+    expect(foreignRules.body).toEqual({ error: NOT_FOUND, code: "opportunity_wall_not_found"});
     const foreignRenew = await renewRequest(harness.app, 6);
     expect(foreignRenew.status).toBe(404);
-    expect(foreignRenew.body).toEqual({ error: NOT_FOUND });
+    expect(foreignRenew.body).toEqual({ error: NOT_FOUND, code: "opportunity_wall_not_found"});
     const foreignClose = await closeRequest(harness.app, 6);
     expect(foreignClose.status).toBe(404);
-    expect(foreignClose.body).toEqual({ error: NOT_FOUND });
+    expect(foreignClose.body).toEqual({ error: NOT_FOUND, code: "opportunity_wall_not_found"});
     const other = harness.posts.find(post => post.id === 6);
     expect(other).toMatchObject({ isActive: true, expiresAt: new Date(NOW.getTime() + DAY) });
     expect(other?.rules).toBeUndefined();
@@ -397,44 +397,44 @@ describe("Opportunity Wall agent routes (D-443 (2), D-49500)", () => {
   it("refuses a non-numeric or foreign opening id with the typed answers", async () => {
     const harness = makeApp({ grant: grantFor({ canSend: true }) });
     expect((await rulesRequest(harness.app, 0, { rules: RULES })).status).toBe(400);
-    expect((await rulesRequest(harness.app, 0, { rules: RULES })).body).toEqual({ error: INVALID });
+    expect((await rulesRequest(harness.app, 0, { rules: RULES })).body).toEqual({ error: INVALID, code: "opportunity_wall_invalid"});
     const missing = await renewRequest(harness.app, 999);
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: NOT_FOUND });
+    expect(missing.body).toEqual({ error: NOT_FOUND, code: "opportunity_wall_not_found"});
     const missingClose = await closeRequest(harness.app, 999);
     expect(missingClose.status).toBe(404);
-    expect(missingClose.body).toEqual({ error: NOT_FOUND });
+    expect(missingClose.body).toEqual({ error: NOT_FOUND, code: "opportunity_wall_not_found"});
   });
 
   it("maps store refusals to 400 with the store's sentence and failures to a typed 503 or 500", async () => {
     const refused = makeApp({ grant: grantFor({ canSend: true }), publishError: new Error("You already have the maximum number of open roles. Close one before posting another.") });
     const refusedResponse = await postRequest(refused.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1" });
     expect(refusedResponse.status).toBe(400);
-    expect(refusedResponse.body).toEqual({ error: "You already have the maximum number of open roles. Close one before posting another." });
+    expect(refusedResponse.body).toEqual({ error: "You already have the maximum number of open roles. Close one before posting another.", code: "invalid_opening_input"});
 
     const unavailable = makeApp({ grant: grantFor({ canSend: true }), publishError: new Error("Database unavailable") });
     const unavailableResponse = await postRequest(unavailable.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1" });
     expect(unavailableResponse.status).toBe(503);
-    expect(unavailableResponse.body).toEqual({ error: UNAVAILABLE });
+    expect(unavailableResponse.body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
 
     const rulesFailed = makeApp({ grant: grantFor({ canSend: true }), saveRulesError: new Error("Database unavailable") });
     const rulesFailedResponse = await postRequest(rulesFailed.app, { kind: "hiring_now", roleTitle: "Engineer", targetRoleUrl: "https://acme.example/jobs/1", rules: RULES });
     expect(rulesFailedResponse.status).toBe(500);
-    expect(rulesFailedResponse.body).toEqual({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings." });
+    expect(rulesFailedResponse.body).toEqual({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings.", code: "opening_rules_not_saved"});
 
     const rulesUnavailable = makeApp({ grant: grantFor({ canSend: true }), updateRulesUnavailable: true });
     const rulesUnavailableResponse = await rulesRequest(rulesUnavailable.app, 1, { rules: RULES });
     expect(rulesUnavailableResponse.status).toBe(503);
-    expect(rulesUnavailableResponse.body).toEqual({ error: UNAVAILABLE });
+    expect(rulesUnavailableResponse.body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
 
     const renewThrows = makeApp({ grant: grantFor({ canSend: true }), renewError: new Error("Database unavailable") });
     const renewResponse = await renewRequest(renewThrows.app, 1);
     expect(renewResponse.status).toBe(503);
-    expect(renewResponse.body).toEqual({ error: UNAVAILABLE });
+    expect(renewResponse.body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
 
     const closeThrows = makeApp({ grant: grantFor({ canSend: true }), closeError: new Error("Database unavailable") });
     const closeResponse = await closeRequest(closeThrows.app, 1);
     expect(closeResponse.status).toBe(503);
-    expect(closeResponse.body).toEqual({ error: UNAVAILABLE });
+    expect(closeResponse.body).toEqual({ error: UNAVAILABLE, code: "opportunity_wall_unavailable"});
   });
 });

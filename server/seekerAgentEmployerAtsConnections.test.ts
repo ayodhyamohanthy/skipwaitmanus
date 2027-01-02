@@ -193,7 +193,7 @@ describe("agent employer ATS connection switches and keys (D-2000000000)", () =>
       await listRequest(off.app), await connectRequest(off.app), await disconnectRequest(off.app),
     ]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -208,7 +208,7 @@ describe("agent employer ATS connection switches and keys (D-2000000000)", () =>
       await listRequest(off.app), await connectRequest(off.app), await disconnectRequest(off.app),
     ]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe("agent employer ATS connection switches and keys (D-2000000000)", () =>
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
     const revokedRes = await listRequest(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.listConnections).not.toHaveBeenCalled();
     expect(revoked.connect).not.toHaveBeenCalled();
     expect(revoked.disconnect).not.toHaveBeenCalled();
@@ -238,14 +238,14 @@ describe("agent employer ATS connection switches and keys (D-2000000000)", () =>
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1) }) });
     const expiredRes = await listRequest(expired.app);
     expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
     expect(expired.listConnections).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const paused = makeApp({ paused: true });
     const pausedRes = await listRequest(paused.app);
     expect(pausedRes.status).toBe(403);
-    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     expect(paused.listConnections).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -253,7 +253,7 @@ describe("agent employer ATS connection switches and keys (D-2000000000)", () =>
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await listRequest(capped.app)).status).toBe(200);
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.listConnections).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 });
@@ -326,7 +326,7 @@ describe("GET /api/agent/v1/employer/ats/connections (D-2000000000)", () => {
       const app = makeApp(options);
       const res = await listRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_ats_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(JSON.stringify(res.body)).not.toContain("Database unavailable");
       expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable|acme-workspace|acme\.test|rep@acme\.test/);
@@ -348,7 +348,7 @@ describe("POST /api/agent/v1/employer/ats/connections (D-2000000000)", () => {
       const app = makeApp({ grant: grantFor(scopes) });
       const res = await connectRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "employer_ats_scope"});
       expect(SCOPE).toBe(AGENT_ERROR.employerAtsScope);
       expect(app.connect).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -420,7 +420,7 @@ describe("POST /api/agent/v1/employer/ats/connections (D-2000000000)", () => {
       const app = makeApp({ grant: grantFor({ canSend: true }), ...options });
       const res = await connectRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_ats_unavailable"});
       expect(JSON.stringify(res.body)).not.toContain("Database unavailable");
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_ats_connection_connected", outcome: "failure", userId: 7, grantId: 1,
@@ -435,7 +435,7 @@ describe("POST /api/agent/v1/employer/ats/connections/:connectionId/disconnect (
     const app = makeApp({ grant: grantFor({ canSend: false, canLookup: true, canDraft: true }) });
     const res = await disconnectRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: SCOPE });
+    expect(res.body).toEqual({ error: SCOPE, code: "employer_ats_scope"});
     expect(app.disconnect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.employer_ats_connection_disconnected", outcome: "denied", userId: 7, grantId: 1,
@@ -463,7 +463,7 @@ describe("POST /api/agent/v1/employer/ats/connections/:connectionId/disconnect (
       const app = makeApp({ grant: grantFor({ canSend: true }) });
       const res = await disconnectRequest(app.app, `/api/agent/v1/employer/ats/connections/${raw}/disconnect`);
       expect(res.status, raw).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "employer_ats_invalid"});
       expect(INVALID).toBe(AGENT_ERROR.employerAtsInvalid);
       expect(app.disconnect).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -505,7 +505,7 @@ describe("POST /api/agent/v1/employer/ats/connections/:connectionId/disconnect (
       const app = makeApp({ grant: grantFor({ canSend: true }), ...options });
       const res = await disconnectRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_ats_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(JSON.stringify(res.body)).not.toContain("Database unavailable");
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -526,7 +526,7 @@ describe("agent employer ATS connection limiter, wiring and unchanged surfaces (
     resetAgentCallWindowsForTest();
     const over = await listRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
     expect(app.listConnections).toHaveBeenCalledTimes(30);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BedrockFailure, bedrockConfig, bedrockConverse } from "./bedrock";
 import { ENV } from "./env";
 import { consumeDurableLimits, durableLimiterKey } from "./durableRateLimit";
 import type { LlmRequestOptions } from "./llm";
@@ -14,9 +15,11 @@ import type { LlmRequestOptions } from "./llm";
  *   AI_PROVIDER_API_KEY=gsk_...
  *   AI_MODEL=llama-3.3-70b-versatile
  *
- * Precedence: explicit AI_* env > legacy Forge (manus managed runtime) > none.
- * Callers must always pass a deterministic fallback string; the router returns
- * it on any failure so the product keeps working without any model at all.
+ * Precedence: explicit AI_* env > Amazon Bedrock > legacy Forge (manus managed runtime) > none.
+ * Callers must always pass a deterministic fallback string. When a provider is configured and the call fails, the
+ * router returns that fallback WITH a notice saying the assistant is unavailable - a silent fallback reads to the member
+ * as a real answer, which is the defect this notice removes. A deployment with no provider configured at all still
+ * returns the plain fallback, because there is nothing to report a failure of.
  */
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -25,6 +28,19 @@ const UTC_DAY_MS = 86_400_000;
 const completionSchema = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
 const jsonFallbackSchema = z.record(z.string(), z.json());
 export const AI_CAP_NOTICE = "The daily AI limit has been reached. It resets at midnight UTC. You can still edit this draft.";
+
+export const AI_UNAVAILABLE_NOTICE = "The AI assistant is unavailable right now, so this is a saved draft you can edit.";
+
+/** The fallback, plus the sentence that tells the member why it is a fallback and not the model's answer. */
+export function aiUnavailableFallback(fallback: string, format?: "json"): string {
+  if (format !== "json") return `${fallback}\n\n${AI_UNAVAILABLE_NOTICE}`;
+  try {
+    return JSON.stringify({ ...jsonFallbackSchema.parse(JSON.parse(fallback)), notice: AI_UNAVAILABLE_NOTICE });
+  } catch {
+    console.warn("[ModelRouter] invalid_json_fallback");
+    return JSON.stringify({ fallback, notice: AI_UNAVAILABLE_NOTICE });
+  }
+}
 
 export function aiCapFallback(fallback: string, format?: "json"): string {
   if (format !== "json") return `${fallback}\n\n${AI_CAP_NOTICE}`;
@@ -61,13 +77,63 @@ export function modelRouterConfigured(): boolean {
   return Boolean(process.env.AI_PROVIDER_BASE_URL && process.env.AI_PROVIDER_API_KEY && process.env.AI_MODEL);
 }
 
+// AI-UNCONFIGURED-LOUD (owner, 1 Jan 2027): production held no AI_PROVIDER_* and no BUILT_IN_FORGE_* at all, so
+// modelRouterConfigured() was false, every AI surface answered its deterministic fallback, and nothing anywhere said
+// so - the same silent substitution the unavailable notice removed, one level further out. A deployment with no
+// provider is now visible in two places: this status (which /api/health reports as one fixed word) and a startup
+// warning that names the variables that are missing.
+export type AiProviderStatus = { configured: boolean; provider: "ai-env" | "bedrock" | "forge" | "none"; missing: string[] };
+
+const AI_ENV_NAMES = ["AI_PROVIDER_BASE_URL", "AI_PROVIDER_API_KEY", "AI_MODEL"] as const;
+const BEDROCK_NAMES = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "BEDROCK_REGION", "BEDROCK_MODEL_ID"] as const;
+const FORGE_NAMES = ["BUILT_IN_FORGE_API_URL", "BUILT_IN_FORGE_API_KEY"] as const;
+
+/** Which transport this process would use, and when there is none, exactly which variables are absent. */
+export function aiProviderStatus(env: Record<string, string | undefined> = process.env): AiProviderStatus {
+  const has = (key: string) => Boolean(env[key]?.trim());
+  const regionPresent = has("BEDROCK_REGION") || has("AWS_REGION");
+  const bedrockMissing = BEDROCK_NAMES.filter(key => (key === "BEDROCK_REGION" ? !regionPresent : !has(key)));
+  if (AI_ENV_NAMES.every(has)) return { configured: true, provider: "ai-env", missing: [] };
+  if (bedrockMissing.length === 0) return { configured: true, provider: "bedrock", missing: [] };
+  if (FORGE_NAMES.every(has)) return { configured: true, provider: "forge", missing: [] };
+  return {
+    configured: false,
+    provider: "none",
+    missing: [...AI_ENV_NAMES.filter(key => !has(key)), ...bedrockMissing, ...FORGE_NAMES.filter(key => !has(key))],
+  };
+}
+
+const reportedUnconfigured = new Set<string>();
+
+/** Log the missing configuration once per distinct set of names; a fixed, closed line with no request data in it. */
+export function reportAiUnconfigured(status: AiProviderStatus = aiProviderStatus()): void {
+  if (status.configured) return;
+  const key = status.missing.join(",");
+  if (reportedUnconfigured.has(key)) return;
+  reportedUnconfigured.add(key);
+  console.warn(`[ModelRouter] ai_unconfigured missing=${key}`);
+}
+
 /**
- * D-485 (3): the lowest reasoning_effort the GPT-5 family takes. The original GPT-5 models take
- * "minimal"; gpt-5.1 and later (including the deployed gpt-5.4-mini) take "none". Unknown ids use "none".
+ * D-485 (3) / AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): the reasoning_effort a model family accepts, or
+ * undefined when it takes no such field at all.
+ *
+ * The field is not universal. Groq rejects a value outside a model's supported set with a 400, and a plain
+ * open-weight model such as llama-3.1-8b-instant rejects the field itself, so the router omits it there instead
+ * of defaulting to a value the model will refuse. That is why this returns undefined rather than a value: the
+ * body is built from what the family takes, not from one global default.
+ *
+ *   gpt-5 family  -> "minimal" for the original GPT-5 ids, "none" for gpt-5.1 and later (gpt-5.4-mini)
+ *   gpt-oss       -> "low" (medium is the provider's default; ask for the least reasoning it allows)
+ *   qwen3         -> "none" (documented to disable reasoning)
+ *   anything else -> no field at all
  */
-export function lowestReasoningEffort(model: string | undefined): "none" | "minimal" {
+export function reasoningEffortFor(model: string | undefined): "minimal" | "low" | "none" | undefined {
   const id = (model ?? "").trim().toLowerCase();
-  return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
+  if (/^gpt-5/.test(id)) return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
+  if (/(^|\/)gpt-oss/.test(id)) return "low";
+  if (/(^|\/)qwen3/.test(id)) return "none";
+  return undefined;
 }
 
 const DEFAULT_CHAT_TIMEOUT_MS = 30_000;
@@ -82,7 +148,13 @@ export async function routeChat(input: {
   canonicalPersonId?: number | null; fallbackFormat?: "json"; tool?: string; timeoutMs?: number;
 }): Promise<string> {
   const customProvider = modelRouterConfigured();
-  if (!customProvider && !(ENV.forgeApiUrl && ENV.forgeApiKey)) return input.fallback;
+  const bedrock = customProvider ? null : bedrockConfig();
+  if (!customProvider && !bedrock && !(ENV.forgeApiUrl && ENV.forgeApiKey)) {
+    // The member still gets the plain draft - there is no failed call to report - but the deployment is not allowed
+    // to be quiet about having no model at all.
+    reportAiUnconfigured();
+    return input.fallback;
+  }
   const admission = await admitAiProviderAttempt(input.canonicalPersonId);
   if (admission === "rate_limited") return aiCapFallback(input.fallback, input.fallbackFormat);
   if (admission !== "allowed") return input.fallback;
@@ -91,21 +163,24 @@ export async function routeChat(input: {
     const signal = AbortSignal.timeout(chatTimeoutMs(input.timeoutMs));
     if (customProvider) {
       const base = (process.env.AI_PROVIDER_BASE_URL ?? "").replace(/\/$/, "");
+      const effort = reasoningEffortFor(process.env.AI_MODEL);
       const response = await fetch(`${base}/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.AI_PROVIDER_API_KEY}` },
         body: JSON.stringify({
           model: process.env.AI_MODEL,
           messages: [{ role: "system", content: input.system }, { role: "user", content: input.user }],
-          // D-485 (3): GPT-5-family request shape — max_completion_tokens, no temperature, lowest reasoning effort.
+          // D-485 (3): the provider request shape — max_completion_tokens, no temperature, and the family's own
+          // reasoning effort. AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): the field is sent only where the model
+          // takes it; a plain model gets no field rather than one it rejects.
           max_completion_tokens: input.maxTokens ?? 700,
-          reasoning_effort: lowestReasoningEffort(process.env.AI_MODEL),
+          ...(effort === undefined ? {} : { reasoning_effort: effort }),
         }),
         signal,
       });
       if (!response.ok) {
         console.warn("[ModelRouter] provider_error");
-        return input.fallback;
+        return aiUnavailableFallback(input.fallback, input.fallbackFormat);
       }
       const result = completionSchema.safeParse(await response.json());
       signal.throwIfAborted();
@@ -114,6 +189,17 @@ export async function routeChat(input: {
         if (content) return content;
       }
       console.warn("[ModelRouter] invalid_completion");
+    } else if (bedrock) {
+      const reply = await bedrockConverse({
+        config: bedrock,
+        system: input.system,
+        messages: [{ role: "user", content: input.user }],
+        maxTokens: input.maxTokens ?? 700,
+        signal,
+      });
+      signal.throwIfAborted();
+      if (reply.text) return reply.text;
+      console.warn("[ModelRouter] bedrock_no_completion");
     } else {
       const { invokeLLM, listLLMModels } = await import("./llm");
       const options: LlmRequestOptions = { retry: "none", signal };
@@ -131,8 +217,9 @@ export async function routeChat(input: {
       }
       console.warn("[ModelRouter] legacy_no_completion");
     }
-  } catch {
-    console.warn("[ModelRouter] request_failed");
+  } catch (error) {
+    // A configured provider that cannot answer is a failure to report, not a quiet substitution.
+    console.warn("[ModelRouter] request_failed", error instanceof BedrockFailure ? error.reason : "");
   }
-  return input.fallback;
+  return aiUnavailableFallback(input.fallback, input.fallbackFormat);
 }

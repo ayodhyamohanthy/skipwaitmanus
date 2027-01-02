@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-8113",
+  "title": "Verify the merged picker landing-text fix (PR #8125, merge 1be44d66d8) on main and close open bug issue #8113, which has no live-qa-key or closure carrier (D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-8113.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-8113",
+  "branch": "agent/queue/qa-close-fixed-8113-20270102",
+  "status": "done",
+  "syncedTo": "D-4004",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/qa-close-fixed-8113.md",
+    "docs/plans/QA-close-fixed-8113.md",
+    "docs/plans/rows/202701020730-QA-close-fixed-8113.json"
+  ],
+  "note": "Refs #8113\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main 33bb5a9541fd6056ae69542f2ac6dbb5e6273254. Evidence: issue #8113 (bug,automated, opened 2027-01-02T02:32:40Z, no live-qa-key so qa-file-bugs.mjs never auto-closes it) records that the picker's landing instructions told every session to land with a merge commit and never squash (scripts/nextTaskText.mjs:34,121, pinned by scripts/nextTask.test.ts:706,926-931), contradicting DEPLOY-squash-only (b80dc4a377, 31 Dec 2026; docs/DEPLOY.md 'What a merge publishes'). Merged PR #8125 (1be44d66d8e6c04bf33ea560c0168d799fc99e9e, 2027-01-02T04:06:17Z, ancestor of main) changes all four landing texts to squash (scripts/nextTaskText.mjs:34,121,210,250: gh pr merge <number> --squash, never --admin/--merge/--rebase, DEPLOY-squash-only, no merge-commit wording) and pins them in scripts/nextTask.test.ts:919-950; focused on main 33bb5a9541: vitest scripts/nextTask.test.ts scripts/squashOnlyMergePaths.test.ts = 2 files, 239 passed, 1 skipped. The PR carried Refs #8113 only and says the issue stays open until a later matching QA run proves it; no automated QA reads picker CLI text, and row PICKER-landing-squash-text closed as already fixed without closing the issue. No row, packet, decision, branch or open PR tracks that verification or closure (QA-close-fixed-8056 and QA-close-fixed-8058 mention #8113 only in out-of-scope lists; open PR #7470 covers other docs). Fix per packet docs/plans/QA-close-fixed-8113.md: verify 1be44d66d8 on main, the squash wording at nextTaskText.mjs:34,121,210,250 and the pins at nextTask.test.ts:706,919-950, run the focused tests, record the evidence in docs/qa/qa-close-fixed-8113.md, and close #8113 with one evidence comment or leave it open naming the failing check. Docs/QA only; no code or runtime change. Packet docs/plans/QA-close-fixed-8113.md."
+}

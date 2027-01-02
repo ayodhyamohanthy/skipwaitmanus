@@ -165,7 +165,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const off = makeApp({ enabled: false });
     const res = await postIntro(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.isEmployer).not.toHaveBeenCalled();
     expect(off.talentIntro).not.toHaveBeenCalled();
@@ -182,7 +182,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
       const res = await postIntro(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "employer_intro_scope"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.talentIntro).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -194,7 +194,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const res = await postIntro(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.talentIntro).not.toHaveBeenCalled();
   });
@@ -206,7 +206,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
       const res = await auth(request(app.app).post(`/api/agent/v1/employer/talent/${raw}/intro`)).send({});
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_FOUND });
+      expect(res.body).toEqual({ error: NOT_FOUND, code: "talent_profile_not_found"});
       expect(app.talentIntro).not.toHaveBeenCalled();
     }
   });
@@ -216,7 +216,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const first = await postIntro(missing.app);
     expect(first.status).toBe(404);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: NOT_FOUND });
+    expect(first.body).toEqual({ error: NOT_FOUND, code: "talent_profile_not_found"});
     expect(missing.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
 
     resetAgentCallWindowsForTest();
@@ -224,7 +224,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const second = await postIntro(locked.app);
     expect(second.status).toBe(409);
     expect(second.headers["cache-control"]).toBe("private, no-store");
-    expect(second.body).toEqual({ error: NEEDS_UNLOCK });
+    expect(second.body).toEqual({ error: NEEDS_UNLOCK, code: "employer_intro_requires_unlock"});
     expect(locked.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
   });
 
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const res = await postIntro(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_intro_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -242,7 +242,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const first = await postIntro(check.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "employer_intro_unavailable"});
     expect(check.talentIntro).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -250,7 +250,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/intro: switch and refus
     const second = await postIntro(store.app);
     expect(second.status).toBe(503);
     expect(second.headers["cache-control"]).toBe("private, no-store");
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "employer_intro_unavailable"});
     expect(JSON.stringify(store.events)).not.toContain("Private seeker 55 row");
     expect(store.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -320,7 +320,7 @@ describe("agent employer-talent intro auth refusals (D-443 (2), D-35000000)", ()
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postIntro(app.app)).status).toBe(201);
     const over = await postIntro(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the employer tools' own 30-per-minute limiter is spent", async () => {
@@ -332,7 +332,7 @@ describe("agent employer-talent intro auth refusals (D-443 (2), D-35000000)", ()
     resetAgentCallWindowsForTest();
     const over = await postIntro(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });
