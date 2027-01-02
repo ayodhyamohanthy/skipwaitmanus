@@ -97,6 +97,7 @@ describe("llms.txt (D-443)", () => {
       "/api/careers-site?",
       "/api/companies",
       "/api/company-bonuses",
+      "/api/company-coverage/",
       "/api/company-demand",
       "/api/company-seo/directory/",
       "/api/company-seo/publications$",
@@ -687,6 +688,35 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/jobs/950215/description")).toBe(true);
     expect(crawlerMayRead("/api/careers-site-private")).toBe(false);
     expect(crawlerMayRead("/api/referral-impact/private")).toBe(false);
+  });
+
+  // AGENT-READ-company-coverage (D-443, D-174, D-153): the public company-coverage read is documented in both
+  // briefs with its live limits, headers, statuses and shape, and is open to crawlers at its prefix only.
+  it("documents the public company-coverage read, its limits, headers, statuses and shape in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/company-coverage/<domain>"));
+      expect(line, name).toBeDefined();
+      if (!line) continue;
+      for (const detail of [
+        "GET /api/company-coverage/<domain>",
+        "public, signed-out, read-only",
+        "domain", "companyName", "companySlug", "covered", "waiting",
+        "lower-cased and `www.` stripped",
+        "60 calls per client per minute", "429", "Retry-After",
+        "cache-control: private, no-store", "x-robots-tag: noindex, nofollow", "referrer-policy: no-referrer",
+        "400", "That is not a company domain",
+        "503", "We could not check this company right now",
+        "same public coverage fact as `/api/companies/<slug>`",
+        "no referral and no outcome",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/company-coverage\/$/m);
+    expect(crawlerMayRead("/api/company-coverage/stripe.com")).toBe(true);
+    expect(crawlerMayRead("/api/company-coverage")).toBe(false);
+    expect(crawlerMayRead("/api/company-coverage-private")).toBe(false);
+    expect(crawlerMayRead("/api/company-referrals")).toBe(false);
+    expect(crawlerMayRead("/api/credits")).toBe(false);
   });
 
   // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented

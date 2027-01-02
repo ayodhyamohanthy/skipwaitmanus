@@ -107,6 +107,17 @@ describe("robots.txt welcomes search and AI crawlers", () => {
     }
   });
 
+  // AGENT-READ-company-coverage (D-443, D-174, D-153): the public company-coverage read is open to agents at its
+  // prefix while the bare path, a look-alike prefix and other /api paths stay closed.
+  it("opens the public company-coverage read while keeping its bare path and other /api paths closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/company-coverage/");
+    expect(crawlerMayRead("/api/company-coverage/stripe.com")).toBe(true);
+    for (const path of ["/api/company-coverage", "/api/company-coverage-private", "/api/company-referrals", "/api/credits"]) {
+      expect(crawlerMayRead(path), path).toBe(false);
+    }
+  });
+
   // AGENT-READ-company-seo-public-reads (D-443, D-430, D-537): the three public company SEO reads are open to agents
   // at their exact paths while every other path under /api/company-seo/ stays closed.
   it("opens the company SEO directory, worldwide and publications reads while keeping other company-seo paths closed", () => {
