@@ -56,3 +56,7 @@
 - Code on origin/main `1be44d66d8`: `scripts/next-task.mjs:641-656` (`readDecisionRegister`), `:651` (the "is missing on" throw), `:1837-1838` (`state()` catch and `fail`); `scripts/provenanceGitOutput.mjs:49,70-72,91-100` (`GIT_TIMEOUT_MS`, timeout throw, `nullableBoundedGitReader`).
 - Observed runs, 2 Jan 2027, clone `/Users/ayodhya/Documents/GitHub/skipwaitmanus-zd0101`, Node v22.21.1: the two claim outputs above; `git ls-tree`/`git show` readbacks for `D-1510.md` (10,651 bytes) and `D-1252.md` (6,538 bytes); the 890-file sequential read loop (890 ok, 0 failures) on origin/main `0577fc5d9e2b02c02fe5f14338bda93f918934dd`.
 - Related: D-470, D-324, D-202, D-443, D-085, D-515; issues #2355, #2320, #2317.
+
+## Status
+
+- PICKER-register-read-retry: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 2ac0 — 2027-01-02 — branch agent/queue/picker-register-read-retry
