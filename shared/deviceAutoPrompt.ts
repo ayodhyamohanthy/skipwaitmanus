@@ -94,18 +94,16 @@ export function oneTapFitsViewport(width: number): boolean {
  * search field until dismissed, so on a phone it now waits until the visitor taps Sign in. Desktop keeps the
  * automatic prompt, where it does not obstruct anything.
  *
- * "Phone" is the width this app already calls a phone - `(max-width: 640px)` (mobileAppShell.ts, Home.tsx,
- * installSupport.ts, GoalSignInPage.tsx) - plus the short viewport a phone has when it is turned sideways, where a
- * 240px prompt would cover the field just the same. An unknown height (0, as on the server) never makes a phone.
+ * "Phone" is the pointer, not the window. The first cut of this used width and height - width <= 640, or a short
+ * viewport with a coarse pointer - and that is wrong in both directions: a phone turned sideways is 844 or 900 wide
+ * and is still a phone, and a desktop window dragged to 500 wide is 500 wide and is not one. `(pointer: coarse)` is
+ * the capability that actually distinguishes them, and it is the one the tests name. Width and height stay in the
+ * signature because callers pass them and because a viewport the caller could not measure must never be guessed at
+ * as a phone, but they no longer decide the answer.
  */
-export const PHONE_MAX_VIEWPORT_WIDTH = 640;
-export const PHONE_MAX_VIEWPORT_HEIGHT = 500;
-
 export function isPhoneViewport(width: number, height: number, coarsePointer = false): boolean {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
-  // A phone width is a phone whatever the pointer. A short viewport is only a sideways phone when the pointer is
-  // coarse: a 900x480 desktop window is short and is not a phone, and it keeps the automatic prompt.
-  return width <= PHONE_MAX_VIEWPORT_WIDTH || (height <= PHONE_MAX_VIEWPORT_HEIGHT && coarsePointer);
+  return coarsePointer;
 }
 
 /**
