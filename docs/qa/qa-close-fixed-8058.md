@@ -28,7 +28,7 @@ The `suspended account notice` journey failed on every device, and the Android s
 - `tablet` (iPad 9th): same locator failure; the page showed the signed-in home as job seeker — session `b98e7839075c4628db291dcc17ac3b9a103fb21a`.
 - Android (`Samsung Galaxy S23`): `suspended account notice` marked failed, `android sdk step exit=124 (124 means the 900s limit killed it)` — session `54cdcb7f3b9c8ce77ff0ee4ea665778ba044fede` marked passed for `ask-and-accept` then failed for `suspended account notice`.
 
-The no-show preflight had passed (`/api/no-show/state` expected on, `NO_SHOW_EXPECTED=on`), so this is a separate device failure to report and investigate, not evidence that #8058's conversation-page failure returned. It is recorded here and reported in the task's CEO report; no code change is made by this row.
+The no-show preflight had passed (`/api/no-show/state` expected on, `NO_SHOW_EXPECTED=on`), so this is a separate device failure to report and investigate, not evidence that #8058's conversation-page failure returned. It is recorded here and filed as issue #8208; no code change is made by this row.
 
 ## Outcome
 
