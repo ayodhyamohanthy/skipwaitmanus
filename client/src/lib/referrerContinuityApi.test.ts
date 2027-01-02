@@ -23,8 +23,10 @@ const OPERATION = {
 const reply = (payload: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => payload }) as unknown as Response;
 const token = async () => "test-token";
 
+const T0 = 1_700_000_000_000;
+
 beforeEach(() => { sessionStorage.clear(); window.history.replaceState(null, "", "/settings"); });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); resetSettingsContinuityFragmentForTests(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); resetPageTeardownForTest(); resetSettingsContinuityFragmentForTests(); });
 
 describe("continuity API edge", () => {
   it("reads the private state with the session bearer and parses it strictly", async () => {
@@ -65,9 +67,15 @@ describe("continuity API edge", () => {
     // kills the request and it arrives as a TypeError. That is not a dropped connection and must not be reported as
     // one - the query client's own classifier (lib/cancelledRequest) decides. The test above is the control: the same
     // TypeError, outside a teardown turn, still becomes the network refusal.
+    // The window is a wall clock, so the test pins one. The three steps are the real shape: the request starts, the
+    // teardown is noted, and the browser delivers the rejection 60ms later. On the real clock those three steps can
+    // straddle the 3s window on a loaded shard box, and the test then measures the shard's queueing rather than the
+    // classifier. The fetch mock is where the 60ms passes, because the request's start time is taken before it runs.
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
     resetPageTeardownForTest();
     notePageTeardown();
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    vi.stubGlobal("fetch", vi.fn(async () => { vi.advanceTimersByTime(60); throw new TypeError("Failed to fetch"); }));
     await expect(fetchContinuityState(token)).rejects.toBeInstanceOf(TypeError);
     resetPageTeardownForTest();
   });
