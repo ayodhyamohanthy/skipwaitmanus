@@ -53,4 +53,4 @@ The lease is already observable on live runs after the merge: matrix dispatch ru
 
 ## Status
 
-- QA-close-fixed-8179: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `5ce7b94c9d`, 2 Jan 2027; packet and row only, no runtime change.
+- QA-close-fixed-8179: in progress — DeepSeek V4.1 Flash · 50dc — 2027-01-02 — branch agent/queue/qa-close-fixed-8179
