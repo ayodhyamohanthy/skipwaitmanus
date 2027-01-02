@@ -11,12 +11,13 @@ describe("referrerDmKit contracts (D-476)", () => {
     expect(REFERRER_DM_KIT_ENABLED).toBe(true);
   });
 
-  it("builds 3 D-055/D-180 compliant snippets bound to the verified referral URL", () => {
+  it("builds 4 snippets - the three D-055/D-180 ones plus the share note - bound to the verified referral URL", () => {
     const snippets = buildReferrerDmSnippets({
       companyName: "Wipro",
       personalUrl: "https://skipwait.me/refer/wipro/quietfalcon",
     });
-    expect(snippets).toHaveLength(3);
+    expect(snippets).toHaveLength(4);
+    expect(snippets[3].id).toBe("share_post");
     for (const item of snippets) {
       expect(item.text).toContain("https://skipwait.me/refer/wipro/quietfalcon");
       expect(item.text).toContain("Wipro");

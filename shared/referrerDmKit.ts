@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { encodeQrMatrix, type QrMatrix } from "./qrCode";
+import { buildReferrerShareNote } from "./referrerShareNote";
 
 export { REFERRER_DM_KIT_ENABLED } from "./referrerDmKitFlag";
 
@@ -31,7 +32,7 @@ export const dmKitInputSchema = z.strictObject({
 export type DmKitInput = z.infer<typeof dmKitInputSchema>;
 
 export interface DmKitSnippet {
-  readonly id: "dm_reply" | "bio_line" | "signature_status";
+  readonly id: "share_post" | "dm_reply" | "bio_line" | "signature_status";
   readonly title: string;
   readonly tag: string;
   readonly text: string;
@@ -62,6 +63,7 @@ export function buildReferrerDmSnippets(input: DmKitInput): readonly DmKitSnippe
       tag: "Direct insider door",
       text: `Open to reviewing referral requests at ${valid.companyName} via SkipWait: ${valid.personalUrl}`,
     },
+    buildReferrerShareNote({ companyName: valid.companyName, personalUrl: valid.personalUrl }),
   ] as const;
 }
 

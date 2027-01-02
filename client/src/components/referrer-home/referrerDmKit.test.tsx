@@ -13,7 +13,7 @@ vi.mock("@/_core/auth", () => ({
 
 const PERSONAL_URL = "https://skipwait.me/refer/wipro/quietfalcon";
 const SNIPPETS = buildReferrerDmSnippets({ companyName: "Wipro", personalUrl: PERSONAL_URL });
-const [DM, BIO, SIGNATURE] = SNIPPETS;
+const [DM, BIO, SIGNATURE, POST] = SNIPPETS;
 const copyName = (item: (typeof SNIPPETS)[number]) => `Copy snippet: ${item.title}`;
 const copiedName = (item: (typeof SNIPPETS)[number]) => `Copied: ${item.title}`;
 const copyFailure = (noun: string) => `Couldn’t copy the ${noun}. Select the text above and copy it.`;
@@ -79,7 +79,7 @@ describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
     expect(qr.getAttribute("viewBox")).toBe("-4 -4 41 41");
     expect(qr.querySelector("path")?.getAttribute("d")).toMatch(/^M0 0h7v1h-7z/);
 
-    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(4);
     fireEvent.click(screen.getByRole("button", { name: copyName(DM) }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(PERSONAL_URL));
   });
@@ -90,7 +90,7 @@ describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
 
     renderKit({ enabled: true, companyName: "Wipro", personalUrl: PERSONAL_URL });
 
-    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(4);
     for (const item of SNIPPETS) expect(screen.getByRole("button", { name: copyName(item) })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: copyName(BIO) }));
@@ -285,7 +285,7 @@ describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ link: { vanityAlias: "quietfalcon", companyDomain: "wipro.com", isActive: true, vanityUrl: PERSONAL_URL } }) })));
     renderKit({ enabled: true, companyName: "Wipro" });
     const kit = await screen.findByTestId("referrer-dm-kit");
-    expect(within(kit).getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(3);
+    expect(within(kit).getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(4);
   });
 
   it("saves the QR code as a PNG named for SkipWait", async () => {
@@ -319,7 +319,7 @@ describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
     const long = buildReferrerDmSnippets({ companyName: "Wipro", personalUrl });
     renderKit({ enabled: true, companyName: "Wipro", personalUrl });
 
-    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Copy snippet: / })).toHaveLength(4);
     for (const item of long) expect(screen.getByRole("button", { name: copyName(item) })).toBeTruthy();
     expect(screen.queryByTestId("referrer-dm-kit-qr")).toBeNull();
   });

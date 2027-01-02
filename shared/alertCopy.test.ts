@@ -106,7 +106,7 @@ describe("shared alert copy (D-173, D-180, D-153)", () => {
   it("keeps the charge truthful: a reopened request is refundable only when withdrawn unclaimed", () => {
     const notice = stepBackSeekerNotice("acme.com");
     expect(notice.body).toContain("The employee who accepted stepped back");
-    expect(notice.body).toContain("Your referral request is open again to other verified employees at acme.com.");
+    expect(notice.body).toContain("Your request stays open and costs nothing; if another verified employee at acme.com joins, they can see it.");
     expect(notice.body).toContain("If nobody picks it up, you can withdraw it and the charge is refunded");
     expect(notice.body).not.toMatch(/credit/i);
   });
@@ -127,6 +127,7 @@ describe("shared alert copy (D-173, D-180, D-153)", () => {
     for (const copy of notices) {
       expect(copy.title, copy.title).not.toMatch(/colleagues|open again/i);
       expect(copy.body, copy.body).not.toContain("open again to other verified employees");
+      expect(copy.body, copy.body).not.toContain("stays active for other employees");
       expect(copy.body, copy.body).not.toContain("open to other verified employees");
       expect(copy.body, copy.body).not.toContain("went back to your colleagues");
       expect(copy.body, copy.body).toContain("post with rules");
@@ -137,7 +138,7 @@ describe("shared alert copy (D-173, D-180, D-153)", () => {
     expect(rulesStepBackSeekerNotice("acme.com", "not_refunded").body).toContain("could not be refunded");
     expect(rulesStepBackSeekerNotice("acme.com", "none").body).not.toContain("refunded");
     // The plain notices keep their pinned wording byte-for-byte.
-    expect(claimLapsedSeekerNotice("acme.com").body).toContain("It's open again to other verified employees at acme.com.");
+    expect(claimLapsedSeekerNotice("acme.com").body).toContain("Your request stays open and costs nothing; if another verified employee at acme.com joins, they can see it.");
     expect(stepBackReferrerNotice("acme.com").body).toContain("it's open to other verified employees at acme.com again");
   });
 });

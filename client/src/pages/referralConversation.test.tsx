@@ -869,7 +869,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(await screen.findByText(/You passed privately/)).toBeTruthy();
     expect(screen.getByText(/Your identity was never revealed/)).toBeTruthy();
     // A plain declined request keeps the D-021 open wording.
-    expect(screen.getByText("The request stays active for other verified employees. Your identity was never revealed.")).toBeTruthy();
+    expect(screen.getByText("The request stays open and costs nothing; if another verified employee there joins, they can see it. Your identity was never revealed.")).toBeTruthy();
     expect(screen.queryByText(/The request is closed/)).toBeNull();
     expect(vibrate).not.toHaveBeenCalled();
   });

@@ -134,12 +134,12 @@ export function passSeekerNotice(companyDomain: string, input: { reopened: boole
   return {
     title: `Update on your referral request — ${companyDomain}`,
     body: input.reopened
-      ? `The employee who was reviewing your request can't take it on${reason}. Your referral request is open again to other verified employees at ${companyDomain}.`
-      : `The employee can't help right now${reason}. Your request stays active for other employees.`,
+      ? `The employee who was reviewing your request can't take it on${reason}. Your request stays open and costs nothing; if another verified employee at ${companyDomain} joins, they can see it.`
+      : `The employee can't help right now${reason}. Your request stays open and costs nothing.`,
   };
 }
 
-export const PASS_REOPENED_EMAIL_LINE = "Your referral request is open again to other verified employees there.";
+export const PASS_REOPENED_EMAIL_LINE = "It stays open and costs nothing; if another verified employee at your company joins, they can see it.";
 
 export function decisionReminderNotice(companyDomain: string): AlertCopy {
   return {
@@ -179,28 +179,28 @@ export function stepBackReferrerNotice(companyDomain: string): AlertCopy {
 export function claimLapsedSeekerNotice(companyDomain: string): AlertCopy {
   return {
     title: `Update on your referral request — ${companyDomain}`,
-    body: `The verified employee who picked up your referral request didn't decide within 48 hours. It's open again to other verified employees at ${companyDomain}. ${REFUND_ON_WITHDRAW}`,
+    body: `The verified employee who picked up your referral request didn't decide within 48 hours. Your request stays open and costs nothing; if another verified employee at ${companyDomain} joins, they can see it. ${REFUND_ON_WITHDRAW}`,
   };
 }
 
 export function allocationLapsedSeekerNotice(companyDomain: string): AlertCopy {
   return {
     title: `Update on your referral request — ${companyDomain}`,
-    body: `The verified employee it reached didn't respond within 48 hours. It's open again to other verified employees at ${companyDomain}. ${REFUND_ON_WITHDRAW}`,
+    body: `The verified employee it reached didn't respond within 48 hours. Your request stays open and costs nothing; if another verified employee at ${companyDomain} joins, they can see it. ${REFUND_ON_WITHDRAW}`,
   };
 }
 
 export function referredLapsedSeekerNotice(companyDomain: string): AlertCopy {
   return {
     title: `Update on your referral request — ${companyDomain}`,
-    body: `The employee who accepted didn't confirm the referral within the deadline. Your referral request is open again to other verified employees at ${companyDomain}. ${REFUND_ON_WITHDRAW}`,
+    body: `The employee who accepted didn't confirm the referral within the deadline. Your request stays open and costs nothing; if another verified employee at ${companyDomain} joins, they can see it. ${REFUND_ON_WITHDRAW}`,
   };
 }
 
 export function stepBackSeekerNotice(companyDomain: string): AlertCopy {
   return {
     title: `Update on your referral request — ${companyDomain}`,
-    body: `The employee who accepted stepped back, no reflection on you. Your referral request is open again to other verified employees at ${companyDomain}. ${REFUND_ON_WITHDRAW}`,
+    body: `The employee who accepted stepped back, no reflection on you. Your request stays open and costs nothing; if another verified employee at ${companyDomain} joins, they can see it. ${REFUND_ON_WITHDRAW}`,
   };
 }
 

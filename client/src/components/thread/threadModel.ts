@@ -62,8 +62,10 @@ export function seekerPassedCopy(request: Pick<ThreadRequest, "companyDomain" | 
   const unknown = isUnknownCompany(request);
   const company = companyName(request);
   const who = unknown ? "referrer" : `${company} referrer`;
-  const others = unknown ? "other verified employees" : `other verified employees at ${company}`;
-  return `A verified ${who} passed on your request. It stays active for ${others}; you can leave it open or withdraw it.`;
+  const others = unknown ? "another verified employee" : `another verified employee at ${company}`;
+  // COVERAGE-truth (owner, 3 Jan 2027): never promise "other verified employees" when the company has none.
+  // The copy says only what holds either way: it stays open, it costs nothing, and an employee who joins can see it.
+  return `A verified ${who} passed on your request. It stays open and costs nothing; if ${others} joins, they can see it. You can leave it open or withdraw it.`;
 }
 
 /**
