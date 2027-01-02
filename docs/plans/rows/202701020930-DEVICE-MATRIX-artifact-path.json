@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "device-matrix-artifact-path",
   "branch": "agent/queue/device-matrix-artifact-path",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4013",
   "dependsOn": [],
   "epic": "ROADMAP",
