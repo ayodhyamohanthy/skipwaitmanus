@@ -273,9 +273,38 @@ export async function initClientSentry(overrides: ClientSentryTestOverrides = {}
     ...overrides,
   });
   initialized = true;
+  // SENTRY-8X/68 (1 Jan 2027): the suppression rule in lib/cancelledRequest.ts tests for a teardown, and Sentry
+  // records none of the events a teardown consists of - so the evidence the rule asks for was never in the payload,
+  // and every event arrived undiagnosable. These breadcrumbs put it on the same timeline as navigation, so the next
+  // batch can be split by what actually happened instead of argued about.
+  installLifecycleBreadcrumbs(recordLifecycleBreadcrumb);
   // Anything raised between the first script and this line is delivered now, in the order it happened.
   flushPendingCaptures();
   return true;
+}
+
+let lifecycleWatchInstalled = false;
+
+/** One lifecycle event, on the same timeline as the SDK's own navigation breadcrumbs. */
+function recordLifecycleBreadcrumb(event: string): void {
+  sdk?.addBreadcrumb({ category: "navigation", level: "info", message: event });
+}
+
+/**
+ * Watches the three events a browser fires when a page is going away, and records each one. Registered once from
+ * init, and only when there is an SDK to record to. The listeners are passive and do nothing but add a breadcrumb, so
+ * they cannot delay the teardown they are watching. Exported for its own test: the SDK keeps process-wide state, so a
+ * second init in the same test file would not re-register them.
+ */
+export function installLifecycleBreadcrumbs(record: (event: string) => void): void {
+  if (typeof window === "undefined") return;
+  if (lifecycleWatchInstalled) return;
+  lifecycleWatchInstalled = true;
+  window.addEventListener("pagehide", () => record("pagehide"), { passive: true });
+  window.addEventListener("beforeunload", () => record("beforeunload"), { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    record(document.visibilityState === "hidden" ? "visibilitychange:hidden" : "visibilitychange:visible");
+  }, { passive: true });
 }
 
 /** The GSI script only: `.../gsi/client` optionally with a query string, never a broader `gsi` match. */

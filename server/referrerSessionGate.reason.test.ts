@@ -57,7 +57,7 @@ describe("referrer session verdict line", () => {
     const { app } = harness({ identity: { account, sessionKey, sessionAmr: "work_email_otp" } });
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(200);
-    expect(admitted).toHaveBeenCalledWith("[referrer-gate] session admitted", expect.objectContaining({ verdict: "pass", admitted: "session-code" }));
+    expect(admitted).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session admitted verdict=/), expect.objectContaining({ verdict: "pass", admitted: "session-code" }));
   });
 
   it("names no_employment_guard when no guard is wired and no alternative passes", async () => {
@@ -65,7 +65,7 @@ describe("referrer session verdict line", () => {
     const { app } = harness();
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(403);
-    expect(refused).toHaveBeenCalledWith("[referrer-gate] session refused", expect.objectContaining({ verdict: "refused", reason: "no_employment_guard" }));
+    expect(refused).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session refused verdict=/), expect.objectContaining({ verdict: "refused", reason: "no_employment_guard" }));
   });
 
   it("names no_session_key when the guard reads and the identity carries no session key", async () => {
@@ -73,7 +73,7 @@ describe("referrer session verdict line", () => {
     const { app } = harness({ identity: { account }, readEmployment: async () => ({ managed: false }) });
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(403);
-    expect(refused).toHaveBeenCalledWith("[referrer-gate] session refused", expect.objectContaining({ verdict: "refused", reason: "no_session_key" }));
+    expect(refused).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session refused verdict=/), expect.objectContaining({ verdict: "refused", reason: "no_session_key" }));
   });
 
   it("names no_proof when the guard reads and the session has no proof", async () => {
@@ -81,7 +81,7 @@ describe("referrer session verdict line", () => {
     const { app } = harness({ identity: { account, sessionKey }, readEmployment: async () => ({ managed: false }) });
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(403);
-    expect(refused).toHaveBeenCalledWith("[referrer-gate] session refused", expect.objectContaining({ verdict: "refused", reason: "no_proof" }));
+    expect(refused).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session refused verdict=/), expect.objectContaining({ verdict: "refused", reason: "no_proof" }));
   });
 
   it("names employment_unreadable, answers retryable, and adds none of the diagnostic's reads", async () => {
@@ -89,7 +89,7 @@ describe("referrer session verdict line", () => {
     const unreadable = harness({ identity: { account, sessionKey }, readEmployment: async () => { throw new Error("ER_LOCK_DEADLOCK"); } });
     const response = await request(unreadable.app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(503);
-    expect(refused).toHaveBeenCalledWith("[referrer-gate] session unavailable", expect.objectContaining({ verdict: "unavailable", reason: "employment_unreadable" }));
+    expect(refused).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session unavailable verdict=/), expect.objectContaining({ verdict: "unavailable", reason: "employment_unreadable" }));
 
     // The deliberate addition: an unreadable guard names itself from the verdict and stops, so the path that
     // answers 503 pays for no proof, account or profile read on top of the alternatives it already ran.
@@ -110,7 +110,7 @@ describe("referrer session verdict line", () => {
     const { app } = harness({ identity: { account, sessionKey }, readEmployment: async () => ({ managed: false }), throwProofReadOn: 2 });
     const response = await request(app).get("/api/referrer/home-bundle");
     expect(response.status).toBe(403);
-    expect(refused).toHaveBeenCalledWith("[referrer-gate] session refused", expect.objectContaining({ verdict: "refused", reason: "diagnostic_failed" }));
-    expect(errors).toHaveBeenCalledWith("[referrer-gate] refusal reason unreadable", expect.objectContaining({ message: "ER_LOCK_WAIT_TIMEOUT" }));
+    expect(refused).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] session refused verdict=/), expect.objectContaining({ verdict: "refused", reason: "diagnostic_failed" }));
+    expect(errors).toHaveBeenCalledWith(expect.stringMatching(/^\[referrer-gate\] refusal reason unreadable message=/), expect.objectContaining({ message: "ER_LOCK_WAIT_TIMEOUT" }));
   });
 });

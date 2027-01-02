@@ -14,7 +14,7 @@ function memoryStore() {
   const store: JobRunStore = {
     async insertRunning(claim: JobRunClaim) {
       if (key(claim.jobName, claim.windowKey)) return "duplicate";
-      rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null });
+      rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null, position: null });
       return "inserted";
     },
     async find(jobName, windowKey) { const row = key(jobName, windowKey); return row && { ...row }; },

@@ -15,11 +15,12 @@ import { ENV } from "./_core/env";
 import { verifyJobsTickToken } from "./jobsTickAuth";
 import { createMysqlJobRunStore, JobRunStoreUnavailableError, type JobRunRecord, type JobRunStore } from "./jobRunStore";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
-import { runScheduledJobs, type JobCapture, type ScheduledJobDefinition } from "./scheduledJobRunner";
+import { runScheduledJobs, JOBS_TICK_BUDGET_MS, type JobCapture, type JobTickDeferral, type ScheduledJobDefinition } from "./scheduledJobRunner";
 import { createTickHeartbeat, tickHeartbeatOutcome, type TickHeartbeat } from "./scheduledJobHeartbeat";
+import { poolReadyLogLine, waitForPoolReadiness, type PoolReadinessOutcome } from "./poolReadiness";
 import { captureServerError } from "./sentry";
 import { closeAbandonedCheckouts, type AbandonedCheckoutResult } from "./abandonedCheckouts";
-import { listOperationalActivity } from "./db";
+import { listOperationalActivity, readPoolHeadroom } from "./db";
 import { runMoneyCheckNow, type MoneyCheckRunResult } from "./dailyMoneyCheck";
 import { createCardStore, type CardStore } from "./skippieCards";
 import { jobWindowKey } from "../shared/scheduledJobs";
@@ -46,6 +47,12 @@ export type ScheduledJobsRouteDeps = {
    * hour. Absent = nothing logged. The tick never fails on it: it is a diagnostic, not a job.
    */
   logPoolFacts?: (nowMs: number) => Promise<void>;
+  /**
+   * POOL-READY-GATE (2 Jan 2027): waits, bounded, for the process's pool to hold a free connection before the tick
+   * starts a bulk sweep on a pool that has never served a request. Defaults to the real gate over this process's
+   * pools; a test injects its own. It never skips the tick and never fails it.
+   */
+  awaitPoolReady?: (input: { scope?: JobsTickScope; nowMs: number }) => Promise<PoolReadinessOutcome>;
   /** Referral-title warn counts for the last hour, same hourly cadence and the same rule: never fails a tick. */
   logReferralTitleWarns?: (nowMs: number) => Promise<void>;
   /** On-demand read-only money check; defaults to the real audit. */
@@ -120,6 +127,7 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
   const jobs = deps.jobs ?? SCHEDULED_JOBS;
   const capture = deps.capture ?? captureServerError;
   const heartbeat = deps.heartbeat ?? ((scope?: JobsTickScope) => createTickHeartbeat({ monitor: scope }));
+  const awaitPoolReady = deps.awaitPoolReady ?? (() => waitForPoolReadiness({ read: readPoolHeadroom }));
   // Once an hour, whichever trigger asks: the hourly cron sends scope=main, an older Worker sends none, and a retried
   // tick would otherwise repeat the line.
   let poolFactsLoggedAt = 0;
@@ -154,10 +162,33 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
       if (logPoolFacts) { try { await logPoolFacts(nowMs); } catch { /* a diagnostic never fails a tick */ } }
       if (logReferralTitleWarns) { try { await logReferralTitleWarns(nowMs); } catch { /* a diagnostic never fails a tick */ } }
     }
+    // POOL-READY-GATE (2 Jan 2027): a container that has just been replaced has a pool that has never served a
+    // request, and the Worker replays this tick onto it. Waiting here is what stops the sweep below from opening the
+    // pool with its own load: 235 company pages, one failing route first and then everything inside 90 seconds.
+    // Bounded at thirty seconds and never a skip - the Worker throws on a non-2xx answer and the trigger fires twice
+    // an hour, so a skip parks both jobs for an hour, while late is safe (the tick is idempotent per window and the
+    // Worker replays it). Both scopes wait: the SEO refresh is a job the tick runs, not a trigger of its own.
+    try {
+      const poolReady = await awaitPoolReady({ scope, nowMs });
+      if (poolReady.outcome !== "ready" || poolReady.waitedMs > 0) console.log(poolReadyLogLine(poolReady, scope));
+    } catch { /* a gate that cannot read the pool never fails a tick */ }
     const tick = heartbeat(scope);
     tick.start();
     try {
-      const results = await runScheduledJobs(tickJobs, { store, now, capture });
+      const results = await runScheduledJobs(tickJobs, {
+        store, now, capture,
+        // JOBS-tick-budget (2 Jan 2027): one budget for the whole tick. A job whose worst case no longer fits is left for
+        // the next tick instead of being started and killed, and the deferral is logged so a starved tail is visible in
+        // the container's console instead of only as overdue rows.
+        budgetMs: JOBS_TICK_BUDGET_MS,
+        onDefer: (deferrals: readonly JobTickDeferral[]) => {
+          console.warn("[jobs] tick budget spent", {
+            budgetMs: JOBS_TICK_BUDGET_MS,
+            remainingMs: deferrals[0]?.remainingMs ?? 0,
+            deferred: deferrals.map(entry => entry.job),
+          });
+        },
+      });
       tick.finish(tickHeartbeatOutcome(results));
       // OPS-run-record-honest (D-707): a run's notes are recorded where a person can read them, one bounded row per job.
       for (const result of results) {
