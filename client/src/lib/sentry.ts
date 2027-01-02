@@ -1,6 +1,6 @@
 import type * as SentryTypes from "@sentry/react";
 import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
-import { cancelledRequestEvidence } from "@/lib/cancelledRequest";
+import { afterOneTurn, cancelledRequestEvidence, teardownMark } from "@/lib/cancelledRequest";
 import {
   scrubTelemetryBreadcrumb,
   scrubTelemetryEvent,
@@ -325,6 +325,17 @@ export function captureClientError(error: unknown, context?: Record<string, unkn
     sdk?.addBreadcrumb({ category: "cancelled-request", level: "debug", message: cancelledBy });
     return;
   }
+  // A rejection can arrive BEFORE the teardown that caused it: the browser kills in-flight fetches as it starts
+  // tearing the document down, and pagehide is dispatched after that. So the decision waits one task turn - a
+  // teardown in that turn drops the report, and none means the failure is real and goes. Both orderings end with
+  // the same requirement: a teardown must actually have happened. One turn, never more (see lib/cancelledRequest.ts).
+  afterOneTurn(teardownMark(),
+    () => { sdk?.addBreadcrumb({ category: "cancelled-request", level: "debug", message: "teardown_after" }); },
+    () => { deliverClientError(error, context); });
+}
+
+/** The report itself, kept separate so the buffered decision above has one exit. */
+function deliverClientError(error: unknown, context?: Record<string, unknown>): void {
   if (!initialized) {
     if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
     return;
