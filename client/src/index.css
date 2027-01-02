@@ -270,6 +270,21 @@ input, textarea { caret-color: var(--g-ink); }
    field's own error and hint lines keep the whole row. */
 .sw-landing .sw-bar-lead { margin: 0 0 10px; font-size: 16px; line-height: 23px; font-weight: 600; letter-spacing: -.01em; color: var(--sw-ink); text-wrap: pretty; }
 .sw-landing .sw-account-note { margin: 2px 0 0; max-width: 560px; font-size: 13px; line-height: 19px; color: var(--sw-muted); text-wrap: pretty; }
+/* LANDING-after-you-ask (owner, 2 Jan 2027): the four steps a request moves through, the waiting branch, then the
+   four facts a seeker needs before asking - verification, timing, coverage, cost - and the three links. */
+.sw-landing .sw-after { padding-block: 72px; border-top: 1px solid var(--sw-line); }
+.sw-landing .sw-after-heading { margin: 0; font-size: 40px; line-height: 1.08; letter-spacing: -.035em; font-weight: 500; }
+.sw-landing .sw-after-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 56px; margin: 34px 0 0; padding: 0; list-style: none; }
+.sw-landing .sw-after-step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; align-items: start; }
+.sw-landing .sw-after-number { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--sw-control-line); border-radius: 999px; font-family: var(--g-font-mono); font-size: 12px; line-height: 1; color: var(--sw-body); }
+.sw-landing .sw-after-step p { margin: 0; font-size: 17px; line-height: 25px; color: var(--sw-body); text-wrap: pretty; }
+.sw-landing .sw-after-branch { margin: 30px 0 0; padding: 18px 20px; border: 1px solid var(--sw-line); border-radius: 10px; max-width: 760px; font-size: 16px; line-height: 24px; color: var(--sw-body); text-wrap: pretty; }
+.sw-landing .sw-after-browse { margin: 18px 0 0; font-size: 16px; line-height: 24px; color: var(--sw-ink); text-wrap: pretty; }
+.sw-landing .sw-after-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 56px; margin-top: 34px; padding-top: 28px; border-top: 1px solid var(--sw-line); }
+.sw-landing .sw-after-fact { margin: 0; font-size: 15px; line-height: 23px; color: var(--sw-body); text-wrap: pretty; }
+.sw-landing .sw-after-fact b { display: block; margin-bottom: 5px; font-size: 12px; line-height: 18px; letter-spacing: .06em; text-transform: uppercase; color: var(--sw-ink); font-weight: 600; }
+.sw-landing .sw-after-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 24px 0 0; font-size: 14px; line-height: 22px; }
+.sw-landing .sw-after-links a { color: var(--sw-ink); text-decoration: underline; text-underline-offset: 4px; }
 .sw-landing .sw-bar .sw-search-form { margin: 0; max-width: none; }
 .sw-landing .sw-bar .sw-search-bar { gap: 4px; padding: 5px 5px 5px 16px; transition: border-color 150ms ease; }
 .sw-landing .sw-bar .sw-search-bar[data-drop] { border-color: var(--sw-ink); }
@@ -369,6 +384,14 @@ input, textarea { caret-color: var(--g-ink); }
   .sw-landing .sw-bar { margin-inline: 0; }
   .sw-landing .sw-bar-keys { display: none; }
   .sw-landing .sw-story-main { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  /* LANDING-after-you-ask (2 Jan 2027, owner review of the 390 capture): the top company card sat on the header rule,
+     which reads as a mistake rather than a crop. The stage takes its own top gap so the card sits on the globe's
+     edge. 14px costs nothing: the doors still end inside an 844 fold. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { margin-top: 14px; }
+  .sw-landing .sw-after { padding-block: 48px; }
+  .sw-landing .sw-after-heading { font-size: 32px; }
+  .sw-landing .sw-after-steps, .sw-landing .sw-after-facts { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .sw-landing .sw-after-step p { font-size: 16px; line-height: 24px; }
   .sw-landing .sw-marks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
