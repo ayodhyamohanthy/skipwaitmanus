@@ -51,4 +51,4 @@
 
 ## Status
 
-- AGENT-READ-llms-full-public-reads: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus) on origin/main `933b9e8730`, 2 Jan 2027; packet and row only, no test change yet.
+- AGENT-READ-llms-full-public-reads: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 58b0 — 2027-01-02 — branch agent/queue/agent-read-llms-full-public-reads
