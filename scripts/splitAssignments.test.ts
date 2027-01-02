@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkDirectory, splitDoc, verifySplit, writeSplit } from "./splitAssignments.mjs";
-import { ROWS_DIR, ROWS_META, canonicalRowJson, readRowRegister, rowFileName } from "./nextTaskCore.mjs";
+import { ROWS_DIR, ROWS_META, canonicalRowJson, readRowRegister, rowFileName, rowFileOrder, rowRegisterFromFiles } from "./nextTaskCore.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -76,6 +76,14 @@ describe("splitting the register into one file per row", () => {
     expect(() => splitDoc({ ...doc, tasks: [row("SAME"), row("SAME")] })).toThrow(/duplicate row id "SAME"/);
   });
 
+  it("validates every filename before replacing the existing split", () => {
+    const dir = tempDir();
+    writeSplit(doc, dir);
+    const before = readdirSync(dir).map(name => [name, readFileSync(join(dir, name), "utf8")]);
+    expect(() => writeSplit({ ...doc, tasks: [row("VALID"), row("X".repeat(255))] }, dir)).toThrow(/255 bytes/);
+    expect(readdirSync(dir).map(name => [name, readFileSync(join(dir, name), "utf8")])).toEqual(before);
+  });
+
   it("keeps two ids that differ only by case in different files on a case-insensitive filesystem", () => {
     const { files } = splitDoc({ ...doc, tasks: [row("ATS-employer-submit"), row("ATS-EMPLOYER-submit")] });
     expect(files.map(file => file.name)).toEqual(["0001-ATS-employer-submit.json", "0002-ATS-EMPLOYER-submit.json"]);
@@ -94,6 +102,34 @@ describe("splitting the register into one file per row", () => {
 });
 
 describe("the rows directory on disk", () => {
+  it("orders exact decimal and compact positions identically on disk, in memory and through the pinned Git reader", () => {
+    const huge = BigInt("9".repeat(239));
+    const specs = [
+      { name: "999999999999999999-BEFORE.json", task: row("BEFORE") },
+      { name: "1000000000000000000-AFTER.json", task: row("AFTER") },
+      { name: `${huge}-AGENT-CODE.json`, task: row("AGENT-CODE") },
+      { name: `z${(huge + 1n).toString(36)}-NEXT-LONG-IDENTIFIER.json`, task: row("NEXT-LONG-IDENTIFIER") },
+      { name: `z${(huge + 2n).toString(36)}-LAST-LONG-IDENTIFIER.json`, task: row("LAST-LONG-IDENTIFIER") },
+    ];
+    const expected = specs.map(spec => spec.task.id);
+    const reversed = [...specs].reverse();
+    expect(reversed.map(spec => spec.name).sort(rowFileOrder)).toEqual(specs.map(spec => spec.name));
+    const dir = tempDir();
+    const meta = JSON.stringify({ version: 1, repo: "o/r" });
+    writeFileSync(join(dir, "_meta.json"), meta);
+    for (const spec of reversed) writeFileSync(join(dir, spec.name), canonicalRowJson(spec.task));
+    expect(readRowRegister(dir).tasks.map(task => task.id)).toEqual(expected);
+    expect(rowRegisterFromFiles(meta, reversed.map(spec => ({ name: spec.name, text: canonicalRowJson(spec.task) }))).tasks.map(task => task.id)).toEqual(expected);
+    const paths = [...reversed.map(spec => `${ROWS_DIR}/${spec.name}`), ROWS_META];
+    const texts = [...reversed.map(spec => canonicalRowJson(spec.task)), meta];
+    const run = (_cmd: string, args: string[]) => {
+      if (args[0] === "ls-tree") return { status: 0, stdout: `${paths.join("\n")}\n` };
+      const blobs = texts.map(text => Buffer.concat([Buffer.from(`${"b".repeat(40)} blob ${Buffer.byteLength(text)}\n`), Buffer.from(text), Buffer.from("\n")]));
+      return { status: 0, stdout: Buffer.concat(blobs) };
+    };
+    expect(readRowRegisterAt("a".repeat(40), { run: run as never })?.tasks.map(task => task.id)).toEqual(expected);
+  });
+
   it("is canonical, has unique ids, and no script reads the old assignments.json", () => {
     expect(checkDirectory(join(root, ROWS_DIR))).toEqual([]);
     for (const file of readdirSync(join(root, "scripts")).filter(name => name.endsWith(".mjs"))) {

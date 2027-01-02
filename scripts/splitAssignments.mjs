@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROWS_DIR, ROWS_META, canonicalRowJson, parseRowFile, readRowRegister, rowFileName } from "./nextTaskCore.mjs";
+import { ROWS_DIR, ROWS_META, canonicalRowJson, parseRowFile, readRowRegister, rowFileName, rowPositionFromFileName } from "./nextTaskCore.mjs";
 
 const META_KEYS = ["version", "repo", "decidedBy", "updated", "rules"];
 
@@ -95,6 +95,7 @@ export function checkDirectory(dir = ROWS_DIR) {
   const seen = new Map();
   for (const name of names.filter(entry => entry.endsWith(".json") && !entry.startsWith("_")).sort()) {
     const path = join(dir, name);
+    if (rowPositionFromFileName(name) === null) problems.push(`${path} has no supported row position`);
     const text = readFileSync(path, "utf8");
     let row;
     try {

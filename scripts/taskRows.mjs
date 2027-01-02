@@ -13,7 +13,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROWS_DIR, canonicalRowJson, parseRowFile, rowFileOrder, rowFileName } from "./nextTaskCore.mjs";
+import { ROWS_DIR, canonicalRowJson, rowFilesIn, nextRowNumber, rowFileName } from "./nextTaskCore.mjs";
+export { nextRowNumber } from "./nextTaskCore.mjs";
 
 const TASKS_DIR = "docs/plans/tasks";
 const FIX = "node scripts/taskRows.mjs --write";
@@ -50,25 +51,7 @@ export function readRowFiles(dir = TASKS_DIR) {
 
 /** The row files already in the register directory, in register order. */
 export function readRegisterRows(dir = ROWS_DIR) {
-  let names;
-  try {
-    names = readdirSync(dir);
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
-  return names
-    .filter(name => name.endsWith(".json") && !name.startsWith("_"))
-    .sort(rowFileOrder)
-    .map(name => ({ name, row: parseRowFile(readFileSync(join(dir, name), "utf8"), `${dir}/${name}`) }));
-}
-
-/** The next free number prefix after the highest one in the register. */
-export function nextRowNumber(rows) {
-  return rows.reduce((max, { name }) => {
-    const match = /^(\d+)-/.exec(name);
-    return match ? Math.max(max, Number(match[1])) : max;
-  }, 0) + 1;
+  return rowFilesIn(dir);
 }
 
 /** The rows in docs/plans/tasks/ that the register does not already carry, in filename order. */
@@ -105,10 +88,9 @@ export function runTaskRows(args = process.argv.slice(2)) {
       return 1;
     }
     let number = nextRowNumber(register);
-    for (const { row } of missing) {
-      writeFileSync(join(ROWS_DIR, rowFileName(number, row.id)), canonicalRowJson(row));
-      number += 1;
-    }
+    // Plan every filename and JSON body first: invalid later input must leave the register untouched.
+    const writes = missing.map(({ row }) => ({ name: rowFileName(number++, row.id), text: canonicalRowJson(row) }));
+    for (const { name, text } of writes) writeFileSync(join(ROWS_DIR, name), text, { flag: "wx" });
     console.log(`task-rows: added ${missing.length} row(s) to ${ROWS_DIR}: ${missing.map(item => item.row.id).join(", ")}`);
     return 0;
   } catch (error) {
