@@ -1,0 +1,18 @@
+{
+  // TEST-typecheck (3 Jan 2027): the base config excludes **/*.test.ts, and a child config inherits exclude even when
+  // it sets its own include - so `pnpm check` never put a single test file in a program, and test-file type errors
+  // were invisible to CI rather than merely to a lane running a scoped check (proved with --listFiles: a six-file
+  // project listed no test file and exited 0). This config overrides exclude and names the test globs, so every test
+  // file is typechecked somewhere. `pnpm check:tests` is the read; the typecheck job runs it.
+  "extends": "./tsconfig.json",
+  "include": [
+    "client/src/**/*.test.ts",
+    "client/src/**/*.test.tsx",
+    "shared/**/*.test.ts",
+    "server/**/*.test.ts",
+    "server/**/*.spec.ts",
+    "scripts/**/*.test.ts",
+    "e2e/devices/**/*.test.ts"
+  ],
+  "exclude": ["node_modules", "build", "dist"]
+}

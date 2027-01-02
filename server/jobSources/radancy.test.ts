@@ -34,7 +34,7 @@ const io = (routes: Routes) => {
     const body = routes[String(url)];
     if (body === undefined) return new Response("not found", { status: 404 });
     return new Response(body, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
-  }) as unknown as Parameters<typeof fetchRadancyJobBoard>[1]["fetchImpl"];
+  }) as unknown as NonNullable<Parameters<typeof fetchRadancyJobBoard>[1]>["fetchImpl"];
   return { fetchImpl, calls };
 };
 
@@ -108,7 +108,7 @@ describe("the reader takes pages and stops on evidence", () => {
       [`https://${FORD}/en/search-jobs?p=2`]: page2,
     });
     const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl });
-    expect(result.ok && result.jobs.map(job => job.externalId)).toEqual(["1", "2", "3"]);
+    expect(result.ok ? result.jobs.map(job => job.externalId) : []).toEqual(["1", "2", "3"]);
     expect(result.ok && result.etag).toBe("page:1");
     expect(calls.filter(url => url.includes("search-jobs"))).toHaveLength(2);
   });
@@ -120,7 +120,7 @@ describe("the reader takes pages and stops on evidence", () => {
       [`https://${FORD}/en/search-jobs`]: page1,
     });
     const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: FORD }, { fetchImpl, pageBudget: 6 });
-    expect(result.ok && result.jobs).toHaveLength(2);
+    expect(result.ok ? result.jobs : []).toHaveLength(2);
     expect(calls.filter(url => url.includes("search-jobs"))).toHaveLength(2);
   });
 
