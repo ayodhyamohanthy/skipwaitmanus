@@ -17,6 +17,7 @@ import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView"
 import { isOpenAskAttachment, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
 import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
+import { isAskRefusal } from "./askRefusals";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
 import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
 import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, SELF_SERVE_DELETE_CONFIRMATION, privacyDeclineRequestSchema, privacyReviewResponseSchema, selfServeDeletionRequestSchema, selfServeErasureResultSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
@@ -1144,6 +1145,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         try {
           previewed = await (deps.previewBandedAskCost ?? defaultBandedAskQuote)(identity.account.id, quoteInput);
         } catch (error) {
+          // ASK-refusal-status: the employer guard is a refusal about the LINK, not a failed price check. It must not be
+          // counted as a preview failure, must not carry Retry-After, and must not be retried by the client.
+          if (isAskRefusal(error)) throw error;
           const { count, alert } = recordBandedQuoteFailure(Date.now());
           // QUOTE-failure-visible (30 Dec 2026): a failed price check had no witness that fires reliably. Sentry held
           // no banded_preview_failed events for a failure QA reproduced three times, so the next occurrence answers
@@ -1185,6 +1189,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store");
       res.json({ level, cost, totalAvailable, shortfall: totalAvailable === null ? null : Math.max(0, cost - totalAvailable) });
     } catch (error) {
+      if (isAskRefusal(error)) return res.status(error.status).json({ error: error.message, code: error.code });
       captureServerError(error, { area: "referral_quote" });
       res.status(500).json({ error: "We could not load the referral cost. Try again." });
     }
@@ -1386,7 +1391,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // ASK-concurrent-send-deadlock (D-1261, #5463): a database driver failure is a server fault, never a 400
       // that blames the request, whatever SQL words (document, credit, link, ...) its message happens to hold.
       if (error instanceof Error && isDriverErrorMessage(error.message)) return res.status(503).json({ error: error.message });
-      res.status(error instanceof Error && error.name === "ReferralIdempotencyConflictError" ? 409 : /credit|document|link|company domain|employer behind|submission key|opening/i.test(error instanceof Error ? error.message : "") ? 400 : 500).json({ error: error instanceof Error ? error.message : "We could not send this private referral request" }); }
+      // ASK-refusal-status (3 Jan 2027): a deliberate refusal answers with the status written where it was raised, and
+      // is never captured - it is the person's next step, not a fault. Before this, the status was chosen by matching
+      // English in the message, so the second-request refusal (a sentence written for a person) answered 500.
+      if (isAskRefusal(error)) return res.status(error.status).json({ error: error.message, code: error.code });
+      const status = error instanceof Error && error.name === "ReferralIdempotencyConflictError" ? 409 : /credit|document|link|company domain|employer behind|submission key|opening/i.test(error instanceof Error ? error.message : "") ? 400 : 500;
+      // A route that catches its own errors and answers is invisible to sentryErrorMiddleware, which only sees errors
+      // passed to next(). So a genuine 500 is reported here or nowhere: a refusal-as-500 could not be seen at all.
+      if (status === 500) captureServerError(error, { area: "company_referral_request" });
+      return res.status(status).json({ error: error instanceof Error ? error.message : "We could not send this private referral request" }); }
   });
   app.get("/api/credits/summary", async (req, res) => {
     try {
