@@ -57,6 +57,11 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
   // REFER-signin-consent-band: whether a notice is covering the screen right now; the commit dock
   // pins only while it is, so a returning visitor's layout is unchanged.
   const banded = useConsentBand();
+  // BUG-8211: on a compact phone the pinned commit dock sits above the open consent notice and
+  // covered the outline `Use a passkey` button directly above it (18 of its 44 px stayed visible).
+  // While a notice covers the screen, that button rides in the dock row with `Send my code`, so both
+  // sign-in actions lift clear together; with no notice the DOM and layout are today's, unchanged.
+  const passkeyBesideCommit = compact && banded && !passkeyLeading && passkeyReady;
 
   const send = async () => {
     if (busy) return;
@@ -145,15 +150,16 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
           </GoalField>
         </div>
         {compact ? <ReferrerFearsLines /> : <ReferrerFears />}
-        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
+        {!passkeyLeading && !passkeyBesideCommit ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
         {remembered ? <button type="button" className="g-hit mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
         {/* REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000):
             on a first-visit phone the cookie notice covers the foot of the screen, which on this stage is
             `Send my code`. The dock pays the published band as its reserve and, only while a notice is
             actually there, pins the commit above it. With no notice it is today's row, unchanged. */}
-        <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
-          <GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={cn(compact && "w-full", SIGN_IN_COMMIT_SCROLL)} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton>
+        <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK, passkeyBesideCommit && "flex flex-wrap items-center gap-2")}>
+          {passkeyBesideCommit ? <div className="flex-1"><ReferrerPasskeyButton enabled onSignedIn={passkeySignedIn} /></div> : null}
+          <GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={cn(compact && !passkeyBesideCommit && "w-full", passkeyBesideCommit && "flex-1", SIGN_IN_COMMIT_SCROLL)} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton>
         </div>
         {compact ? <ReferrerFearsMarks /> : null}
         {passwordEveryoneEnabled ? <button type="button" className={`g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2 ${SIGN_IN_COMMIT_SCROLL}`} onClick={() => setMode("password")}>Sign in with password instead</button> : null}
