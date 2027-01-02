@@ -233,7 +233,7 @@ export function jobPageJsonLd(job: JobsResultsJob, description: JobDescriptionRe
  * Kept in the function rather than in a build asset so the Pages Function can inline it into the served head;
  * every class jobPageMarkup or the build can emit for the snapshot is covered (jobDescription.test.tsx pins them). */
 const JOB_PAGE_CRITICAL_CSS = [
-  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans",system-ui,sans-serif;--spacing:.25rem}',
+  ':root{--g-canvas:#fff;--g-ink:#0a0a0a;--g-ink-2:#52525b;--g-font-sans:"Instrument Sans","Instrument Sans Fallback Arial","Instrument Sans Fallback Roboto","Instrument Sans Fallback DejaVu",system-ui,sans-serif;--spacing:.25rem}',
   'html{background:var(--g-canvas);font-family:var(--g-font-sans);line-height:1.5;-webkit-text-size-adjust:100%;scroll-behavior:smooth}',
   'body{margin:0;min-width:320px;background:var(--g-canvas);color:var(--g-ink);font-family:var(--g-font-sans);letter-spacing:0}',
   'h1,h2,h3,h4,h5{font-size:inherit;font-weight:inherit}',
@@ -247,6 +247,17 @@ const JOB_PAGE_CRITICAL_CSS = [
   // the off-screen link visible when a keyboard user tabs to it.
   '.sw-skip-link{z-index:1000;background:var(--g-ink);color:var(--g-ink-inverse);font:600 14px/20px var(--g-font-sans);border-radius:0 0 6px;padding:12px 16px;text-decoration:none;position:fixed;top:0;left:0;transform:translateY(-120%)}',
   '.sw-skip-link:focus,.sw-skip-link:focus-visible{outline:2px solid var(--g-ink);outline-offset:2px;transform:translateY(0)}',
+  // CLS-font-swap-job-route (31 Dec 2026): the 400 and 600 woff2 are preloaded in the shell, so they finish ~350ms
+  // BEFORE this document's async app stylesheet (font responseEnd 1443-1471ms, sheet 1797-1830ms on build 74fda109).
+  // The metrics-matched fallback faces live in that stylesheet, so at the moment of the swap they do not exist yet and
+  // the description paragraphs re-wrap in plain system-ui: 0.0335 in 4 of 4 runs. Inlined here, the swap moves nothing -
+  // 0.0335 gone in 4 of 4 injected runs. Values and rule text are the app stylesheet's, verbatim.
+  '@font-face{font-family:"Instrument Sans Fallback Arial";font-style:normal;font-weight:400;src:local("Arial");size-adjust:102.02%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
+  '@font-face{font-family:"Instrument Sans Fallback Arial";font-style:normal;font-weight:600;src:local("Arial");size-adjust:97.3%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
+  '@font-face{font-family:"Instrument Sans Fallback Roboto";font-style:normal;font-weight:400;src:local("Roboto");size-adjust:102.48%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
+  '@font-face{font-family:"Instrument Sans Fallback Roboto";font-style:normal;font-weight:600;src:local("Roboto");size-adjust:103.6%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
+  '@font-face{font-family:"Instrument Sans Fallback DejaVu";font-style:normal;font-weight:400;src:local("DejaVu Sans");size-adjust:89.75%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
+  '@font-face{font-family:"Instrument Sans Fallback DejaVu";font-style:normal;font-weight:600;src:local("DejaVu Sans");size-adjust:81.53%;ascent-override:97%;descent-override:25%;line-gap-override:0%}',
   'ol,ul{list-style:none}',
   '.mt-2{margin-top:calc(var(--spacing)*2)}',
   '.mt-3{margin-top:calc(var(--spacing)*3)}',

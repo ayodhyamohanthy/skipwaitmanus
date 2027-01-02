@@ -304,6 +304,18 @@ function serverEnv() {
     CHARGEBEE_SITE: "e2e-placeholder",
     CHARGEBEE_API_KEY: "e2e-placeholder",
     CHARGEBEE_WEBHOOK_SECRET: "e2e-placeholder",
+    // GATE-one-tap-nonce (owner, 1 Jan 2027): deleting WORKOS_* above is right for sessions - this server runs on a
+    // local JWT - but it also switches One Tap off, because the ceremony nonce is signed with WORKOS_COOKIE_PASSWORD
+    // and the availability endpoint reports oneTap:false without it. Three journeys then spent fifteen seconds waiting
+    // for a prompt this environment had decided not to produce, and reported the absence as a failure: a gate that
+    // fakes a feature away and then counts its absence against the product teaches nobody anything.
+    //
+    // These two are the e2e-only stand-ins. The workflow generates the secret from a random value on every run, so a
+    // nonce minted in CI can never be replayed against anything, and the client id is a fake one built from the run id.
+    // Neither is checked in and neither is a real WorkOS value. Unset means the old behaviour, which is what a
+    // developer running this on their own machine still gets.
+    ...(process.env.E2E_ONE_TAP_COOKIE_SECRET ? { WORKOS_COOKIE_PASSWORD: process.env.E2E_ONE_TAP_COOKIE_SECRET } : {}),
+    ...(process.env.E2E_ONE_TAP_CLIENT_ID ? { VITE_GOOGLE_ONE_TAP_CLIENT_ID: process.env.E2E_ONE_TAP_CLIENT_ID } : {}),
   };
 }
 

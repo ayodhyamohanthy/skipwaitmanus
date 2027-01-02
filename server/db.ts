@@ -69,6 +69,8 @@ import { readActivationAuthEventsSince, readActivationDraftSavesSince } from "./
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
+import { readMonthlySupplyRewardShare } from "./supplyReward";
+import { supplyRewardMonthKey } from "../shared/supplyReward";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { ENV } from "./_core/env";
 import { canAddAlert, normalizeAlertDomain } from "../shared/alerts";
@@ -129,6 +131,7 @@ import { BlockedPersonalLinkError, PERSONAL_LINK_UNAVAILABLE, blockedCounterpart
 import { assertNotOwnEmployer, drizzleOwnEmployerStore } from "./ownEmployerGuard";
 import { isHiddenFromEmployer, isOwnEmployerForTalent, isSameEmployerDomain, normalizeCompanyText, normalizeEmployerDomain, talentEmployerIdentityOf, type TalentEmployerIdentity, type TalentHideFacts, type TalentWorkFacts } from "../shared/ownEmployer";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
+import { poolPlanFromEnv, poolPlanLogLine } from "./dbPoolSizing";
 import { notifyColleaguesOfReleasedRequest, enqueueReferrerNotificationPushTx, insertedPushNotificationId, pushPairBlockedTx } from "./poolNudges";
 import { enqueuePushNotificationTx, revokePushBindingsTx } from "./pushNotificationStore";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
@@ -287,6 +290,61 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 }
 
 let _db: ReturnType<typeof drizzle> | null = null;
+/** The background jobs' own pool (POOL-split, 1 Jan 2027). Never shared with the request path. */
+let _jobDb: ReturnType<typeof drizzle> | null = null;
+
+/**
+ * POOL-split (1 Jan 2027): the request path and the scheduled jobs had one pool of ten connections between them, with
+ * no queue limit, no acquisition bound and no statement timeout. That is one defect at several sizes: forty-seven
+ * catalog syncs took the lease and then never touched a board, /api/health/ready stalled for 25 s while /api/health
+ * answered in 0.1 s, and search took 6.4 s under thirty concurrent queries. A job that can only starve itself is a job
+ * that cannot take the site down with it, so jobs get their own small pool and their own drizzle instance.
+ */
+// POOL-sizing (2 Jan 2027): these limits are derived from what a page actually costs, not chosen. One production page
+// load makes 17 API calls with about five in flight at once, so a job pool of three connections plus a queue of six -
+// nine acquisitions - was overflowed by two visitors. dbPoolSizing.ts holds the arithmetic (database ceiling divided by
+// the containers the platform may run, minus a reserve, split between the request path and the jobs) and the log line
+// that states whether the ceiling it used was configured or assumed.
+export const POOL_PLAN = poolPlanFromEnv();
+export const JOB_POOL_CONNECTION_LIMIT = POOL_PLAN.jobConnections;
+export const JOB_POOL_QUEUE_LIMIT = POOL_PLAN.jobQueue;
+export const REQUEST_POOL_CONNECTION_LIMIT = POOL_PLAN.requestConnections;
+/**
+ * How many waiters the request pool will queue before refusing. mysql2 has no acquisition timeout, so this is the
+ * bound that exists: past it, a request is answered with an error immediately instead of queueing behind work it will
+ * never see start. `isPoolQueueFull` names that error so the caller can answer 503 rather than 500.
+ */
+export const REQUEST_POOL_QUEUE_LIMIT = POOL_PLAN.requestQueue;
+
+/**
+ * A query that is sent and never returns hangs its caller exactly like an acquisition that never completes. MySQL 8
+ * applies `max_execution_time` to read statements; a write is bounded by the lock wait timeout instead.
+ */
+export const DB_STATEMENT_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? "");
+  // Absent, blank or unreadable falls back to the documented default: a statement timeout of NaN is a statement
+  // timeout of none, which is the state this change exists to leave.
+  return Number.isFinite(raw) && raw > 0 ? raw : 15_000;
+})();
+
+/** True when mysql2 refused a waiter because the pool's queue was full. Shared with the session check (BUG-8041). */
+export { isPoolQueueFull } from "./poolQueueFull";
+
+/**
+ * POOL-queue-bound (1 Jan 2027): how many callers this process has refused because the request pool's queue was full,
+ * and since when. In memory and per process on purpose - the number measures one process's first hour, and a counter
+ * that needed the database would fail exactly when the database is the thing refusing. Read at /api/health.
+ */
+let poolBusyRefusals = 0;
+const poolBusySinceMs = Date.now();
+
+export function notePoolBusyRefusal(): void {
+  poolBusyRefusals += 1;
+}
+
+export function poolBusyRefusalFacts(): { count: number; sinceMs: number } {
+  return { count: poolBusyRefusals, sinceMs: poolBusySinceMs };
+}
 
 /**
  * mysql2 defaults the connection handshake to 10s, a number nobody here chose. Five seconds is long enough for a
@@ -379,36 +437,78 @@ export function resilientPool<T extends PoolLike>(pool: T): T {
   });
 }
 
+/**
+ * One pool, with the limits its caller asks for. Azure Database for MySQL enforces TLS; URL query ssl params are not
+ * honored by mysql2, so the URI is parsed and ssl passed explicitly. `queueLimit` is the only acquisition bound mysql2
+ * offers, and the statement timeout is set per connection as it is opened.
+ */
+async function openPool(limits: { connectionLimit: number; queueLimit: number }): Promise<ReturnType<typeof mysql.createPool>> {
+  const parsed = new URL(String(process.env.DATABASE_URL));
+  const connection = mysql.createPool({
+    ...MYSQL_INTEGER_OPTIONS,
+    host: parsed.hostname,
+    port: Number(parsed.port || 3306),
+    user: parsed.username,
+    password: decodeURIComponent(parsed.password),
+    database: parsed.pathname.replace(/^\//, "") || undefined,
+    ssl: { rejectUnauthorized: false },
+    // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
+    connectTimeout: DB_CONNECT_TIMEOUT_MS,
+    connectionLimit: limits.connectionLimit,
+    maxIdle: limits.connectionLimit,
+    idleTimeout: 10 * 60_000,
+    // POOL-split: without this a caller queues forever for a slot that never frees.
+    waitForConnections: true,
+    queueLimit: limits.queueLimit,
+  });
+  // POOL-statement-timeout: a sent query that never returns hangs its caller exactly as an acquisition would.
+  //
+  // Registered through the base pool, and through optional chaining rather than by asserting it exists: the promise
+  // wrapper exposes the event, but a pool double in a test does not, and a missing hook must never be the thing that
+  // takes getDb() down. That is exactly what it was: `connection.on(...)` threw "connection.on is not a function" on
+  // every open against the fake pool in server/db.paymentReview.test.ts, and every test that touches the database
+  // failed with it. The session cap still reaches each real connection as it opens.
+  const base = (connection as unknown as { pool?: { on?: (event: string, listener: (opened: { query(sql: string): unknown }) => void) => void } }).pool;
+  base?.on?.("connection", (opened) => {
+    try { void opened.query(`SET SESSION max_execution_time = ${Math.max(1_000, DB_STATEMENT_TIMEOUT_MS)}`); } catch { /* older servers: no session cap */ }
+  });
+  return connection;
+}
+
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      // Azure Database for MySQL enforces TLS; URL query ssl params are not
-      // honored by mysql2, so parse the URI and pass ssl explicitly.
-      const parsed = new URL(process.env.DATABASE_URL);
-      const connection = await mysql.createPool({
-        ...MYSQL_INTEGER_OPTIONS,
-        host: parsed.hostname,
-        port: Number(parsed.port || 3306),
-        user: parsed.username,
-        password: decodeURIComponent(parsed.password),
-        database: parsed.pathname.replace(/^\//, "") || undefined,
-        ssl: { rejectUnauthorized: false },
-        // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
-        enableKeepAlive: true,
-        keepAliveInitialDelay: 10_000,
-        connectTimeout: DB_CONNECT_TIMEOUT_MS,
-        connectionLimit: 10,
-        maxIdle: 10,
-        idleTimeout: 10 * 60_000,
-      });
+      const connection = await openPool({ connectionLimit: REQUEST_POOL_CONNECTION_LIMIT, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
       watchPoolAcquire(connection);
+      // POOL-sizing: the plan is printed once, when the request pool opens, so the numbers a refusal is measured
+      // against are in the process's own log and not only in this file.
+      console.log(poolPlanLogLine(POOL_PLAN));
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
-      void warmPool(connection, 10);
+      void warmPool(connection, REQUEST_POOL_CONNECTION_LIMIT);
       _db = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
     } catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
   return _db;
+}
+
+/**
+ * The scheduled jobs' pool (POOL-split). Small on purpose: the jobs are not what a visitor is waiting for, and a job
+ * that saturates its own three connections fails its own run instead of the site. Nothing on the request path may use
+ * this, and no job store may use the request pool.
+ */
+export async function getJobDb() {
+  if (!_jobDb && process.env.DATABASE_URL) {
+    try {
+      const connection = await openPool({ connectionLimit: JOB_POOL_CONNECTION_LIMIT, queueLimit: JOB_POOL_QUEUE_LIMIT });
+      watchPoolAcquire(connection);
+      void warmPool(connection, JOB_POOL_CONNECTION_LIMIT);
+      _jobDb = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
+    } catch (error) { console.warn("[Database] Failed to connect (jobs):", error); _jobDb = null; }
+  }
+  return _jobDb;
 }
 
 
@@ -5071,7 +5171,7 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsAll: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsAll: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel(), supplyRewardShare: null };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
@@ -5096,8 +5196,10 @@ export async function getReferralFlowHealth() {
     // D-40000000000: the seeker's account email joins the same scope for the operator-domain check.
     db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
-    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
-      .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
+    // FUNNEL-ref-scope: the actor's joined account scope, so an admin-role, suspended or
+    // operator-domain actor's transition adds nothing to Seen, Accepted or Referred.
+    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt, actorUserId: referralTransitionEvents.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(referralTransitionEvents).leftJoin(users, eq(users.id, referralTransitionEvents.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(gte(referralTransitionEvents.createdAt, activationSince)),
     // D-1483: every successful sign-in event and draft save in the 30-day window, paged by keyset
     // instead of the newest 5,000 rows.
     readActivationAuthEventsSince(db, activationSince),
@@ -5105,8 +5207,9 @@ export async function getReferralFlowHealth() {
     readActivationDraftSavesSince(db, activationSince),
     // D-1405: verified-employee-guarded referrer views of requests in the funnel window, so "Seen by a
     // verified referrer" counts an actual referrer view rather than visibility (`coverageVisibleAt`).
-    db.selectDistinct({ resourceId: operationalActivityLogs.resourceId })
-      .from(operationalActivityLogs)
+    // FUNNEL-ref-scope: joined to the viewer's account scope, so an excluded viewer adds nothing.
+    db.select({ resourceId: operationalActivityLogs.resourceId, actorUserId: operationalActivityLogs.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(operationalActivityLogs).leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
       .where(and(inArray(operationalActivityLogs.action, ["company_referral.preview_viewed", "company_referral.claimed_detail_viewed"]), eq(operationalActivityLogs.outcome, "success"), eq(operationalActivityLogs.resourceType, "referral_request"), gte(operationalActivityLogs.createdAt, activationSince))),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
@@ -5116,11 +5219,33 @@ export async function getReferralFlowHealth() {
     // D-937: aggregate valid job-link preview counts by source and device for the same window.
     readFunnelDailyRows(db, activationSince, nowMs),
   ]);
+  // ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the current UTC month's supply-reward sends
+  // against paid extra-referral sends, from the existing ledger reader. A failed read is null (not
+  // measured), never zero, and never fails the rest of the health answer.
+  const supplyRewardMonth = supplyRewardMonthKey(new Date(nowMs));
+  const supplyRewardShare = await readMonthlySupplyRewardShare(db, supplyRewardMonth)
+    .then(share => ({
+      monthKey: supplyRewardMonth,
+      supplyRewardSends: share.supplyRewardSends,
+      paidExtraSends: share.paidExtraSends,
+      ratio: Number.isFinite(share.ratio) ? share.ratio : null,
+      exceedsTenPercent: share.exceedsTenPercent,
+    }))
+    .catch(() => null);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-1405: only positive safe integers are request ids; anything else in resourceId is ignored.
-  const viewedRequestIds = activationRequestViews
-    .map(row => (row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN))
-    .filter(id => Number.isSafeInteger(id) && id > 0);
+  // FUNNEL-ref-scope (D-054, D-1405, D-807, D-1000000000, D-40000000000): each view row carries its
+  // viewer's account scope so the builder drops admin-role, suspended and operator-domain actors.
+  const requestViews = activationRequestViews
+    .map(row => ({
+      requestId: row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN,
+      actorUserId: row.actorUserId,
+      role: row.role,
+      userSuspended: row.userSuspended,
+      personSuspended: row.personSuspended,
+      email: row.email,
+    }))
+    .filter(row => Number.isSafeInteger(row.requestId) && row.requestId > 0);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
   // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
   // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
@@ -5140,7 +5265,8 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, requestViews }),
+    supplyRewardShare,
   };
 }
 
@@ -5167,8 +5293,9 @@ async function auditLedgerWallets(db: LedgerAuditDb, wallets: LedgerAuditWallet[
     const cycleRows=rows.filter(row=>(row.source===BUCKET_SOURCES.cycle||row.source?.startsWith("banded:free:"))&&row.sourceCycleKey===wallet.monthlyCycleKey);
    
     if(cycleRows.filter(row=>row.kind==="plan_grant").length===1){const expected=cycleRows.reduce((sum,row)=>sum+row.tokenCount,0);if(expected!==wallet.monthlyCreditsRemaining)mismatches.push({userId:wallet.userId,role:wallet.role,bucket:"cycle",cycleKey:wallet.monthlyCycleKey,expected,actual:wallet.monthlyCreditsRemaining,delta:wallet.monthlyCreditsRemaining-expected});}
+    // MONEY-check-supply-reward: supply-reward spends and reversals carry a supplyRewardGrants id in creditGrantId, which can equal a plan grant id; they never draw from a plan grant.
     const grants=await readGrantsTx(db,wallet.userId,wallet.role,false);
-    for(const grant of grants){const expected=rows.filter(row=>row.creditGrantId===grant.id).reduce((sum,row)=>sum+row.tokenCount,0);if(expected!==grant.creditsRemaining)mismatches.push({userId:wallet.userId,role:wallet.role,bucket:`grant:${grant.source}`,grantId:grant.id,expected,actual:grant.creditsRemaining,delta:grant.creditsRemaining-expected});if(grant.creditsRemaining<0)integrity.push({type:"negative_grant",userId:wallet.userId,role:wallet.role,grantId:grant.id});}
+    for(const grant of grants){const expected=rows.filter(row=>row.creditGrantId===grant.id&&!row.source?.startsWith("banded:supply_reward")).reduce((sum,row)=>sum+row.tokenCount,0);if(expected!==grant.creditsRemaining)mismatches.push({userId:wallet.userId,role:wallet.role,bucket:`grant:${grant.source}`,grantId:grant.id,expected,actual:grant.creditsRemaining,delta:grant.creditsRemaining-expected});if(grant.creditsRemaining<0)integrity.push({type:"negative_grant",userId:wallet.userId,role:wallet.role,grantId:grant.id});}
   }
   return { mismatches, integrity };
 }
@@ -6583,7 +6710,8 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     // D-956: match the joiner's work-email domain against the invitation company's listed domain family.
     const invitationFamily = invitation.inviterUserId === joinerUserId ? undefined : await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain);
     if (!invitationFamily?.domains.includes(workEmailDomain)) {
-      await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
+      // REFER-coverage-invite-burn: a self or wrong-domain attempt is refused without burning the invitation,
+      // so a forwarded link opened at another company leaves it active for the rightful colleague.
       return { rewarded: false as const, reason: "ineligible" as const };
     }
     if (SUPPLY_REWARD_V2_ENABLED) {

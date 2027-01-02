@@ -342,8 +342,12 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
   });
 
   it("makes every demo job wait for the lease and releases it with if: always()", () => {
+    // DEVICE-CADENCE-GATE (1 Jan 2027): `decide` is the one job that must run before the lease, not after it. It reads
+    // the served build and the last device run and touches no demo account and no provider, so it is exempt from the
+    // wait - and the lease job is made to need it below, so the order is pinned rather than assumed.
+    const BEFORE_THE_LEASE = new Set(["demo-accounts-lease", "demo-accounts-lease-release", "decide"]);
     for (const [name, yaml] of workflows) {
-      const jobs = jobNamesIn(yaml).filter(job => job !== "demo-accounts-lease" && job !== "demo-accounts-lease-release");
+      const jobs = jobNamesIn(yaml).filter(job => !BEFORE_THE_LEASE.has(job));
       expect(jobs.length, name).toBeGreaterThan(0);
       for (const job of jobs) {
         expect(jobSection(yaml, job), `${name} ${job}`).toMatch(/needs: (demo-accounts-lease|\[[^\]]*demo-accounts-lease[^\]]*\])/);
@@ -353,6 +357,20 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
       expect(release, name).toContain("node scripts/liveQaAccountLease.mjs --account-lease release");
       expect(release, name).toMatch(/contents: write/);
     }
+  });
+
+  it("gates the deploy trigger before the lease, so a deferred deploy cannot take it", () => {
+    // DEVICE-CADENCE-GATE (1 Jan 2027): the deploy trigger is event-driven because this repo's scheduled workflows fire
+    // about four times a day whatever their cron says, but an ungated event trigger is what starved branch runs. The
+    // order is the fix: decide reads the served build and the last device run, and the lease job does not run at all
+    // unless it proceeds.
+    const decide = jobSection(DEVICES_LIVE, "decide");
+    expect(decide).not.toMatch(/liveQaAccountLease|BROWSERSTACK|account-lease acquire/);
+    expect(decide).toContain("device/served-build");
+    expect(decide).toContain("CADENCE_MINUTES");
+    expect(jobSection(DEVICES_LIVE, "demo-accounts-lease")).toMatch(/needs: decide/);
+    expect(jobSection(DEVICES_LIVE, "demo-accounts-lease")).toMatch(/if: needs\.decide\.outputs\.proceed == 'true'/);
+    expect(DEVICES_LIVE).toMatch(/workflow_run:\n(?: {2}.*\n)+ {4}workflows: \["Deploy Web \(Cloudflare Pages\)"\]/);
   });
 
   it("keeps each workflow's own concurrency group (the lease is the account contract, not the run queue)", () => {

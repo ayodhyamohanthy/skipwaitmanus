@@ -19,7 +19,11 @@ function searchBox(page: Page) {
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_PROMPT = true;";
-const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+// GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
+// E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
+// this file's isolate() abort every request as blockedbyclient - ten failures in run 53083851124 that measured this
+// constant rather than the site. The order matches e2e/playwright.config.ts: the external base first, then the port.
+const ORIGIN = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const OFFERED_KEY = "skipwait-install-offered-v1";

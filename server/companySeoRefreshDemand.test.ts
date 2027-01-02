@@ -68,11 +68,11 @@ function harness(options: { candidates: string[]; demand?: Map<string, number>; 
 
 describe("the refresher spends its batch on demand", () => {
   it("reads the wide window and refreshes the demanded page first", async () => {
-    const candidates = Array.from({ length: 60 }, (_, index) => `d${index}.example`);
-    const { calls, job } = harness({ candidates, demand: new Map([["d42.example", 9]]) });
+    const candidates = Array.from({ length: 300 }, (_, index) => `d${index}.example`);
+    const { calls, job } = harness({ candidates, demand: new Map([["d185.example", 9]]) });
     const out = await job({ nowMs: Date.now() } as never);
     expect(calls.candidatesAsked[0]).toBe(COMPANY_SEO_REFRESH_CANDIDATES);
-    expect(calls.reserved[0]).toBe("d42.example");
+    expect(calls.reserved[0]).toBe("d185.example");
     expect(calls.reserved).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
     expect(out.processed).toBe(COMPANY_SEO_REFRESH_BATCH);
   });
@@ -85,17 +85,19 @@ describe("the refresher spends its batch on demand", () => {
     expect(COMPANY_SEO_REFRESH_CONCURRENCY).toBe(2);
   });
 
-  it("keeps oldest-first when the store offers no wider window", async () => {
+  it("keeps the demanded page first when the store offers no wider window, with oldest-first behind it", async () => {
     const candidates = Array.from({ length: 40 }, (_, index) => `d${index}.example`);
     const { calls, job } = harness({ candidates, withCandidates: false, demand: new Map([["d30.example", 5]]) });
     await job({ nowMs: Date.now() } as never);
-    // The old path is asked for a batch, not a window, and the order it returns is the order used.
+    // The fallback path is asked for a batch, not a window, and the demand ordering still applies to whatever it has:
+    // the page somebody asked for leads, and the pages behind it keep the oldest-first order the store returned.
     expect(calls.candidatesAsked[0]).toBe(COMPANY_SEO_REFRESH_BATCH);
-    expect(calls.reserved[0]).toBe("d0.example");
+    expect(calls.reserved[0]).toBe("d30.example");
+    expect(calls.reserved.slice(1, 4)).toEqual(["d0.example", "d1.example", "d2.example"]);
   });
 
   it("falls back to the store's order when the demand read fails", async () => {
-    const candidates = Array.from({ length: 30 }, (_, index) => `d${index}.example`);
+    const candidates = Array.from({ length: 300 }, (_, index) => `d${index}.example`);
     const calls = { reserved: [] as string[] };
     const store = {
       listRefreshDue: async () => candidates,

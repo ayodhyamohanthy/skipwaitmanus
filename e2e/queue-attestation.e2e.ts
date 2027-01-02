@@ -7,12 +7,14 @@
 import type { Page, Request } from "playwright/test";
 import { PASS_REASON_OPTIONS } from "../shared/passReasons";
 import { expect, REFERRER_COMPANY, seekerSendsAcmeAsk, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ATTESTATION = `By accepting, you confirm you'll refer only through ${REFERRER_COMPANY}'s official process.`;
 const isDecision = (request: Request) => request.method() === "POST" && /\/api\/company-referrals\/\d+\/one-click-review$/.test(new URL(request.url()).pathname);
 
 async function openFirstNewAsk(page: Page) {
   await page.goto("/queue");
+  await settleConsent(page);
   const row = page.getByRole("listitem").filter({ hasText: "New" }).first();
   await expect(row).toBeVisible();
   await row.click();

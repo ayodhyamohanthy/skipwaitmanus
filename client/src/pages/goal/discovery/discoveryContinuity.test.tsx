@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-// D-057-referrer-continuity.find: /jobs and /wall both mount the Find nudge once through
-// DiscoveryFrame, including the phone /jobs app-shell path where GoalAppShell is also rendered.
+// D-057-referrer-continuity.find, moved (owner, 1 Jan 2027): DiscoveryFrame does NOT mount the Find nudge any more.
+//
+// The old assertions here required /jobs and /wall to mount it once through the frame, including the phone /jobs path
+// where the app shell is also rendered. That mount is what inserted a card above the list after paint and broke scroll
+// restoration. The offer now lives on /referrer-home as a sheet (FindLoginPrompt, router root), so the frame must not
+// render it, must not load its chunk, and must keep the page body identical whether or not the module could load.
 import React from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,13 +28,13 @@ const frame = (current: "/jobs" | "/wall") => (
 );
 
 beforeEach(async () => {
-  // React.lazy caches both success and rejection; give each case a fresh import and mock factory.
   vi.resetModules();
   state.signedIn = true;
   state.nudgeLoaded = false;
   state.captureError.mockClear();
   phone(false);
   window.history.replaceState(null, "", "/jobs");
+  // Records whether anything ever imported the nudge. The frame must never do so, on any path or viewport.
   vi.doMock("@/components/continuity/ReferrerFindNudge", () => {
     state.nudgeLoaded = true;
     return { ReferrerFindNudge: () => <div data-testid="find-nudge" /> };
@@ -46,8 +50,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("DiscoveryFrame Find continuity mount (D-057-referrer-continuity.find)", () => {
-  it("keeps /jobs usable while the nudge loads after sign-in and lets it handle sign-out", async () => {
+describe("DiscoveryFrame does not carry the Find prompt (D-057-referrer-continuity.find, moved)", () => {
+  it("keeps /jobs usable across sign-in and sign-out without ever loading the nudge", async () => {
     state.signedIn = false;
     const { rerender } = render(frame("/jobs"));
     await act(() => vi.dynamicImportSettled());
@@ -55,46 +59,55 @@ describe("DiscoveryFrame Find continuity mount (D-057-referrer-continuity.find)"
     const body = screen.getByText("Job list");
     state.signedIn = true;
     rerender(frame("/jobs"));
+    await act(() => vi.dynamicImportSettled());
+    expect(state.nudgeLoaded).toBe(false);
     expect(screen.queryByTestId("find-nudge")).toBeNull();
     expect(screen.getByRole("main").contains(body)).toBe(true);
-    const nudge = await screen.findByTestId("find-nudge");
-    expect(screen.getByText("Job list")).toBe(body);
     state.signedIn = false;
     rerender(frame("/jobs"));
-    expect(screen.getByTestId("find-nudge")).toBe(nudge);
+    await act(() => vi.dynamicImportSettled());
+    expect(state.nudgeLoaded).toBe(false);
+    expect(screen.getByText("Job list")).toBe(body);
   });
 
-  it("mounts the nudge once on /jobs desktop and keeps the page body", async () => {
+  it("never mounts it on /jobs desktop and keeps the page body", async () => {
     render(frame("/jobs"));
-    expect(await screen.findAllByTestId("find-nudge")).toHaveLength(1);
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.queryAllByTestId("find-nudge")).toHaveLength(0);
+    expect(state.nudgeLoaded).toBe(false);
     expect(screen.getByText("Job list")).toBeTruthy();
   });
 
-  it("keeps the same jobs visible when the lazy nudge fails", async () => {
+  it("keeps the same jobs visible even when the nudge module would fail to load", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const failure = new Error("Nudge module unavailable");
     vi.doMock("@/components/continuity/ReferrerFindNudge", () => ({ get ReferrerFindNudge() { throw failure; } }));
     render(frame("/jobs"));
     const body = screen.getByText("Job list");
     await act(() => vi.dynamicImportSettled());
-    expect(state.captureError).toHaveBeenCalledWith(failure, expect.objectContaining({ boundary: "referrer-find-nudge" }));
+    // No boundary in the frame is left to catch this, because nothing in the frame imports it.
+    expect(state.captureError).not.toHaveBeenCalled();
     expect(screen.getByText("Job list")).toBe(body);
     expect(screen.getByRole("main").contains(body)).toBe(true);
     expect(screen.queryByTestId("find-nudge")).toBeNull();
   });
 
-  it("mounts the nudge once on /jobs phone with the app shell (never twice through the shell)", async () => {
+  it("never mounts it on /jobs phone with the app shell (and never twice through the shell)", async () => {
     phone(true);
     setMobileAppShellForTests(true);
     render(frame("/jobs"));
     expect(screen.getByTestId("goal-shell")).toBeTruthy();
-    expect(await screen.findAllByTestId("find-nudge")).toHaveLength(1);
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.queryAllByTestId("find-nudge")).toHaveLength(0);
+    expect(state.nudgeLoaded).toBe(false);
   });
 
-  it("mounts the nudge once on /wall", async () => {
+  it("never mounts it on /wall", async () => {
     window.history.replaceState(null, "", "/wall");
     render(frame("/wall"));
-    expect(await screen.findAllByTestId("find-nudge")).toHaveLength(1);
+    await act(() => vi.dynamicImportSettled());
+    expect(screen.queryAllByTestId("find-nudge")).toHaveLength(0);
+    expect(state.nudgeLoaded).toBe(false);
     expect(screen.getByText("Job list")).toBeTruthy();
   });
 });

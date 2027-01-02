@@ -6,9 +6,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { landingIsland } from "./prerender-public-pages";
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { PERF_ROUTES, newPerfEvidence, perfDataReady, perfDomReady, recordPerfResponse, type PerfRouteId } from "../e2e/perfBudgetReady";
 
 const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDING_H1 });
+
+// BUG-7817: the empty states the pages render today, read from their source. The predicate runs serialized in the
+// browser, so it keeps its own copy of the words; these readings make a copy change fail here instead of in e2e
+// shard 1, where an empty queue read as "not ready" after ef30e2e0e7 renamed two of the titles.
+const source = (file: string) => readFileSync(path.resolve(__dirname, "..", file), "utf8");
+/** Every GoalEmptyState title in MyCompanyInbox's no-requests branch (paused, active, at capacity). */
+function queueEmptyTitles(): string[] {
+  const inbox = source("client/src/pages/MyCompanyInbox.tsx");
+  const start = inbox.indexOf("else if (!requests.length) {");
+  const end = inbox.indexOf("<GoalErrorState", start);
+  const block = start >= 0 && end > start ? inbox.slice(start, end) : "";
+  return [...block.matchAll(/<GoalEmptyState[^>]*?\btitle="([^"]+)"/g)].map(match => match[1]);
+}
+/** Both no-conversations reasons GoalInbox gives when no thread is active. */
+function inboxEmptyReasons(): string[] {
+  const match = source("client/src/pages/goal/inbox/GoalInbox.tsx").match(/const reason = hasClosedThreads \? "([^"]+)" : "([^"]+)";/);
+  return match ? [match[1], match[2]] : [];
+}
 
 const empty = (title: string) => `<div data-testid="goal-empty-state"><p>${title}</p><p>Details</p></div>`;
 const row = '<div data-testid="goal-list-row">A real request</div>';
@@ -91,14 +111,31 @@ describe("performance readiness is resolved content, not the shell", () => {
     mount("home"); homeControl('button[type="submit"]').setAttribute("disabled", "");
     expect(domReady("home")).toBe(false);
   });
+  it("accepts every empty state the queue and inbox render today (BUG-7817)", () => {
+    const queueTitles = queueEmptyTitles();
+    expect(queueTitles).toHaveLength(3);
+    for (const title of queueTitles) {
+      document.body.innerHTML = `<main>${empty(title)}</main>`;
+      expect(domReady("queue"), `queue empty state "${title}"`).toBe(true);
+    }
+    const inboxReasons = inboxEmptyReasons();
+    expect(inboxReasons).toHaveLength(2);
+    for (const reason of inboxReasons) {
+      document.body.innerHTML = `<main data-skipwait-screen="inbox"><section aria-labelledby="goal-next-step-heading"><p>${reason}</p></section></main>`;
+      expect(domReady("inbox"), `inbox reason "${reason}"`).toBe(true);
+    }
+  });
   it("accepts only the route's honest empty state", () => {
     document.body.innerHTML = `<main data-skipwait-screen="find-a-referral">${empty("No matching companies yet")}</main>`;
     expect(domReady("explore")).toBe(true);
-    for (const title of ["New requests are paused", "No requests right now.", "Ready to help?"]) {
+    for (const title of ["New referral requests are paused", "No referrals to review right now.", "Ready to help?"]) {
       document.body.innerHTML = `<main>${empty(title)}</main>`; expect(domReady("queue")).toBe(true);
     }
     document.body.innerHTML = `<main>${empty("Verify your work email.")}</main>`;
     expect(domReady("queue")).toBe(false);
+    for (const retired of ["New requests are paused", "No requests right now."]) {
+      document.body.innerHTML = `<main>${empty(retired)}</main>`; expect(domReady("queue"), `retired title "${retired}"`).toBe(false);
+    }
     document.body.innerHTML = '<main data-skipwait-screen="inbox"><section aria-labelledby="goal-next-step-heading"><p>No conversations yet.</p></section></main>';
     expect(domReady("inbox")).toBe(true);
   });

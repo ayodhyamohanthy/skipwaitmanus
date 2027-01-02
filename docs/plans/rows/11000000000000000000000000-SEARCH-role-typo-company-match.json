@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-role-typo-company-match",
   "branch": "agent/queue/search-role-typo-company-match-20270101",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-11000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

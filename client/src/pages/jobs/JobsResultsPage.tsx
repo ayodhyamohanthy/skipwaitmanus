@@ -478,6 +478,17 @@ export default function JobsResultsPage() {
   // jobsResultsClient); render that and keep the constant as the fallback, so a directory or gateway failure is not
   // reported to a seeker as a jobs failure.
   const resultsErrorMessage = results.error instanceof Error && results.error.message.trim() ? results.error.message : JOBS_RESULTS_LOAD_ERROR;
+  // JOBS-missing-role-phone: on a phone the direct-job block (a missing role's "not in these results" sentence or
+  // an outage's retry) is the grid's second column, which stacks after the 50-row list and pager. Render it before
+  // the grid on a phone so it is on the first screen; on desktop it stays in the right-hand column.
+  const directJobPanel = nav.selectedId !== null && !selected ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+    {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
+        a retry instead of "not in these results": the same job usually loads on the next try. */}
+    {directJob.isError || !online ? <>
+      <div>We could not load this role. It may still be open.</div>
+      <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
+    </> : directJob.data === null ? "This job is not in these results. Choose another role or reset your search." : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
+  </div> : null;
   return (
     <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs" account={account}>
       <header className="min-w-0 max-w-2xl">
@@ -528,28 +539,24 @@ export default function JobsResultsPage() {
           {first.total === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
-          </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <div className="min-w-0 gdesk:pr-3">
-              {/* PERF-jobs-detail-rows (29 Dec 2026): a phone with a job open shows a fixed inset-0 sheet, so every
-                  result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
-                  style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
-                  stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
-              {/* The rows wait only while the sheet is actually up, and the pager waits with them: one flag, so the
-                  pager cannot insert on its own behind the sheet. */}
-              {rowsDeferred ? null : rankedPlace !== undefined && rankedTotal !== undefined
-                ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
-                : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
-              {rowsDeferred || !pagination ? null : <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} />}
+          </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <>
+            {!desktop && directJobPanel}
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <div className="min-w-0 gdesk:pr-3">
+                {/* PERF-jobs-detail-rows (29 Dec 2026): a phone with a job open shows a fixed inset-0 sheet, so every
+                    result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
+                    style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
+                    stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
+                {/* The rows wait only while the sheet is actually up, and the pager waits with them: one flag, so the
+                    pager cannot insert on its own behind the sheet. */}
+                {rowsDeferred ? null : rankedPlace !== undefined && rankedTotal !== undefined
+                  ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
+                  : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
+                {rowsDeferred || !pagination ? null : <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} />}
+              </div>
+              {selected ? <Suspense fallback={desktop ? null : <JobDetailFallback job={selected} />}><JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /></Suspense> : desktop ? directJobPanel : null}
             </div>
-            {selected ? <Suspense fallback={desktop ? null : <JobDetailFallback job={selected} />}><JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /></Suspense> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
-              {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
-                  a retry instead of "not in these results": the same job usually loads on the next try. */}
-              {directJob.isError || !online ? <>
-                <div>We could not load this role. It may still be open.</div>
-                <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
-              </> : directJob.data === null ? "This job is not in these results. Choose another role or reset your search." : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
-            </div> : null}
-          </div>}
+          </>}
         </> : null}
       </>}
     </DiscoveryFrame>

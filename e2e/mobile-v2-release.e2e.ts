@@ -13,6 +13,7 @@ import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { settleConsent } from "./consent";
 import { capture } from "./mobileV2Capture";
 
 
@@ -168,6 +169,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     };
     try {
       await page.goto("/");
+      await settleConsent(page);
       const jobField = page.getByRole("textbox", { name: "Job title or job link", exact: true });
       const referrerEntry = page.getByTestId("landing-referrer-link");
       // The owner-approved front door (Dec 7 concept, D-508) puts the bar's field and its commit on the first
@@ -206,6 +208,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       const referrerSignIn = await referrerContext.newPage();
       await referrerSignIn.setViewportSize(viewport);
       await referrerSignIn.goto("/");
+      await settleConsent(referrerSignIn);
       await referrerSignIn.getByTestId("landing-referrer-link").click();
       // Same door (D-511): a policy answer, then the work-email sign-in, unchanged.
       await expect(referrerSignIn).toHaveURL(`${ORIGIN}/refer`);
@@ -276,6 +279,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(verdict.workEmailDomain).toBe("acme.example");
       expect(verdict.codeRequired).not.toBe(true);
       await referrerPage.goto("/");
+      await settleConsent(referrerPage);
       await expect(referrerPage).toHaveURL(/\/referrer-home$/);
       await expect(referrerPage.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       await capture(referrerPage, info, "referrer-home");

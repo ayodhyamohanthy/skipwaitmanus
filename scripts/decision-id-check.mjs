@@ -20,7 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
+import { compareDecisionIds, decisionIdDigits, decisionIdFromFileName, nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
 
 const DECISIONS = "docs/DECISIONS.md";
 const DECISIONS_DIR = "docs/decisions";
@@ -58,6 +58,11 @@ const migrationsOf = paths => (Array.isArray(paths) ? paths : []).flatMap(path =
 
 const maxOf = nums => nums.reduce((max, n) => (n > max ? n : max), 0);
 const migrationNumber = n => String(n).padStart(4, "0");
+/** A huge id in a message: its first digits and its length (a 250-digit id is not readable in full). */
+const briefDecisionId = id => {
+  const digits = decisionIdDigits(id) ?? "";
+  return digits.length > 20 ? `D-${digits.slice(0, 6)}… (${digits.length} digits)` : id;
+};
 
 /**
  * The rules, with no I/O. `head`, `main` and `base` are docs/DECISIONS.md texts; the migration
@@ -102,6 +107,29 @@ export function decisionIdViolations({ head = "", main = "", base = "", headFile
     if (onMain && onMain.prefix !== r.prefix) violations.push(`${r.id} is already used on origin/main by a different decision (a collision). Renumber this branch's row to the next free ID, ${nextId}.`);
   }
 
+  // PROCESS-decision-id-monotonic (2 Jan 2027): a new decision id comes from the register, never chosen by hand.
+  // On 1 Jan five ids landed below origin/main's highest and the picker never counted those rulings as newer
+  // (D-202), so an id absent from origin/main must be above its highest and no farther above it than the
+  // number of new decisions this head adds (main's highest + 1, +2, ... - the assigner's ids).
+  const mainIds = new Set(mainRows.map(r => r.id));
+  let highest = null;
+  for (const r of mainRows) if (compareDecisionIds(r.id, highest) > 0) highest = r.id;
+  const newOnHead = [...new Set(headRows.map(r => r.id))].filter(id => !mainIds.has(id));
+  if (highest !== null && newOnHead.length > 0) {
+    const nextFree = nextDecisionId(mainRows.map(r => r.id));
+    const addedAbove = newOnHead.filter(id => compareDecisionIds(id, highest) > 0).length;
+    const fromRegister = `The next free id from the register is ${briefDecisionId(nextFree)}: run node scripts/decision-id-assign.mjs --base origin/main — an id comes from the register, never by hand.`;
+    const highestDigits = BigInt(decisionIdDigits(highest) ?? "0");
+    for (const id of newOnHead) {
+      if (compareDecisionIds(id, highest) <= 0) {
+        violations.push(`${id} is below origin/main's highest decision id ${briefDecisionId(highest)}, so the picker never counts it as newer (D-202). ${fromRegister}`);
+        continue;
+      }
+      const jump = BigInt(decisionIdDigits(id) ?? "0") - highestDigits;
+      if (jump > BigInt(addedAbove)) violations.push(`${id} is ${jump.toString()} above origin/main's highest decision id ${briefDecisionId(highest)} while this head adds ${addedAbove} decision id(s) above it — a chosen id far above the register. ${fromRegister}`);
+    }
+  }
+
   const headM = migrationsOf(headMigrations);
   const mainM = migrationsOf(mainMigrations);
   const baseNames = new Set(migrationsOf(baseMigrations).map(m => m.name));
@@ -129,7 +157,8 @@ const migrationsAt = ref => git(["ls-tree", "--name-only", `${ref}:${DEPLOY_DIR}
 const decisionFilesAt = ref => {
   let names;
   try { names = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]).split("\n").filter(Boolean); } catch { return []; }
-  return names.filter(name => /^docs\/decisions\/D-\d{3,}\.md$/.test(name)).flatMap(name => {
+  // BUG-7994: D-<id>.md or, past 255 bytes, D-z<base36>.md.
+  return names.filter(name => name.startsWith(`${DECISIONS_DIR}/`) && !name.slice(DECISIONS_DIR.length + 1).includes("/") && decisionIdFromFileName(name.slice(DECISIONS_DIR.length + 1)) !== null).flatMap(name => {
     const text = fileAt(ref, name);
     return text ? [parseDecisionFile(text)] : [];
   });

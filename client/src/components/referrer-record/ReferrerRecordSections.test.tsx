@@ -108,6 +108,32 @@ describe("ReferrerRecordSections", () => {
     expect(await screen.findByText("4 people are asking for a referral at Acme.")).toBeTruthy();
   });
 
+  it("names a dropped connection in plain words, never the browser's raw text", async () => {
+    // REFER-inbox-impact-net (red first).
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    render(<ReferrerRecordSections />);
+    expect(await screen.findByText("We could not load your referral record.")).toBeTruthy();
+    expect(screen.getByText("Unable to reach the server. Please check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it("names Safari's dropped connection in the same plain words and recovers on Try again", async () => {
+    const fetchMock = vi.fn(async () => { throw new TypeError("Load failed"); });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ReferrerRecordSections />);
+    expect(await screen.findByText("Unable to reach the server. Please check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText(/Load failed/)).toBeNull();
+    stubFetch(record());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("4 people are asking for a referral at Acme.")).toBeTruthy();
+  });
+
+  it("keeps a server refusal's own message", async () => {
+    stubFetch({ error: "Referral record is paused for maintenance" }, false, 503);
+    render(<ReferrerRecordSections />);
+    expect(await screen.findByText("Referral record is paused for maintenance")).toBeTruthy();
+  });
+
   it("treats an invalid payload as an error instead of rendering invented fields", async () => {
     stubFetch({ generatedAt: NOW, people: [{ requestId: 1 }] });
     render(<ReferrerRecordSections />);

@@ -19,6 +19,7 @@ import { createAlertChannelDelivery } from "../server/alertChannelsDelivery";
 import { createAlertChannelsStore } from "../server/alertChannelsStore";
 import { ALERT_CHANNELS_PATH, WHATSAPP_WEBHOOK_PATH } from "../shared/alertChannels";
 import { devSignIn, expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.ALERT_CHANNELS_CAPTURE_DIR ? join(ROOT, process.env.ALERT_CHANNELS_CAPTURE_DIR) : null;
@@ -143,6 +144,7 @@ for (const viewport of WIDTHS) {
         await fx.update(users).set({ canonicalPersonId: created }).where(eq(users.id, seeker.id));
       }
       await page.goto("/settings?section=notifications");
+      await settleConsent(page);
       await expect(page.getByRole("heading", { name: "Alerts beyond email" })).toBeVisible();
       const section = page.locator('[data-skipwait-screen="alert-channels"]');
       await expect(section.getByText(/At most one channel message a day/i)).toBeVisible();

@@ -61,9 +61,30 @@ export const RETRYABLE_GUARD_ERROR_CODES: ReadonlySet<string> = new Set([
   "EPIPE",
 ]);
 
+/**
+ * Drizzle 0.45 rethrows each driver error as `DrizzleQueryError`, with the mysql2 error (and its
+ * `ER_LOCK_DEADLOCK` / `ER_LOCK_WAIT_TIMEOUT` code) on `.cause`. A check that reads only the top
+ * level therefore misses the retryable blip in production and logs `code: null`. Walk the cause
+ * chain instead (same shape as server/dbErrors.ts): five inspected levels, a cycle ends the walk.
+ */
+const MAX_INSPECTED_GUARD_ERROR_LEVELS = 5;
+
+export function guardErrorCode(error: unknown): string | null {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let level = 0; level < MAX_INSPECTED_GUARD_ERROR_LEVELS; level += 1) {
+    if (!current || typeof current !== "object" || seen.has(current)) return null;
+    seen.add(current);
+    const typed = current as { code?: unknown; cause?: unknown };
+    if (typeof typed.code === "string") return typed.code;
+    current = typed.cause;
+  }
+  return null;
+}
+
 export function isRetryableGuardError(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === "string" && RETRYABLE_GUARD_ERROR_CODES.has(code);
+  const code = guardErrorCode(error);
+  return code !== null && RETRYABLE_GUARD_ERROR_CODES.has(code);
 }
 
 /** Exactly one more attempt, and only for the codes above. Everything else is thrown on the first try. */
@@ -86,10 +107,10 @@ async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDe
     // distinguishable from a refusal, so it is never reported as "confirm your work email".
     // This catch used to swallow the cause as well: nothing downstream could say why the guard was
     // unreadable, so the failure was blind as well as closed. One line, no behaviour change.
-    const cause = error as { name?: unknown; code?: unknown; message?: unknown } | null;
+    const cause = error as { name?: unknown; message?: unknown } | null;
     console.error("[referrer-gate] employment guard unreadable", {
       name: typeof cause?.name === "string" ? cause.name : "Error",
-      code: typeof cause?.code === "string" ? cause.code : null,
+      code: guardErrorCode(error),
       message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null,
     });
     return { configured: true, employment: null, unreadable: true };
@@ -407,8 +428,7 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
         return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
       });
       return retryGuardReadOnce(read, error => {
-        const code = (error as { code?: unknown } | null)?.code;
-        console.error("[referrer-gate] employment guard read retried once", { code: typeof code === "string" ? code : null });
+        console.error("[referrer-gate] employment guard read retried once", { code: guardErrorCode(error) });
       });
     },
   };

@@ -41,6 +41,10 @@ const WALK_LIMIT = 5;
 // and nothing else - a test, a local run - ever inherits an answer it did not ask for.
 const sharePath = process.env.DEPLOY_RECONCILE_SHARE || "";
 const reads = { total: 0 };
+// #7797: the newest green commit when it came from the fallback read rather than the five-commit walk. The walk only
+// ever names a commit at or near main's head, but the fallback can name an older one, so production is moved to it
+// only when a comparison shows production is actually behind it.
+let fallbackGreen = null;
 
 function say(message) {
   console.error(`deploy-reconcile: ${message}`);
@@ -99,6 +103,7 @@ async function newestGreen() {
     const remembered = JSON.parse(readFileSync(sharePath, "utf8"));
     if (typeof remembered?.sha === "string" && Date.now() - Number(remembered.at) < 10 * 60_000) {
       say(`newest green main commit ${remembered.sha.slice(0, 9)} (read once by the other target in this run)`);
+      if (remembered.fallback === true) fallbackGreen = remembered.sha;
       return remembered.sha;
     }
   } catch { /* no answer from this run yet */ }
@@ -121,10 +126,24 @@ async function newestGreen() {
       return commit.sha;
     }
   }
-  // A commit more than five behind the head is not "the newest green" in any useful sense: if nothing in five is
-  // green, the queue has not caught up, and saying so is the honest answer rather than reading on.
-  say(`no green main commit in the last ${WALK_LIMIT}; the queue has not caught up`);
-  return null;
+  // #7797: "nothing in five is green, so the queue has not caught up" is false while merges keep arriving: CI cancels
+  // an in-progress main run when the next push lands, so on a busy evening no run near the head ever finishes and the
+  // queue never catches up. On 31 Dec 2026 that left production 53 merges behind for hours although 484f0e3fbd was
+  // green. So, only when the walk finds nothing, one more read asks for the newest successful push run of main's CI -
+  // the newest commit main's CI actually passed. It costs nothing in the common case and one read in this one, and the
+  // deploy still re-resolves and gates its own target.
+  say(`no green main commit in the last ${WALK_LIMIT}; asking for the newest successful main CI run`);
+  const fallback = await gh(`/repos/${repo}/actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&event=push&status=success&per_page=1`);
+  const run = (fallback?.workflow_runs ?? [])[0];
+  const sha = run?.status === "completed" && run?.conclusion === "success" && typeof run.head_sha === "string" ? run.head_sha : null;
+  if (!sha) {
+    say("main's CI has no successful push run; the queue has not caught up");
+    return null;
+  }
+  say(`the newest successful main CI run is on ${sha.slice(0, 9)}; every run since was cancelled or has not finished`);
+  fallbackGreen = sha;
+  if (sharePath) { try { writeFileSync(sharePath, JSON.stringify({ sha, at: Date.now(), fallback: true })); } catch { /* a shared answer is an optimisation, not a requirement */ } }
+  return sha;
 }
 
 /**
@@ -277,6 +296,13 @@ async function reconcile() {
   if (live === target) {
     say(`live is ${live.slice(0, 9)}, the newest green main commit; nothing owed`);
     return;
+  }
+  if (target === fallbackGreen) {
+    const comparison = await compareCommits(live, target);
+    if (comparison.status !== "ahead") {
+      say(`live ${live.slice(0, 9)} is not behind ${target.slice(0, 9)} (${comparison.status}); not overriding it`);
+      return;
+    }
   }
   const handled = await deployAlreadyHandled(target, Date.now());
   if (handled) {

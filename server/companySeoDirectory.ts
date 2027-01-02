@@ -47,6 +47,19 @@ export function buildCompanySeoDirectory(rows: readonly CompanyRecord[], domains
   return { records, bySlug };
 }
 
+/**
+ * COLD-company-seo-slug (owner, 2 Jan 2027): one company by slug, built by the same builder the warm path uses, so
+ * the primary-domain choice, normalization, listing status and "no valid primary domain means no page" rules cannot
+ * drift between the two paths. Returns null when the source cannot answer by slug or the slug is not a company: a
+ * caller that gets null keeps whatever it would have answered without this read, and never invents identity.
+ */
+export async function loadCompanySeoSlugCompany(source: Pick<CompanyDirectorySource, "loadSlug">, slug: string): Promise<CompanySeoDirectoryCompany | null> {
+  if (!source.loadSlug) return null;
+  const found = await source.loadSlug(slug);
+  if (!found) return null;
+  return buildCompanySeoDirectory([found.company], found.domains).bySlug.get(found.company.slug) ?? null;
+}
+
 export async function loadCompanySeoDirectory(source: Pick<CompanyDirectorySource, "loadCompanies" | "loadDomains">): Promise<CompanySeoDirectoryView> {
   const [rows, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
   return buildCompanySeoDirectory(rows, domains);

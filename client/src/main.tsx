@@ -22,7 +22,7 @@ import { loadRevealFonts } from "./lib/revealFonts";
 import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
-import { reportQueryCacheError } from "./lib/apiFetch";
+import { installValidatingRetry, reportQueryCacheError } from "./lib/apiFetch";
 import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk, setChunkImportReporter } from "./lib/lazyWithReload";
 import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { DeferredMount } from "./components/DeferredMount";
@@ -39,6 +39,11 @@ const InstallPrompt = lazyWithReload(() => import("./components/install/InstallP
 const InstallBar = lazyWithReload(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
 const WebPushOffer = lazyWithReload(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
 const InstalledAppBadge = lazyWithReload(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
+// DEPLOY-validating-503-retry-every-call-site (1 Jan 2027): a form POST that arrives while the API is still
+// validating its schema gets a 503 nothing in the client understood, and the edge only retries safe methods, so the
+// submission was lost. The retry lives on fetch itself so every call site has it, not only the ones importing
+// apiFetch. Installed before anything on the page can send a request.
+installValidatingRetry();
 // The browser fires beforeinstallprompt once, possibly before the lazy install UI mounts; capture it at boot.
 attachInstallCapture();
 

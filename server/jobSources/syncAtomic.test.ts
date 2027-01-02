@@ -5,7 +5,9 @@ import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// POOL-split (1 Jan 2027): the catalog store opens the jobs' pool, so the mock answers for that export too - the same
+// fake database, because these tests are about the read, not about which pool served it.
+vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
 afterEach(() => database.getDb.mockReset());
 
 const BEFORE = new Date("2026-12-06T10:00:00.000Z");

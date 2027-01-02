@@ -297,9 +297,14 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         </Suspense>
       ) : null}
     >
-      <div data-skipwait-screen="explore-company" className="max-w-[960px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-4 max-gdesk:pb-6">
+      {/* EXPLORE-company-hero-consent-band (D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+          on a first-visit phone the pinned consent card covers the hero's one black commit ("Ask for a referral")
+          at 320x568, so the phone top spacing collapses by the published band (--sw-consent-height) like /explore
+          (D-10002) and the next-step block pays the band as its scroll margin and bottom padding; a stored choice
+          (0px band) leaves today's spacing exactly. */}
+      <div data-skipwait-screen="explore-company" className="max-w-[960px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:pb-6">
         <BackLink />
-        <header className="mt-4">
+        <header className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]">
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-g-tile bg-g-surface-selected text-[16px] font-semibold tracking-[0.02em] text-g-ink-2">
               {company.initials}
@@ -313,12 +318,12 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
           {openingOnly || !BONUS_PAGES ? null : <CompanyBonusSlot company={company} />}
         </header>
 
-        <div className="mt-6">
+        <div className="mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)] max-gdesk:[&>section]:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p:first-of-type]:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">
           {/* P0 (owner, 22 Dec 2026): a company with no verified referrer is never told it has one. The ask
               stays, and the reason says where the request actually goes and that nothing is spent until
               somebody can see it - the same words the rest of the product uses (D-439, D-034/D-047). */}
           <GoalNextStep reason={company.referrerPresence === "none" ? requestWaitsNote() : oneRequestSentence(company.name)}>
-            <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
+            <GoalButton variant="primary" touch="large" className="gdesk:min-w-[280px] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={openHeroAsk}>Ask for a referral</GoalButton>
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>

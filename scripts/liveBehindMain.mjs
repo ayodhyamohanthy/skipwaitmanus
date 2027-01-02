@@ -56,6 +56,63 @@ export const WEB_PATHS = [
 ];
 
 /** True when a commit's changed files include a path the web deploy ships. */
+/**
+ * REL-halves-gap-by-class (owner, 1 Jan 2027): the API and the web deploy separately and are allowed to sit on
+ * different commits - each half resolves its own target from main, and the guards that matter (REL-rollback-skew,
+ * D-212, and the shared-schema guard, D-1258) refuse the dangerous orders rather than requiring equality. What the
+ * alert could not say was whether a particular gap mattered: "api ahead by 15 commits" is true and supports the
+ * false inference that the site is serving a mismatched pair. On 1 Jan 2027 the fifteen commits between the two
+ * halves contained nothing under client/, shared/ or the schema contract, so the gap was in things the web does not
+ * render - and a person had to read commit lists to find that out. This classifies the files between the halves so
+ * the alert says it in the same line. It changes what is reported, never what any guard refuses.
+ */
+export const GAP_CLASSES = Object.freeze([
+  ["client", /^client\//],
+  ["shared", /^shared\//],
+  ["schema", /^drizzle\/|^server\/schema\.ts$|^server\/schemaReconcile\.ts$/],
+  ["functions", /^functions\//],
+  ["server", /^server\//],
+  ["scripts", /^scripts\//],
+  ["docs", /^docs\//],
+]);
+
+/**
+ * Count the files between the two halves by class. Each file lands in the first class it matches, so the counts
+ * add up to the file count and `other` is what no class claims - never a silent remainder.
+ */
+export function classifyGapFiles(files) {
+  const list = (files ?? []).filter(file => typeof file === "string" && file.length > 0);
+  const counts = Object.fromEntries(GAP_CLASSES.map(([name]) => [name, 0]));
+  let other = 0;
+  for (const file of list) {
+    const match = GAP_CLASSES.find(([, pattern]) => pattern.test(file));
+    if (match) counts[match[0]] += 1;
+    else other += 1;
+  }
+  return { files: list.length, counts, other };
+}
+
+/**
+ * One line naming the gap between the halves by class, or null when they are the same commit.
+ *
+ * `gap` is what the caller read from the compare endpoint: `{ commits, files }`. A null gap means the range could
+ * not be read, and the line says so rather than reporting zeros, because a zero that means "unread" is the defect
+ * this whole row exists to remove.
+ */
+export function gapLine({ apiLive, webLive, gap } = {}) {
+  if (!apiLive || !webLive || apiLive === webLive) return null;
+  const short = sha => String(sha).slice(0, 9);
+  const pair = `api ${short(apiLive)} and web ${short(webLive)}`;
+  if (!gap || typeof gap.files !== "number") {
+    return `${pair} are on different commits and the files between them could not be read, so this says nothing about whether the gap matters`;
+  }
+  const { counts, other } = gap;
+  const parts = GAP_CLASSES.map(([name]) => `${counts[name] ?? 0} ${name}`);
+  if (other) parts.push(`${other} other`);
+  const commits = typeof gap.commits === "number" ? gap.commits : null;
+  return `${pair} are ${commits === null ? "on different commits" : `${commits} commits apart`}: ${gap.files} files changed, ${parts.join(", ")}`;
+}
+
 export function touchesWeb(files) {
   return (files ?? []).some(file => WEB_PATHS.some(pattern => pattern.test(file)));
 }
@@ -172,8 +229,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     now: new Date().toISOString(),
     thresholdMinutes: Number(process.env.LIVE_BEHIND_THRESHOLD_MINUTES ?? DEFAULT_THRESHOLD_MINUTES),
   });
+  // REL-halves-gap-by-class: the two halves are allowed to differ; this says whether the difference matters.
+  let halves = null;
+  if (liveApi && liveWeb && liveApi !== liveWeb) {
+    const compare = await getJson(`/repos/${repo}/compare/${liveWeb}...${liveApi}`);
+    halves = gapLine({
+      apiLive: liveApi,
+      webLive: liveWeb,
+      gap: compare ? { commits: compare.total_commits, files: (compare.files ?? []).length, ...classifyGapFiles((compare.files ?? []).map(file => file.filename)) } : null,
+    });
+  }
   const skipped = decision.behind ? await lastSkippedDeployRun() : null;
-  const out = { ...decision, skipped };
+  const out = { ...decision, halves, skipped };
   console.log(JSON.stringify(out, null, 2));
   if (process.env.GITHUB_OUTPUT) {
     const lines = [`behind=${decision.behind}`];
@@ -181,6 +248,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       lines.push(`behind_${name}=${line.behind}`, `live_${name}=${line.live ?? ""}`, `target_${name}=${line.target ?? ""}`,
         `green_since_${name}=${line.greenSince ?? ""}`, `minutes_${name}=${line.minutes ?? ""}`, `reason_${name}=${line.reason}`);
     }
+    if (halves) lines.push(`halves=${halves}`);
     if (skipped) lines.push(`skipped_run=${skipped.name} ${skipped.url}`);
     const { appendFileSync } = await import("node:fs");
     appendFileSync(process.env.GITHUB_OUTPUT, lines.join("\n") + "\n");

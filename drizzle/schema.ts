@@ -2519,9 +2519,14 @@ export const operationalActivityLogs = mysqlTable("operationalActivityLogs", {
   resourceType: varchar("resourceType", { length: 80 }),
   resourceId: varchar("resourceId", { length: 120 }),
   companyDomain: varchar("companyDomain", { length: 255 }),
+  // BOTH-ROLES-OFFERED-UNIQUE (1 Jan 2027): a nullable key column with a unique index, the same shape as
+  // privacyRequests.activeKey (drizzle/0018) and dataExports.activeKey. Set on `both_roles_prompt.offered` only, to
+  // the canonical person key, so a second offer for one person is a no-op at the database rather than a rule the write
+  // path has to be trusted to keep. MySQL allows many NULLs in a unique index, so every other receipt is unaffected.
+  activeKey: varchar("activeKey", { length: 80 }),
   metadata: text("metadata"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [index("operational_activity_created_idx").on(table.createdAt), index("operational_activity_actor_idx").on(table.actorUserId), index("operational_activity_action_idx").on(table.action)]);
+}, table => [uniqueIndex("operational_activity_active_key_unique").on(table.activeKey), index("operational_activity_created_idx").on(table.createdAt), index("operational_activity_actor_idx").on(table.actorUserId), index("operational_activity_action_idx").on(table.action)]);
 
 export const privacyRequests = mysqlTable("privacyRequests", {
   id: int("id").autoincrement().primaryKey(),

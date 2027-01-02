@@ -2,10 +2,12 @@
 // as the screen labels it (D-180), goes back up by the cost the compose screen
 // quoted.
 import { attachResume, dismissBothRolesPromptIfShown, expectCreated, devSignIn, expect, quotedCost, readBalance, REFERRER_COMPANY, sendAsk, test, writeAsk } from "./fixtures";
+import { settleConsent } from "./consent";
 
 test("withdraw returns the referral", async ({ context, page }) => {
   await devSignIn(context);
   await page.goto("/ask");
+  await settleConsent(page);
   const before = await readBalance(page);
   await writeAsk(page);
   const cost = await quotedCost(page);

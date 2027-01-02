@@ -3,6 +3,7 @@
 // public route registry (shared/publicRoutes.ts, ~24 KB raw) into every route graph. applySeo still
 // owns the public-route head (canonical, hreflang, breadcrumb JSON-LD) and re-exports these helpers.
 import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
+import { desiredDocumentLang } from "./documentLanguage";
 
 /** The title names the host the page is read on; the wordmark in the page body stays as it is. */
 export function hostBrand() {
@@ -87,7 +88,12 @@ export function applySignedInSeo(input: { title: string; description: string; pa
   link.href = `${origin}${input.path}`;
   if (input.robots) upsertMeta("name", "robots", input.robots);
   else document.querySelectorAll('meta[name="robots"]').forEach(node => node.remove());
-  document.documentElement.lang = "en";
+  // I18N-lang-copy (owner, 1 Jan 2027): this writer used to hard-code "en", so it was a third answer to the same
+  // question and the only one that could not be right on a localised route. It now reads the same resolver every
+  // other writer reads. The alternates below are still removed: these are signed-in, noindex routes with no twin of
+  // their own, and a stale /es pair left in the head by a client-side move here would describe this page wrongly.
+  const lang = desiredDocumentLang(input.path);
+  if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   document.head.querySelectorAll("link[rel=alternate][hreflang]").forEach(stale => stale.remove());
   titleWriteVersion += 1;
 }

@@ -46,6 +46,8 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
   // robots.txt allows /search/ and disallows only /private/ and /refreshFacet/ (measured 22 Dec 2026, evidence in
   // sourceAdmission.ts). The five Workday tenants the directory already carries are deliberately not seeded: their
   // hosts answer our client a Cloudflare challenge, so a row here would be a source that fails every sweep.
+  // SUPERSEDED 31 Dec 2026: the owner reversed D-469 ("Read the boards we need jobs"), so Workday is a permitted
+  // provider and the tenants below are seeded on their own measurements.
   {
     companySlug: "expedia",
     provider: "workday",
@@ -80,6 +82,115 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     boardToken: "postman.wd108.myworkdayjobs.com/careers",
     evidenceUrl: "https://postman.wd108.myworkdayjobs.com/careers",
     verifiedAt: "2026-12-22T16:35:00.000Z",
+    status: "verified",
+  },
+  // JOBS-workday-reversal (owner, 31 Dec 2026): after D-469 was reversed, every Workday tenant still missing from this
+  // file was measured on
+  // 31 Dec between 18:09 and 18:13 IST with the reader's own call - POST https://<host>/wday/cxs/<tenant>/<site>/jobs,
+  // {"appliedFacets":{},"limit":20,"offset":0,"searchText":""} - and each host's robots.txt was read first and allows
+  // the site path named here. `total` is Workday's cap, not a count, so a tenant reporting 2000 is a board of at least
+  // 2000 and the reader pages until a page comes back short.
+  //
+  // CrowdStrike, Visa and Samsung are measured the same way and are NOT repeated here: this file already names all
+  // three from 27 Dec (JOBS-workday-class), and the seed asserts one entry per companySlug. Target is still absent on
+  // purpose - the 27 Dec measurement recorded it serving one cold 200 and then a Cloudflare challenge on every repeat,
+  // and that is unchanged today: its board answered once at 18:10 IST and its robots is a plain Allow, but a board at
+  // its 2000 cap needs ~100 pages, so it stays out until something can read it whole.
+  //
+  // Provenance is stated per entry because it differs. barclays' token was read off search.jobs.barclays, browserstack's
+  // off browserstack.com/careers, accenture's off accenture.com/careers, intel's off jobs.intel.com and iqvia's off
+  // iqvia.com/careers. nvidia's was not on nvidia.com's own careers pages, which name no Workday host; it is on
+  // jobs.nvidia.com, which does, so the token has the same provenance as the rest.
+  {
+    companySlug: "barclays",
+    provider: "workday",
+    boardToken: "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+    evidenceUrl: "https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+    verifiedAt: "2026-12-31T12:45:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "browserstack",
+    provider: "workday",
+    boardToken: "browserstack.wd3.myworkdayjobs.com/External",
+    evidenceUrl: "https://browserstack.wd3.myworkdayjobs.com/External",
+    verifiedAt: "2026-12-31T12:45:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "nvidia",
+    provider: "workday",
+    boardToken: "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+    evidenceUrl: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+    verifiedAt: "2026-12-31T12:45:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "accenture",
+    provider: "workday",
+    boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers",
+    evidenceUrl: "https://accenture.wd103.myworkdayjobs.com/AccentureCareers",
+    verifiedAt: "2026-12-31T12:45:00.000Z",
+    status: "verified",
+  },
+  // JOBS-workday-reversal, second pass (31 Dec 2026, 18:22 IST): the same measurement found two more tenants people
+  // search for while sizing the 111. Intel 790 postings (first "Sort/Test Module Engineering Manager"), site path taken
+  // from its own robots Allow: /External/. IQVIA 1,744 (first "Country Site Activation Internship - 6 months"), path
+  // from robots Allow: /IQVIA/. Concentrix, Bank of America and Palo Alto Networks were also found on Workday and are
+  // NOT seeded here: Concentrix runs one career site per country and the India one answered 0 postings, and Bank of
+  // America's and Palo Alto's site paths could not be established from robots, so a token for them would be a guess.
+  {
+    companySlug: "intel",
+    provider: "workday",
+    boardToken: "intel.wd1.myworkdayjobs.com/External",
+    evidenceUrl: "https://intel.wd1.myworkdayjobs.com/External",
+    verifiedAt: "2026-12-31T12:52:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "iqvia",
+    provider: "workday",
+    boardToken: "iqvia.wd1.myworkdayjobs.com/IQVIA",
+    evidenceUrl: "https://iqvia.wd1.myworkdayjobs.com/IQVIA",
+    verifiedAt: "2026-12-31T12:52:00.000Z",
+    status: "verified",
+  },
+  // JOBS-successfactors-seeds (owner, 31 Dec 2026): the four SuccessFactors employers among the 111 that had no source
+  // row. This reader already exists and is seeded for Deloitte India, so these cost a seed entry and a first read, not
+  // a build. Each was read on 31 Dec at 18:30 IST through the reader's own path - GET https://<host>/search/?q=&startrow=0 -
+  // and each served the exact markup it parses (25 rows a page with class data-row and jobTitle-link, the total in
+  // "of <b>N</b>"): SAP 270 postings, EY 9,842, PwC 89, Nomura 491. EY is the one to watch: at 25 rows a page that is
+  // 394 pages, so a full pass over it is a sweep of its own and its cursor will take many runs to clear.
+  {
+    companySlug: "sap",
+    provider: "successfactors",
+    boardToken: "careers.sap.com",
+    evidenceUrl: "https://careers.sap.com/search/?q=&startrow=0",
+    verifiedAt: "2026-12-31T13:00:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "ey",
+    provider: "successfactors",
+    boardToken: "careers.ey.com",
+    evidenceUrl: "https://careers.ey.com/search/?q=&startrow=0",
+    verifiedAt: "2026-12-31T13:00:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "pwc",
+    provider: "successfactors",
+    boardToken: "careers.pwc.com",
+    evidenceUrl: "https://careers.pwc.com/search/?q=&startrow=0",
+    verifiedAt: "2026-12-31T13:00:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "nomura",
+    provider: "successfactors",
+    boardToken: "careers.nomura.com",
+    evidenceUrl: "https://careers.nomura.com/search/?q=&startrow=0",
+    verifiedAt: "2026-12-31T13:00:00.000Z",
     status: "verified",
   },
   // JOBS-radancy (owner, 22 Dec 2026): Intuit's board is Radancy's other template - 599 postings over 40 pages,

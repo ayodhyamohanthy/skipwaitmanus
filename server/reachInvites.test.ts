@@ -180,7 +180,7 @@ vi.mock("./supplyReward", async importOriginal => {
 });
 
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
-import { claimPersonalReferralInvite, completeWorkEmailOtpEnrollment, fulfillCompanyCoverageInvitation } from "./db";
+import { claimPersonalReferralInvite, completeWorkEmailOtpEnrollment, fulfillCompanyCoverageInvitation, listActiveCoverageInviteCodesForRequests } from "./db";
 
 const INVITER = 7;
 const JOINER = 12;
@@ -345,7 +345,7 @@ describe("coverage invitation matches a listed company's domain family (D-956)",
     listedAcme();
     await activeCoverageInvite();
     expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
-    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
     expect(recorder.calls).toEqual([]);
   });
 
@@ -353,7 +353,61 @@ describe("coverage invitation matches a listed company's domain family (D-956)",
     listedAcme();
     await activeCoverageInvite();
     expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "sub.acme.com" })).toEqual({ rewarded: false, reason: "ineligible" });
-    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
     expect(recorder.calls).toEqual([]);
+  });
+});
+
+describe("REFER-coverage-invite-burn: a wrong-domain or self attempt never burns the coverage invitation", () => {
+  const listedAcme = () => store.reset([
+    [users, [
+      person(INVITER, "seeker@example.com", "2026-11-01T00:00:00.000Z", 51),
+      person(JOINER, "friend@example.com", "2026-12-02T00:00:00.000Z", 52),
+    ]],
+    [companies, [{ id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "Software", location: "Remote", functions: "[]", blurb: "Acme", status: "listed", sortOrder: 0 }]],
+    [companyDomains, [
+      { id: 1, companyId: 1, domain: "acme.com", isPrimary: true },
+      { id: 2, companyId: 1, domain: "acme.io", isPrimary: false },
+    ]],
+  ]);
+
+  it("keeps the invitation active after a wrong-domain attempt and the matching colleague then completes the v2 invite", async () => {
+    switches.supplyRewardV2 = true;
+    listedAcme();
+    await activeCoverageInvite();
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(recorder.calls).toEqual([]);
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "acme.com" })).toEqual({ rewarded: false, reason: "pending_first_decision" });
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+  });
+
+  it("keeps the invitation active after a wrong-domain attempt and the matching colleague then completes the legacy invite", async () => {
+    listedAcme();
+    await activeCoverageInvite();
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-acme-1", workEmailDomain: "acme.com" })).toEqual({ rewarded: true, tokenCount: 1 });
+    expect(store.rows(companyCoverageInvitations)[0]).toMatchObject({ status: "completed", joinerUserId: JOINER });
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+  });
+
+  it("keeps the invitation active after the inviter opens and signs in on their own invite", async () => {
+    listedAcme();
+    await store.db.insert(companyCoverageInvitations).values({
+      id: 8, inviteCode: "cov-self-1", inviterUserId: JOINER, companyDomain: "acme.com", status: "active",
+    });
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-self-1", workEmailDomain: "acme.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(recorder.calls).toEqual([]);
+  });
+
+  it("keeps projecting the invite code from listActiveCoverageInviteCodesForRequests after a wrong-domain attempt", async () => {
+    listedAcme();
+    await store.db.insert(companyCoverageInvitations).values({
+      id: 9, inviteCode: "cov-req-1", inviterUserId: INVITER, companyDomain: "acme.com", referralRequestId: 42, status: "active",
+    });
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-req-1", workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(await listActiveCoverageInviteCodesForRequests(INVITER, [42])).toEqual(new Map([[42, "cov-req-1"]]));
   });
 });

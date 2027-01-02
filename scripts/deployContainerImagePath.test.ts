@@ -22,6 +22,7 @@ echo "WRANGLER $*" >> "$WRANGLER_LOG"
 case "$*" in
   "deployments status"*) printf '%s' '{"versions":[{"version_id":"${OLD_VERSION}","percentage":100}]}' ;;
   "versions upload"*) printf 'Version ID: 22222222-2222-2222-2222-222222222222\\n' ;;
+  "versions deploy ${OLD_VERSION}@100% -y") touch "$WRANGLER_STATE/rolled-back" ;;
   *) : ;;
 esac
 exit 0
@@ -47,11 +48,17 @@ case "$url" in
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OLD_SHA}\\",\\"state\\":\\"ready\\"}"
     elif [ "\${SCENARIO}" = "rollback-other" ]; then
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OTHER_SHA}\\",\\"state\\":\\"ready\\"}"
+    elif [ "\${SCENARIO}" = "versions-rollback" ]; then
+      if [ -f "\$WRANGLER_STATE/rolled-back" ]; then
+        body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${EXPECTED_SHA}\\",\\"state\\":\\"ready\\"}"
+      else
+        body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OTHER_SHA}\\",\\"state\\":\\"ready\\"}"
+      fi
     else
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${EXPECTED_SHA}\\",\\"state\\":\\"ready\\"}"
     fi ;;
   *api/health*)
-    if [ "\${SCENARIO}" = "samerelease" ]; then
+    if [ "\${SCENARIO}" = "samerelease" ] || [ "\${SCENARIO}" = "versions-rollback" ]; then
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${EXPECTED_SHA}\\",\\"state\\":\\"ready\\"}"
     else
       body="{\\"service\\":\\"skipwait-api\\",\\"commitSha\\":\\"\${OLD_SHA}\\",\\"state\\":\\"ready\\"}"
@@ -68,7 +75,9 @@ if [ -n "$wfmt" ]; then printf '%s' "$status"; fi
 exit 0
 `;
 
-function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-take" | "rollback-other") {
+function runDeploy(
+  scenario: "success" | "fail" | "samerelease" | "rollback-no-take" | "rollback-other" | "versions-rollback",
+) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-path-${scenario}-`));
   mkdirSync(join(dir, "scripts"), { recursive: true });
   mkdirSync(join(dir, "bin"), { recursive: true });
@@ -86,6 +95,8 @@ function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-t
 
   const log = join(dir, "wrangler.log");
   writeFileSync(log, "");
+  const state = join(dir, "state");
+  mkdirSync(state, { recursive: true });
   writeFileSync(join(dir, "bin", "wrangler"), WRANGLER_STUB, { mode: 0o755 });
   writeFileSync(join(dir, "bin", "curl"), CURL_STUB, { mode: 0o755 });
 
@@ -101,6 +112,7 @@ function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-t
         PATH: `${join(dir, "bin")}:${process.env.PATH}`,
         WRANGLER: join(dir, "bin", "wrangler"),
         WRANGLER_LOG: log,
+        WRANGLER_STATE: state,
         SCENARIO: scenario,
         OLD_SHA,
         OTHER_SHA,
@@ -112,6 +124,9 @@ function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-t
         WARM_TIMEOUT_SECONDS: "4",
         ROLLBACK_TIMEOUT_SECONDS: "6",
         PRODUCT_TIMEOUT_SECONDS: "4",
+        // BUG-8037: the post-promotion page read retries before it rolls back; two reads, no wait, keep the run short.
+        PAGE_PROBE_ATTEMPTS: "2",
+        PAGE_PROBE_DELAY_SECONDS: "0",
       },
     });
   } catch (error) {
@@ -139,11 +154,26 @@ describe("gated deploy chooses the path a container image change needs", () => {
     expect(code).toBe(0);
   });
 
-  it("rolls production back to the previous version and proves it when the release never answers its sha", () => {
+  // DEPLOY-incident-8031: a versions rollout cannot move a container image. On the image-change path the deploy
+  // must not run one or announce a rollback it cannot perform; it reads what production answers and states that.
+  it("issues no versions-only rollback on the image-change path when the release never answers its sha; states the previous release still answers", () => {
     const { code, out, log } = runDeploy("fail");
     expect(code).toBe(1);
+    expect(log).toMatch(/^WRANGLER deploy --secrets-file \S+ --containers-rollout immediate$/m);
+    expect(log).not.toMatch(/^WRANGLER versions deploy/m);
+    expect(out).toContain(`production is still answering the previous release ${OLD_SHA} (state ready)`);
+    expect(out).toContain("no rollback was issued");
+    expect(out).not.toContain("Rollback verified");
+  });
+
+  // The versions path (image unchanged) keeps its rollback: re-state the previous version at 100% and call it
+  // verified only when production answers the pre-deploy sha again.
+  it("still rolls back on the versions path (image unchanged) and verifies only when production answers the old sha again", () => {
+    const { code, out, log, sha } = runDeploy("versions-rollback");
+    expect(code).toBe(1);
+    expect(log).not.toMatch(/^WRANGLER deploy --secrets-file/m);
     expect(log).toMatch(new RegExp(`^WRANGLER versions deploy ${OLD_VERSION}@100% -y$`, "m"));
-    expect(out).toContain(`Rollback verified: production answers ${OLD_SHA} again`);
+    expect(out).toContain(`Rollback verified: production answers ${sha} again on version ${OLD_VERSION}`);
   });
 
   it("reads the pre-deploy sha before it deploys anything, so the rollback has something to prove", () => {
@@ -154,22 +184,25 @@ describe("gated deploy chooses the path a container image change needs", () => {
     expect(deploy).toBeGreaterThan(read);
   });
 
-  // DEPLOY-rollback-outcome-truth (D-170000, incidents #6845/#6911): the rollback poll timed out on before_sha while
-  // production kept answering the promoted EXPECTED_SHA state ready. The run must report that state and never send
-  // the operator to rollback.yml, which would take a healthy production backwards.
-  it("names the promoted release as still serving when the rollback does not take, with no rollback.yml guidance", () => {
+  // DEPLOY-rollback-outcome-truth (D-170000, incidents #6845/#6911), DEPLOY-incident-8031: when the page probe
+  // exhausts its retries and production is still answering the promoted EXPECTED_SHA state ready, the run reports
+  // that truthfully and issues no versions-only rollback (which cannot move the container image back).
+  it("reports the promoted release still serving, with no versions-only rollback and no rollback.yml guidance", () => {
     const { code, out, log, sha } = runDeploy("rollback-no-take");
     expect(code).toBe(1);
-    expect(log).toMatch(new RegExp(`^WRANGLER versions deploy ${OLD_VERSION}@100% -y$`, "m"));
-    expect(out).toContain(`still answering the promoted release ${sha} (state ready)`);
-    expect(out).toContain("did not take");
+    expect(log).not.toMatch(/^WRANGLER versions deploy/m);
+    expect(out).toContain(`production is still serving the promoted release ${sha} (state ready)`);
+    expect(out).toContain("no rollback was issued");
+    expect(out).not.toContain("did not take");
     expect(out).not.toContain("Re-deploy the previous release with rollback.yml");
   });
 
-  it("keeps the guidance for an unknown state but reports what production actually answers", () => {
-    const { code, out } = runDeploy("rollback-other");
+  it("keeps the guidance for an unknown state on the image-change path and reports what production actually answers", () => {
+    const { code, out, log } = runDeploy("rollback-other");
     expect(code).toBe(1);
-    expect(out).toContain(`HTTP 200 sha ${OTHER_SHA} state ready`);
+    expect(log).not.toMatch(/^WRANGLER versions deploy/m);
+    expect(out).toContain(`production answers HTTP 200 sha ${OTHER_SHA} state ready`);
+    expect(out).toContain("no rollback was issued");
     expect(out).toContain("Re-deploy the previous release with rollback.yml");
   });
 });

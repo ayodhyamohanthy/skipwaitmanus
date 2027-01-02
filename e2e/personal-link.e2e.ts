@@ -3,6 +3,7 @@
 // the composer it leads to, presses Send, signs in, and the request that is
 // finally sent still names the referrer's link (fastTrackCode).
 import { attachResume, expectCreated, expect, isAskPost, REASONS, REFERRER_COMPANY, routeSignInThroughDevPlane, sendAsk, test, writeAsk } from "./fixtures";
+import { settleConsent } from "./consent";
 
 test("a personal link survives sign-in", async ({ referrerPage, context, page }) => {
   // The referrer's own personal link, as their link screen hands it out.
@@ -14,6 +15,7 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
 
   // Signed out, the link opens on the referrer's company.
   await page.goto(linkPath);
+  await settleConsent(page);
   // D-421: the released inbox-link headline; a fresh link has a generated alias, so no screen name shows.
   await expect(page.getByRole("heading", { name: `Ask a verified employee at ${REFERRER_COMPANY}.` })).toBeVisible();
 

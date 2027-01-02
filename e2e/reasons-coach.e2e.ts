@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type BrowserContext, type Page } from "playwright/test";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { REASONS_COACH_HELP, REASONS_COACH_LIMIT_MESSAGE } from "../shared/reasonsCoach";
+import { settleConsent } from "./consent";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const coachPath = resolve(root, "shared/reasonsCoach.ts");
@@ -188,6 +189,7 @@ test("shipped switch off: neither real mount shows a coach control, and Send is 
     try {
       const page = await context.newPage();
       await page.goto(`${base}/ask?coach-proof=off`, { waitUntil: "domcontentloaded" });
+      await settleConsent(page);
       await page.getByRole("heading", { name: "Get referred." }).waitFor();
       await fillAsk(page);
       await expect(page.getByRole("button", { name: "Sharpen this" })).toHaveCount(0);

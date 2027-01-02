@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type Request } from "playwright/test";
 import { pdfFixture } from "../server/fixtures/documents/pdf";
 import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
+import { typedRemainder } from "@shared/typedRemainder";
 
 export { expect };
 
@@ -145,8 +146,25 @@ export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<str
   // snapshot shows the text in the field and no composer path clears it; in failing runs the field's focus
   // ring paints only after the fill returns, in passing runs at once. Key presses are how a person enters a
   // link and avoid the IME commit; the check names a lost link in seconds instead of a 120 s wait at Send.
-  await link.clear();
-  await link.pressSequentially(jobLink);
+  // A key press can itself be dropped on a busy runner: main CI run 53116031687 at 390 px typed the link and
+  // the field held `.../mycs57iq16-productdesigner` (the hyphen was lost), while the same journey passed at
+  // 1280 and 320 in the same run. Type the link again, bounded, when the field does not hold it exactly.
+  //
+  // ASK-link-dropped-key (1 Jan 2027): clearing and retyping the whole link was the wrong repair, because it
+  // treats a dropped key as bad luck and re-rolls the dice. It failed three times on three unrelated pull
+  // requests in one afternoon (#7850, #7873, #7922), and the #7922 run names the mechanism exactly: expected
+  // `.../mycto1ut6-product-designer`, the field held `.../mycto1ut6-product-esigner` - one key, lost in the
+  // middle, with all three attempts losing one. The repair now starts from where the field diverges: the common
+  // prefix is set atomically and only the remainder is typed, so a second drop costs one more repair rather
+  // than a full re-roll, and the per-key delay is long enough for a loaded runner to keep up.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const current = await link.inputValue();
+    if (current === jobLink) break;
+    const { prefix, remainder } = typedRemainder(current, jobLink);
+    await link.fill(prefix);
+    await link.pressSequentially(remainder, { delay: 15 });
+    await page.waitForTimeout(50);
+  }
   await expect(link, "the job link field holds the link that was typed (#5168)").toHaveValue(jobLink);
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);

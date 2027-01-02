@@ -17,7 +17,7 @@
 
 `client/public/llms.txt`, `client/public/llms-full.txt`, `client/public/robots.txt`, `scripts/llmsTxt.test.ts`, this packet and its row file.
 
-- **`client/public/robots.txt`** — add exact `Allow: /api/wall/job-markers$`; keep `Disallow: /api/` and all existing lines; nested `/api/wall/...` stays disallowed.
+- **`client/public/robots.txt`** — add the exact allow `Allow: /api/wall/job-markers$` and `Allow: /api/wall/job-markers?` for its required query string (the same exact + query pair `/api/locations` uses); keep `Disallow: /api/` and all existing lines; nested `/api/wall/...` stays disallowed.
 - **`client/public/llms.txt` and `client/public/llms-full.txt`** — document `GET /api/wall/job-markers?url=<posting link>&url=...` (public, read-only, signed-out, up to 40 links, `public, max-age=30`, response `{ markers: [{ url, opportunityId }] }`, matched by posting link including Ashby/Lever forms, only live verified-employee posts, no identity/private fields, no URLs returns `{ markers: [] }`, 500 on failure) and the ask link shape `/ask?post=<opportunityId>&job=<url>`. State only what the route answers.
 - **Red-first pins in `scripts/llmsTxt.test.ts`** — exact robots allow, nested path disallowed, both llms files name the route, 40-link cap and `markers` shape; keep D-9995 parity and existing pins.
 
@@ -41,4 +41,4 @@
 
 ## Status
 
-- AGENT-READ-wall-job-markers: todo — registered by CEO review D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 (D-085, D-515 stand-in) on origin/main `ac890e9c15`, 1 Jan 2027; packet and row only, no runtime change.
+- AGENT-READ-wall-job-markers: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/agent-read-wall-job-markers

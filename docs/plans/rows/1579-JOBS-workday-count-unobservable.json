@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-workday-count-unobservable",
   "branch": "agent/queue/jobs-workday-count-unobservable-20261227-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-10000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

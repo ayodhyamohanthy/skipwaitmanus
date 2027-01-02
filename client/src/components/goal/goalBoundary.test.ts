@@ -227,6 +227,9 @@ MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
 // REFER-door-arrival (owner, 22 Dec 2026): the arrival card on the referrer door, new and goal-native
 // (GoalButton and goal tokens only), mounted only by the moved ReferDoor page.
 MOVED_SURFACES.add("components/refer/ReferralRequestCard.tsx");
+// AUTH-session-read-transient-503 (#7693): the app-wide "We could not check your sign-in just now" status pill is the goal
+// wrapper GoalNotice, the same pill as the offline and slow-connection notices; the auth provider renders no other goal UI.
+MOVED_SURFACES.add("_core/auth.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

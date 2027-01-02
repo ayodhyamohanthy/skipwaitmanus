@@ -61,6 +61,28 @@ async function waitForOneTapConfig(page: Page) {
   await page.waitForFunction(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config), null, { timeout: 15_000 });
 }
 
+// GATE-one-tap-nonce (owner, 1 Jan 2027): the journeys below stub both the availability answer and the nonce, which is
+// how they test the browser's side of One Tap without a Google account. That left one question nobody asked: can this
+// server issue a nonce at all? Without this test the answer arrives only as a fifteen-second timeout in the journeys
+// below, and a timeout reads as a broken prompt rather than as an environment that never had one. No stubs here.
+test("D-510: the environment can issue a nonce, so the prompt is reachable at all", async ({ newContext, baseURL }) => {
+  const origin = new URL(baseURL ?? "").origin;
+  const context = await newContext();
+  const availability = await context.request.get(`${origin}/api/auth/device-auto-prompt/availability`);
+  expect(availability.status()).toBe(200);
+  expect(await availability.json()).toMatchObject({ enabled: true, oneTap: true });
+  // oneTap:true above is only a claim until a nonce comes back: the flag is what the page trusts before it asks, and the
+  // ceremony is the thing that can actually fail.
+  const ceremony = await context.request.post(`${origin}/api/auth/one-tap/ceremony`, {
+    headers: { origin, "content-type": "application/json" },
+    data: {},
+  });
+  expect(ceremony.status()).toBe(200);
+  const issued = (await ceremony.json()) as { nonce?: string };
+  expect(typeof issued.nonce).toBe("string");
+  expect((issued.nonce ?? "").length).toBeGreaterThan(16);
+});
+
 test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
   const context = await newContext();
   await consentToEssentialCookies(context);
@@ -85,7 +107,9 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
   // turn "wait for the answer" into "never prompt on a first visit".
   await page.waitForFunction(() => (window as unknown as { __swOneTap?: { prompts?: number } }).__swOneTap?.prompts === 1, null, { timeout: 15_000 });
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string; client_id: string; use_fedcm_for_prompt: boolean; itp_support: boolean } } }).__swOneTap.config))
-    .toMatchObject({ nonce: "e2e-nonce-123", use_fedcm_for_prompt: true, itp_support: true });
+    // The client id comes from the bundle, not from the server: an image built without one never reaches initialize at
+    // all, which is the failure this assertion names instead of leaving it to a timeout.
+    .toMatchObject({ nonce: "e2e-nonce-123", client_id: expect.stringContaining(".apps.googleusercontent.com"), use_fedcm_for_prompt: true, itp_support: true });
   await page.evaluate(() => {
     const config = (window as unknown as { __swOneTap: { config: { callback: (response: { credential: string }) => void } } }).__swOneTap.config;
     config.callback({ credential: "e2e-google-credential" });
@@ -148,7 +172,7 @@ test("D-510: the prompt waits for the cookie answer, then appears in the same ta
   expect(ceremonyRequests).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string }; prompts: number } }).__swOneTap.prompts)).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string } } }).__swOneTap.config))
-    .toMatchObject({ nonce: "e2e-nonce-cookie" });
+    .toMatchObject({ nonce: "e2e-nonce-cookie", client_id: expect.stringContaining(".apps.googleusercontent.com") });
 });
 
 test("D-510: a dismissed prompt stays quiet for 14 days on this device", async ({ newContext, baseURL }) => {

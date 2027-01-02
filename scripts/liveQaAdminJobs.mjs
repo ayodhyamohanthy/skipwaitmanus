@@ -1,6 +1,6 @@
 // QA-admin-jobs-readback (D-1200000000): the Live QA `admin-jobs-readback` mode's pure contracts and runner.
 // Manual dispatch only. Signs in as the fixed D-393 QA admin demo (admin@reviewer.skipwait.me, D-542; never the
-// founder, D-400) and proves the four remaining admin-gated jobs legs in one run:
+// founder, D-400) and proves the six admin-gated jobs legs in one run:
 //   1. POST /api/admin/job-sources for a board that cannot be proved inside the 20 s bound answers 422
 //      board_unproven within the bound and writes no source row;
 //   2. POST /api/admin/companies/import with apply:false returns a plan row with non-empty registryMatches (and the

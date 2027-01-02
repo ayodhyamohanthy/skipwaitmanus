@@ -1,6 +1,6 @@
 // SEO-company-backend (D-430/D-537, D-452 (8)): the hourly company SEO refresh through the existing scheduler.
-// Each run takes at most 25 identities: inventory rows not refreshed for 50 minutes (oldest attempt first), then
-// listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
+// Each run takes at most COMPANY_SEO_REFRESH_BATCH identities: inventory rows not refreshed for 50 minutes (oldest
+// attempt first), then listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
 // On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false nothing is read or written.
@@ -9,13 +9,23 @@ import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
 import { runWithRefreshSignal } from "./companySeoAbort";
-import { createMysqlCompanySeoStore } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore } from "./companySeoStore";
 import { getDb } from "./db";
 import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "./companySeoService";
 import type { CompanySeoStore } from "./companySeoStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 
-export const COMPANY_SEO_REFRESH_BATCH = 25;
+/**
+ * SEO-company-capacity (owner, 1 Jan 2027): 180, not 25. A copy's validity is bounded by its own source check -
+ * validUntil = min(generatedAt, checkedAt) + COMPANY_SEO_MAX_AGE_MS - so every identity has to be re-derived inside
+ * that six-hour window or it lapses and drops out of the sitemap until the queue reaches it. At 25 an hour the cycle
+ * was 899/25 = 36 hours against a six-hour validity, so about five sixths of the directory was stale at any moment and
+ * the pages expired in waves: the sitemap served 766 companies at 19:00 on 1 Jan 2027, 735 at 19:44 and 582 at 20:44 on
+ * an unmoved build. 180 an hour holds the whole directory inside the window (180 x 6 = 1,080 against 899 companies
+ * today) with headroom for the directory to grow. Each identity is a database read of the catalog's stored jobs, not a
+ * board fetch, so the run costs query time rather than upstream requests.
+ */
+export const COMPANY_SEO_REFRESH_BATCH = 180;
 /**
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): 2, not 4. Each item is capped at 12 s, so a 25-item run is at most four
  * rounds at 4 and about thirteen at 2 - both fit the hourly window, so halving peak concurrent load on the shared
@@ -23,7 +33,10 @@ export const COMPANY_SEO_REFRESH_BATCH = 25;
  * competing with requests is the leading suspicion behind the job-detail stalls measured on 29 Dec 2026.
  */
 export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
-/** JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. */
+/**
+ * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. Kept well
+ * above the batch so the demand ranking still has a choice to make (SEO-company-capacity, 1 Jan 2027).
+ */
 export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
@@ -31,7 +44,7 @@ export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
 
 export type CompanySeoRefreshDeps = {
   enabled?: () => boolean;
-  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "reserveRefresh">;
+  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "listRefreshExpired" | "reserveRefresh">;
   /**
    * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how many people have a live referral request at each domain, for the
    * domains given. That is the only demand signal the product records - people asking for a referral, not page views or
@@ -86,8 +99,14 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
   return async ({ nowMs }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     const store = deps.store();
+    // COMPANY-seo-expired-named (#7913): a publication that has already lapsed is invisible to the sitemap until a
+    // refresh makes it current; read those rows first so the run retries them ahead of due work every time.
+    const expired = store.listRefreshExpired ? await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs) : [];
     // JOBS-seo-refresh-demand (owner, 29 Dec 2026): read a window wide enough to rank, then spend the batch on the pages
-    // people actually ask about. A store without the wider scan keeps the old oldest-first behaviour exactly.
+    // people actually ask about. A store without the wider scan ranks what it does have the same way - the demanded
+    // pages still lead, with the oldest-first order it returned as the tiebreak (SEO-company-capacity, 1 Jan 2027:
+    // the earlier comment here claimed the fallback kept the old order exactly, and a test passed only because the
+    // demanded page fell outside the 25-item batch, so neither the comment nor the test described the code).
     const candidates = store.listRefreshCandidates
       ? await store.listRefreshCandidates(COMPANY_SEO_REFRESH_CANDIDATES, nowMs)
       : await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);
@@ -112,8 +131,17 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     } else {
       due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
     }
-    const missing = due.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - due.length) : [];
-    const domains = Array.from(new Set([...due, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    // COMPANY-seo-expired-named (#7913): lapsed publications lead the batch, deduplicated against the demand-ranked
+    // candidates, which fill the remaining slots; uninventoried listed companies fill any last slots.
+    const expiredFirst = Array.from(new Set(expired)).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const expiredSet = new Set(expiredFirst);
+    const picked = [...expiredFirst];
+    for (const domain of due) {
+      if (picked.length >= COMPANY_SEO_REFRESH_BATCH) break;
+      if (!expiredSet.has(domain)) picked.push(domain);
+    }
+    const missing = picked.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - picked.length) : [];
+    const domains = Array.from(new Set([...picked, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
     if (domains.length === 0) return { processed: 0, failed: 0 };
     const view = await deps.loadDirectory();
     const resolve = createCompanySeoResolver(view.records);
@@ -122,6 +150,10 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     let itemFailures = 0;
     let firstError: unknown;
     const queue = [...domains];
+    // COMPANY-seo-expired-named (#7913): record each domain's result so the run notes can name identity, not a count.
+    const results = new Map<string, string>();
+    const failedDomains: Array<{ domain: string; result: string }> = [];
+    const errorClass = (error: unknown): string => error instanceof Error ? (error.name || "Error") : typeof error;
     const one = async (domain: string): Promise<void> => {
       const lookup: CompanySeoLookup = { version: 1, kind: "worldwide", domain };
       const resolution = resolve(lookup);
@@ -130,20 +162,38 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
       if (!target || target.identity.domain !== domain) {
         await store.reserveRefresh(domain, Date.now());
         processed += 1;
+        results.set(domain, "skipped");
         return;
       }
       const result: CompanySeoRefreshResult | "timeout" = await withDeadline(
         () => service.refresh(target, { reserveFirst: true, maxAgeMs: 0 }), deps.itemMs ?? COMPANY_SEO_REFRESH_ITEM_MS);
+      results.set(domain, result);
       if (SUCCESS.has(result) || result === "stale" || result === "superseded" || result === "unproven" || result === "deferred") processed += 1;
-      else itemFailures += 1;
+      else { itemFailures += 1; failedDomains.push({ domain, result }); }
     };
     const worker = async () => {
       for (let domain = queue.shift(); domain !== undefined; domain = queue.shift()) {
-        try { await one(domain); } catch (error) { itemFailures += 1; firstError ??= error; }
+        try { await one(domain); } catch (error) {
+          itemFailures += 1;
+          firstError ??= error;
+          const result = errorClass(error);
+          results.set(domain, result);
+          failedDomains.push({ domain, result });
+        }
       }
     };
     await Promise.all(Array.from({ length: Math.min(COMPANY_SEO_REFRESH_CONCURRENCY, domains.length) }, worker));
-    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }) };
+    // D-707: informational notes naming the identities behind a bare count - a lapsed publication still expired at the
+    // end of the run and any domain that failed this run - bounded to 20 lines of 300 characters. A clean run says nothing.
+    const notes: string[] = [];
+    for (const domain of expiredFirst) {
+      const result = results.get(domain);
+      if (result !== undefined && SUCCESS.has(result)) continue;
+      notes.push(`expired: ${domain} publication still expired at the end of the run${result ? ` (last result: ${result})` : ""}`);
+    }
+    for (const { domain, result } of failedDomains) notes.push(`failed: ${domain} (${result})`);
+    const boundedNotes = notes.slice(0, 20).map(line => line.slice(0, 300));
+    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }), ...(boundedNotes.length ? { notes: boundedNotes } : {}) };
   };
 }
 

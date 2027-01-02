@@ -7,7 +7,9 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { apiFetch } from "@/lib/apiFetch";
 import { trackSignupComplete } from "@/lib/journeyEvents";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
+import { rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { EMAIL_LINK_VERIFY_PATH, type EmailSignInLink } from "@shared/emailSignIn";
+import { rememberGoalWorkEmail } from "./referrerWorkEmailHandoff";
 import { SEEKER_DEFAULT_RETURN_TO } from "./seekerReturnTo";
 import { postSignInDestination } from "./signInCompletionNavigation";
 
@@ -32,7 +34,13 @@ export function GoalEmailLinkConfirm({ link, returnTo, onRestart }: { link: Emai
       const body = await res.json().catch(() => ({})) as { signedIn?: boolean; error?: string };
       if (res.ok && body.signedIn) {
         if (link.plane !== "r") trackSignupComplete("link");
-        if (link.plane === "r") recordReferDoorSignInFinish();
+        if (link.plane === "r") {
+          // REFER-email-link-handoff: the same handoff the code form writes, so /referrer enrolls the work email,
+          // redeems the door's coverage invite and lands /inbox once; the next visit is prefilled.
+          rememberSignInEmail("referrer", link.email);
+          rememberGoalWorkEmail(link.email);
+          recordReferDoorSignInFinish();
+        }
         const destination = postSignInDestination({ plane: link.plane === "r" ? "referrer" : "seeker", method: "link", returnTo });
         // Only a same-site path leaves this page (CodeQL js/client-side-unvalidated-url-redirect / xss).
         if (destination.startsWith("/") && !destination.startsWith("//")) window.location.assign(destination);

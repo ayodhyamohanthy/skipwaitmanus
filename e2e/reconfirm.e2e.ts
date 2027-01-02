@@ -2,6 +2,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { test, expect } from "playwright/test";
 import { z } from "zod";
+import { settleConsent } from "./consent";
 
 const readySchema = z.strictObject({ url: z.url().refine(value => new URL(value).hostname === "127.0.0.1") });
 let fixture: ChildProcess | undefined;
@@ -34,6 +35,7 @@ test("old-request consent is readable at 1280/390 and recovers after a failed co
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto(`${baseUrl}/requests`);
+    await settleConsent(page);
     const confirm = page.getByRole("button", { name: "Confirm", exact: true });
     await expect(confirm).toBeVisible();
     await expect(page.getByText("Still want this referral request sent? Confirm to send it.")).toBeVisible();

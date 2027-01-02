@@ -1,0 +1,28 @@
+{
+  "id": "REFER-inbox-impact-net",
+  "title": "Three remaining referrer review/accept fetches — inboxThreads.getList (GoalInbox partial alert renders errorMessage at GoalInbox.tsx:44-46,169,212), GoalReferrerImpact.tsx:87,93,133 (/api/referrer/impact-summary read) and ReferrerRecordSections.tsx:55,67,100 — await fetch with no network translation and render the browser's raw \"Failed to fetch\" / \"Load failed\" on a dropped connection while the sibling rows (queue, access read, writes, claimed review, REFER-review-evidence-net PR #8082 for FitPacket/VouchEvidence/Handoff) translate it; translate at each boundary to the existing offline/network sentences with red-first tests (D-1345, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-inbox-impact-net.md",
+  "tier": 2,
+  "lane": "refer-inbox-impact-net",
+  "branch": "agent/queue/refer-inbox-impact-net",
+  "status": "todo",
+  "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/inbox/inboxThreads.ts",
+    "client/src/pages/goal/inbox/GoalInbox.tsx",
+    "client/src/pages/inboxGoal.test.tsx",
+    "client/src/components/inbox/inboxThreads.test.ts",
+    "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/pages/goal/referrer/goalReferrerImpact.network.test.tsx",
+    "client/src/components/referrer-record/ReferrerRecordSections.tsx",
+    "client/src/components/referrer-record/ReferrerRecordSections.test.tsx",
+    "client/src/lib/referrerNetworkCopy.ts",
+    "client/src/lib/referrerNetworkCopy.test.ts",
+    "docs/plans/REFER-inbox-impact-net.md",
+    "docs/plans/rows/202701028102-REFER-inbox-impact-net.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - referrer journey: sign-in, review, accept on desktop and phone), 2 Jan 2027, origin/main bee99c4d2f33310d9d35f02a20927c7a6699948b; code, tests, rows, decisions and open pull request changed files read (static proof only, no signed-in live probe). Finding: client/src/components/inbox/inboxThreads.ts:193-200 getList awaits fetch at :195 with no catch; GoalInbox.tsx:44-46 errorMessage returns error.message, :169 failed collects asking/access/referring errors and the partial alert at :211-212 renders it (\"Some conversations could not load.\"). GoalReferrerImpact.tsx:87,93,133 awaits /api/referrer/impact-summary and sets the raw reason.message into GoalErrorState body (:133 has no offline branch). ReferrerRecordSections.tsx:55,67,100 has the same raw catch; its offline card at :80 shows only while navigator.onLine is false. The plain sentences already exist in GoalReferrer.tsx:63-70 claimedReadFailureMessage and GoalEmailReviewAction.tsx:94-106 getErrorMessageAndReport. Narrowed after REFER-review-evidence-net (decision D-zjvqthw5jceus07gejtzudqqu3p4s9jlsr6qrqzpfxh5614jz2w95f63l9fq08haq5ytodyc1ga6jv9c99gcil1qf1ksetdcbqctk3nfpfyc0hvg2m7z04xdtop156fsw2cae4lpex2asyj5ezju2f6lbv241yed4w, landed PR #8082, row done) covered FitPacket.tsx, VouchEvidence.tsx and Handoff.tsx while this PR's checks ran. Not covered by this row: REFER-queue-network-copy (PR #7807), REFER-access-net (PR #7931), REFER-write-net (PR #8047), REFER-claimed-review-network-error-copy; PreAcceptQuestionPanel, AtsSubmitCard and InsiderPrepNoteCard already translate. Open PR #4852 (GoalInbox focus rings) touches one file for an unrelated reason. Fix per packet docs/plans/REFER-inbox-impact-net.md: translate a rejected fetch at each of the three boundaries to \"You are currently offline. Check your connection and try again.\" or \"Unable to reach the server. Please check your connection and try again.\", keep server messages and AbortError, red-first tests, validate."
+}

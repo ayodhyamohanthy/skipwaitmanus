@@ -1,5 +1,6 @@
 // Actual local production build, fresh phone contexts and real API responses.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
@@ -8,6 +9,7 @@ import { test, expect, devSignIn, SEEDED_REFERRER_EMAIL, REFERRER_COMPANY } from
 import { PHONE, throttleSlow4G } from "../scripts/liveQaNetwork.mjs";
 import { CONTROL_BUDGET_MS, CONTROL_CPU_BUDGET_MS, CONTROL_CPU_WORKLOAD, PERF_RUNS, REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport, judgeControl, medianOfTimes } from "../scripts/perf-budget.mjs";
 import { PERF_ROUTES, newPerfEvidence, perfAccessMatches, perfDataReady, perfDomReady, readPerfIdentity, recordPerfResponse, type PerfRoute } from "./perfBudgetReady";
+import { closePerfContext } from "./perfBudgetCleanup";
 
 const phone = { viewport: PHONE, screen: PHONE, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" as const };
 test.use({ ...phone, contextOptions: phone, screenshot: "off", trace: "off", video: "off" });
@@ -118,6 +120,53 @@ function medianOf(route: PerfRoute, samples: readonly Measurement[]): Measuremen
   return { ...first, status: clean ? "measured" : "error", realPageMs: median ?? undefined, usableMs: usableMedian ?? undefined };
 }
 
+for (const completeFirst of [false, true]) {
+  test(`performance cleanup cancels an incomplete body (${completeFirst ? "completed identity retained" : "missing identity stays missing"})`, async ({ newContext }) => {
+    test.setTimeout(10_000);
+    const identity = '[{"result":{"data":{"json":null}}}]';
+    const server = createServer((request, response) => {
+      if (request.url?.startsWith("/api/trpc/auth.me")) {
+        response.writeHead(200, { "content-type": "application/json" });
+        if (request.url.includes("pending=1")) response.write(identity.slice(0, -1));
+        else response.end(identity);
+      } else response.end("<!doctype html><title>Response cleanup regression</title>");
+    });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("cleanup_server_address_missing");
+    const origin = `http://127.0.0.1:${address.port}`;
+    const context = await newContext();
+    const pending = new Set<Promise<void>>();
+    const evidence = newPerfEvidence();
+    let cleanup: Promise<void> | undefined;
+    try {
+      const page = await context.newPage();
+      await page.goto(origin);
+      if (completeFirst) {
+        const response = await context.request.get(`${origin}/api/trpc/auth.me`);
+        recordPerfResponse(evidence, { path: "/api/trpc/auth.me", status: response.status(), body: await response.text() }, null, REFERRER_COMPANY);
+      }
+      const responsePromise = page.waitForResponse(response => response.url().includes("pending=1"));
+      await page.evaluate(() => { void fetch("/api/trpc/auth.me?pending=1"); });
+      const response = await responsePromise;
+      pending.add((async () => {
+        try { recordPerfResponse(evidence, { path: "/api/trpc/auth.me", status: response.status(), body: await response.text() }, null, REFERRER_COMPANY); }
+        catch { /* An incomplete body supplies no successful identity evidence. */ }
+      })());
+      let cleaned = false;
+      cleanup = closePerfContext(context, pending).then(() => { cleaned = true; });
+      await expect.poll(() => cleaned, { timeout: 2_000, message: "context closes before waiting for incomplete response bodies" }).toBe(true);
+      expect(evidence.authMatched).toBe(completeFirst);
+      expect(evidence.identityMatched).toBe(completeFirst);
+    } finally {
+      await context.close();
+      await cleanup;
+      server.closeAllConnections();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
+  });
+}
+
 // Uses the real app's data and DOM. No route fulfillment, cached page or synthetic baseline.
 test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL }, info) => {
   test.setTimeout(420_000);
@@ -138,6 +187,10 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
     let runtimeFailed = false;
     let observing = false;
     const pending = new Set<Promise<void>>();
+    const started = Date.now();
+    // Fixed route ids and phases only: never emit response bodies, URLs or account values.
+    const checkpoint = (phase: string) => console.log(`perf sample: pass=${pass + 1} route=${route.id} phase=${phase} elapsedMs=${Date.now() - started} pending=${pending.size}`);
+    checkpoint("setup");
     try {
       if (!baseURL) throw new Error("local_base_url_missing");
       const base = new URL(baseURL);
@@ -165,6 +218,7 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
         void work.finally(() => pending.delete(work));
       });
       observing = true;
+      checkpoint("navigation");
       const navigation = await page.goto(new URL(route.path, origin).href, { waitUntil: "domcontentloaded", timeout: 45_000 });
       if (navigation) result.responseStatus = navigation.status();
       if (!navigation?.ok()) throw new Error("navigation_http_error");
@@ -172,6 +226,7 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
       // counts from navigation start, so this is usable-ms from navigation, not from the end of the harness's own waits.
       // realPageMs below is deliberately left exactly as it was - it is the DCL-bound number the persisted budget judges.
       let usableMs: number | undefined;
+      checkpoint("readiness");
       await expect.poll(async () => {
         if (runtimeFailed || !exactRoute(samplePage, origin, route)) throw new Error("navigation_or_runtime_failed");
         if (!perfDataReady(route.id, evidence)) return false;
@@ -182,6 +237,7 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
         return satisfied;
       }, { timeout: 45_000, intervals: [25, 50, 100], message: `${route.id}: resolved_content_missing` }).toBe(true);
       // Observe a paint opportunity after all required data and content have resolved.
+      checkpoint("paint");
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       result.ready = await page.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 }) && perfDataReady(route.id, evidence) && !runtimeFailed;
       result.realPageMs = await page.evaluate(() => performance.now());
@@ -191,20 +247,22 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
       result.status = result.ready && result.routeMatched ? "measured" : "error";
     } catch {
       // Only closed status/boolean failures reach artifacts, never URLs, account data or raw exceptions.
+      checkpoint("measurement-failed");
       result.status = result.setupComplete ? "error" : "setup_failed";
     } finally {
       observing = false;
-      await Promise.allSettled([...pending]);
-      result.authMatched = evidence.authMatched;
-      result.identityMatched = evidence.identityMatched;
       if (page) {
         // Every attempted route gets the same safe screenshot path, including failed measurements.
+        checkpoint("screenshot");
         try {
           await page.screenshot({ path: info.outputPath("perf-budget", "screenshots", `${route.id}.png`), timeout: 5_000, animations: "disabled" });
           result.screenshot = `screenshots/${route.id}.png`;
         } catch { /* Missing capture stays an integrity failure, never a fabricated screenshot. */ }
       }
-      try { await context?.close(); } catch { result.status = "error"; }
+      try { await closePerfContext(context, pending, checkpoint); } catch { result.status = "error"; }
+      result.authMatched = evidence.authMatched;
+      result.identityMatched = evidence.identityMatched;
+      checkpoint("complete");
     }
   }
   }

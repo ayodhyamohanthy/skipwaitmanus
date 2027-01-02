@@ -720,7 +720,7 @@ describe("live QA workflow wiring", () => {
     expect(options).toContain("admin-jobs-readback");
     expect(workflow).toContain("admin demand ranking readback");
     expect(workflow).toContain("inputs.mode != 'admin-jobs-readback'");
-    expect(workflow).toContain("needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing]");
+    expect(workflow).toContain("needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing, chat-money-guard]");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-jobs-readback'");
     expect(job).toContain("needs: demo-accounts-lease");
     expect(job).toContain("runs-on: ubuntu-24.04");
@@ -739,5 +739,37 @@ describe("live QA workflow wiring", () => {
     expect(job).toContain("always() && hashFiles('live-qa/admin-jobs-readback/summary.json') != ''");
     expect(job).toContain("path: live-qa/admin-jobs-readback/");
     expect(job).toContain("uses: actions/upload-artifact@v4");
+  });
+});
+
+describe("leg count copy matches the legs the runner runs (QA-jobs-leg-count-copy)", () => {
+  const source = (file: string) => readFileSync(path.resolve(process.cwd(), file), "utf8");
+  const runner = source("scripts/liveQaAdminJobs.mjs");
+  const entry = source("scripts/live-qa-admin-jobs.mjs");
+  // The number comes from the runner's own leg loop, so the copy cannot drift from what one run proves.
+  const legKeys = [...runner.matchAll(/\["(\w+)", \(\) => \w+Leg\(context\)\]/g)].map(match => match[1]);
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  const word = words[legKeys.length];
+  const headerOf = (text: string) => text.split("\n").filter(line => line.startsWith("//")).join("\n");
+  const passLine = (text: string) => text.match(/"PASS \(([^"]+)\)"/)?.[1] ?? "";
+
+  it("finds the six legs in the runner's loop", () => {
+    expect(legKeys).toEqual(["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking", "runRecord"]);
+  });
+
+  it("prints the same leg count on the entry and runner PASS lines", () => {
+    expect(passLine(entry)).toContain(`${word} admin jobs legs`);
+    expect(passLine(runner)).toContain(`${word} admin jobs legs`);
+    expect(passLine(entry)).toBe(passLine(runner));
+  });
+
+  it("states the leg count in both header comments and lists every leg in the runner header", () => {
+    const runnerHeader = headerOf(runner);
+    expect(runnerHeader).toContain(`proves the ${word} admin-gated jobs legs in one run`);
+    expect(runnerHeader).not.toContain("remaining admin-gated");
+    expect([...runnerHeader.matchAll(/^\/\/ {3}(\d+)\. /gm)].map(match => Number(match[1]))).toEqual(legKeys.map((_, index) => index + 1));
+    const entryHeader = headerOf(entry);
+    expect(entryHeader).toContain(`proves the ${word} admin-gated legs`);
+    expect(entryHeader).toContain("#7519 run-record readback");
   });
 });

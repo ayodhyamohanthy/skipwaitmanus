@@ -334,7 +334,9 @@ const JOB_REDIRECT_TIMEOUT_MS = 2500;
 export const PREVIOUS_ASSET_POINTER_PATH = "/deploy-previous.json";
 export const PREVIOUS_ASSET_HEADER = "x-asset-from-previous-build";
 export const PREVIOUS_ASSET_FETCH_TIMEOUT_MS = 800;
-export const PREVIOUS_ASSET_GRACE_MS = 6 * 60 * 60 * 1000;
+// 7 h, not 6: the two deployments measured still answered 13.4 h and 7.8 h after their own deploy, so the window now
+// sits just under the smaller floor instead of under a guess (OPS-asset-retention-window, 30 Dec 2026).
+export const PREVIOUS_ASSET_GRACE_MS = 7 * 60 * 60 * 1000;
 /**
  * DEPLOY-asset-previous-generations (30 Dec 2026): eighteen successful web deploys landed between 23:57Z and
  * 01:32Z - one every 5.3 minutes - so a pointer holding only the build immediately before was a five-minute
@@ -343,7 +345,9 @@ export const PREVIOUS_ASSET_GRACE_MS = 6 * 60 * 60 * 1000;
  * cover the worst hour measured, and each one expires from its own deploy rather than from the latest deploy,
  * so a stale entry can never outlive the origin it names.
  */
-export const PREVIOUS_ASSET_ORIGIN_COUNT = 18;
+// A safety valve, not the window: at the measured 11.4 deploys an hour a 7 h window is about 80 entries, so the cap
+// sits far above what a busy day produces and can only catch a malformed pointer.
+export const PREVIOUS_ASSET_ORIGIN_COUNT = 120;
 /**
  * One budget for the whole walk, never per origin: a fallback that tries eighteen dead origins must still cost
  * no more than the single 404 it replaced, or a broken pointer turns a fast miss into a slow one.
@@ -622,7 +626,12 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
   // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
   // never be cached. A real asset keeps the long policy it earns.
-  if (status === 404 && url.pathname.startsWith("/assets/")) {
+  // DEPLOY-brand-404-body (30 Dec 2026): the same rule for the brand images and the two worker scripts. A missing
+  // /brand/ icon answered 404 with the 130 KB app shell too, which an <img> cannot decode and no browser needs to
+  // download; the icons are referenced by the manifest, the share cards and the home page, so a miss there is the
+  // same class as a missing chunk. Real files keep their own headers above.
+  const missingBuiltFile = url.pathname.startsWith("/assets/") || url.pathname.startsWith("/brand/");
+  if (status === 404 && missingBuiltFile) {
     const previous = await previousBuildAsset(context.env, url.pathname, Date.now());
     if (previous) {
       for (const [name, value] of previous.headers) headers.set(name, value);

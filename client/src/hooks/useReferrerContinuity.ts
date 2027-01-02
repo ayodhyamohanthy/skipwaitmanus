@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { REFERRER_CONTINUITY_ENABLED, type ContinuityState } from "@shared/referrerContinuity";
 import { ContinuityApiError, fetchContinuityState, type ContinuityFailureCode } from "@/lib/referrerContinuityApi";
-import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
+import { onWorkEmailCodeRequired, onWorkEmailStepUpCompleted } from "@/lib/referrerStepUpApi";
 
 export const CONTINUITY_QUERY_ROOT = "referrer-continuity";
 export const continuityStateKey = (userId: string | null) => [CONTINUITY_QUERY_ROOT, userId, "state"] as const;
@@ -69,6 +69,15 @@ export function useReferrerContinuityState(options: { enabled?: boolean } = {}):
   useEffect(() => {
     if (!REFERRER_CONTINUITY_ENABLED) return;
     return onWorkEmailCodeRequired(() => {
+      void queryClient.invalidateQueries({ queryKey: continuityStateKey(accountKey) });
+    });
+  }, [accountKey, queryClient]);
+
+  // Completion is the other half of that rule (D-057-continuity-after-stepup): the refusal above is cached, so without
+  // this the state stays refused for the rest of the session even though the account can now be offered the record.
+  useEffect(() => {
+    if (!REFERRER_CONTINUITY_ENABLED) return;
+    return onWorkEmailStepUpCompleted(() => {
       void queryClient.invalidateQueries({ queryKey: continuityStateKey(accountKey) });
     });
   }, [accountKey, queryClient]);

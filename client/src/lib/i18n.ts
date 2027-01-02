@@ -6,8 +6,9 @@ import { useCallback, useEffect } from "react";
 import { LANGUAGES, type LanguageCode } from "../../../shared/languages";
 import { translate, type TranslateParams } from "../../../shared/i18n/catalog";
 import { loadLanguageFont } from "./languageFont";
-import { hasChosenLanguage, useLanguage } from "./i18nStore";
-import { publicRoute } from "@shared/publicRoutes";
+import { useLanguage } from "./i18nStore";
+import { desiredDocumentLang } from "./documentLanguage";
+import { useLocation } from "wouter";
 
 export {
   LANGUAGE_STORAGE_KEY,
@@ -23,13 +24,14 @@ const dirOf = (code: LanguageCode) => LANGUAGES.find(entry => entry.code === cod
 /**
  * I18N-lang-hydration (owner, 26 Dec 2026): the language the document declares. The server sends lang="es" and
  * lang="pt-BR" on the locale landings, and hydration reset both to "en" because the store's default is English and
- * the effect wrote it unconditionally - a screen reader on the Spanish page announced it as English. A route's own
- * language therefore wins unless the person has chosen one on this device.
+ * the effect wrote it unconditionally - a screen reader on the Spanish page announced it as English.
+ *
+ * I18N-lang-copy (owner, 1 Jan 2027): this is now the one answer every writer reads, and the route's own copy comes
+ * before the store - see desiredDocumentLang for the order and the measurement behind it. The store's language is no
+ * longer an input here: passing it through would re-create the second answer this module exists to remove.
  */
-export function documentLangFor(path: string, storeLanguage: LanguageCode): string {
-  const routeLang = publicRoute(path)?.lang;
-  if (!routeLang || routeLang === storeLanguage) return storeLanguage;
-  return hasChosenLanguage() ? storeLanguage : routeLang;
+export function documentLangFor(path: string): string {
+  return desiredDocumentLang(path);
 }
 
 /**
@@ -55,8 +57,12 @@ export function skipLinkTranslation(code: string): { text: string; fellBack: boo
 /** The active catalogue language, and a `t()` bound to it. */
 export function useT() {
   const code = useLanguage();
+  // I18N-lang-copy (owner, 1 Jan 2027): the effect is keyed on the route as well as the language. Measured on the
+  // served build: a client-side move from /es to /referrer-home left the skip link reading "Saltar al contenido
+  // principal" because only the language code could re-run this.
+  const [routePath] = useLocation();
   useEffect(() => {
-    const lang = documentLangFor(window.location.pathname, code);
+    const lang = documentLangFor(routePath);
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang as LanguageCode);
     const skip = document.getElementById("sw-skip-link");
@@ -68,6 +74,6 @@ export function useT() {
       else skip.removeAttribute("lang");
     }
     void loadLanguageFont(code);
-  }, [code]);
+  }, [code, routePath]);
   return useCallback((keyPath: string, params?: TranslateParams, count?: number) => translate(code, keyPath, params, count).text, [code]);
 }

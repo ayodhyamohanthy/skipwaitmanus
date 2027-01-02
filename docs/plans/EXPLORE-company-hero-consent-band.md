@@ -49,4 +49,4 @@
 
 ## Status
 
-- EXPLORE-company-hero-consent-band: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-explore-company-hero-consent-20270101`, decision D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000; `todo`, no implementation yet.
+- EXPLORE-company-hero-consent-band: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 72e9 — 2027-01-01 — branch agent/queue/explore-company-hero-consent-band — band-aware phone spacing in ExploreCompany.tsx + red-first exploreCompany.consentBand.test.tsx; focused 7 files 142 tests, check/token/migrations/deploy-triggers/build pass; local 320x568 probe clears block/stripe/deliveroo and stored-choice spacing is unchanged; full vitest 2023 files passed, 17 env-failing server/scripts files (loopback bind, /private/var, date-bound); PR and live readback pending.

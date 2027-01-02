@@ -70,10 +70,26 @@ describe("D-093 i18n store", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("lets a chosen language win over the route's own", () => {
+  // I18N-lang-copy (owner, 1 Jan 2027): the /pt-br page renders landingContentFor("pt-BR"), not the store's
+  // catalogue, so a stored "es" describes the setting and not the words. Measured on the served build with
+  // sw:language="en": Portuguese title, h1 and skip link, lang="en". The route wins here.
+  it("keeps the route's own language when the stored language is another", () => {
     window.history.pushState({}, "", "/pt-br");
     document.documentElement.lang = "pt-BR";
-    // es is a reviewed, storable choice; hi is not visible yet, so it would be ignored by the store and prove nothing.
+    setLanguage("es");
+    const { unmount } = renderHook(() => useT());
+    expect(document.documentElement.lang).toBe("pt-BR");
+    unmount();
+    window.history.pushState({}, "", "/");
+    globalThis.localStorage?.clear();
+    setLanguage("en", { persistLocal: false });
+  });
+
+  // The other half of the 26 Dec rule still stands: where the app's copy is the store's to translate, the choice
+  // is the answer, and useT is the writer that carries it.
+  it("lets a chosen language decide a route with no copy of its own", () => {
+    window.history.pushState({}, "", "/jobs");
+    document.documentElement.lang = "en";
     setLanguage("es");
     const { unmount } = renderHook(() => useT());
     expect(document.documentElement.lang).toBe("es");

@@ -6,7 +6,9 @@ import { createDrizzleCatalogSyncStore, createJobCatalogSync, readOneSource, syn
 import { resetWorkdayThrottleForTests } from "./workday";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// POOL-split (1 Jan 2027): the catalog store opens the jobs' pool, so the mock answers for that export too - the same
+// fake database, because these tests are about the read, not about which pool served it.
+vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
 beforeEach(() => resetWorkdayThrottleForTests());
 afterEach(() => {
   database.getDb.mockReset();

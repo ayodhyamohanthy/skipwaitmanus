@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-8058",
+  "title": "Verify the merged device-lane served-build guard (PR #8094, merge 2357abec3d) on a matching real-device run and close open bug issue #8058, which has no live-qa-key or closure carrier (D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-8058.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-8058",
+  "branch": "agent/queue/qa-close-fixed-8058",
+  "status": "todo",
+  "syncedTo": "D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731562",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/qa-close-fixed-8058.md",
+    "docs/plans/QA-close-fixed-8058.md",
+    "docs/plans/rows/202701020346-QA-close-fixed-8058.json"
+  ],
+  "note": "Refs #8058\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main 61c62b9cc1be957ba190a6282581c6c421e9e6f0. Evidence: issue #8058 (bug,automated, opened 2027-01-01T20:37:32Z, no live-qa-key so qa-file-bugs.mjs never auto-closes it) records that on device run 53125523024 the iPhone ios-small /conversation/916?from=inbox referrer-queue step hit the app error boundary during Deploy Web rolls because the redeploy guard sampled the served sha only at job start. Merged PR #8094 (2357abec3d770c5f5384a01482569ea07d998921, 2027-01-01T22:27:58Z) records the served build before the device phase, fails/flags a run whose served build changes mid-run and names the error-boundary diagnostic in the break line (.github/workflows/live-qa-devices-live.yml, e2e/devices/journeys.ts, scripts/deviceErrorBoundaryEvidence.test.ts, scripts/liveQaDevicesBuildWindow.test.ts); the fixer report says the local /conversation repro at 384x692 passed twice and #8058 stays open for a later matching device run. No row, packet, decision, branch or open PR tracks that verification or closure (#8057/#8056 are open PRs #8078/#8074; #8029 has live-qa-key auto-close; #7996 was closed 2 Jan after scheduled branch-cleanup run 53225878908 succeeded). Fix per packet docs/plans/QA-close-fixed-8058.md: verify 2357abec3d on main and focused tests, read a matching real-device run on a commit containing the merge (tier quick/full, dispatch if needed), record run id, head sha, release sha, device class, BrowserStack session id, guard reading and journey result in docs/qa/qa-close-fixed-8058.md, and close #8058 with one evidence comment or leave it open naming the failing check. Docs/QA only; no code or runtime change. Packet docs/plans/QA-close-fixed-8058.md."
+}

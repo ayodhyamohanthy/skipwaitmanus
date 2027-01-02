@@ -11,7 +11,7 @@ import {
 import { loadCompanyDemand } from "./companyDemand";
 import { discoverCompanies } from "./companyDiscovery";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { createCompanySeoDemand, createCompanySeoPresence, loadCompanySeoDirectory } from "./companySeoDirectory";
+import { createCompanySeoDemand, createCompanySeoPresence, loadCompanySeoDirectory, loadCompanySeoSlugCompany } from "./companySeoDirectory";
 import { createCompanySeoService, notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
 import { createCompanySeoSources } from "./companySeoSources";
 import { createMysqlCompanySeoStore } from "./companySeoStore";
@@ -20,6 +20,7 @@ import { lookupDiscoveredCompanyJobs } from "./discoveredCompanyJobs";
 import { createDrizzleJobCatalogStore, type JobCatalogStore } from "./jobCatalogRoutes";
 import { readOneSource } from "./jobSources/sync";
 import { setRetryAfter } from "./retryAfter";
+import { retiredCompanySlugTarget } from "./companySlugAliases";
 import { captureServerError } from "./sentry";
 
 export type CompanySeoRouteDeps = {
@@ -91,25 +92,48 @@ export function createCompanySeoDirectoryCache<T>(load: () => Promise<T>, option
   const now = options.now ?? (() => Date.now());
   let cached: { at: number; view: T } | null = null;
   let inflight: Promise<T> | null = null;
+  const refresh = (): Promise<T> => {
+    if (!inflight) {
+      inflight = (async () => {
+        try {
+          const view = await load();
+          cached = { at: now(), view };
+          return view;
+        } catch (error) {
+          if (cached) return cached.view;
+          throw error;
+        } finally {
+          inflight = null;
+        }
+      })();
+    }
+    return inflight;
+  };
   return {
-    /** The cached view when it is fresh, otherwise one shared read. */
+    /**
+     * The cached view when it is fresh, otherwise one shared read.
+     *
+     * COMPANY-seo-directory-swr (2 Jan 2027): past the TTL this used to return the pending read, so a slow directory
+     * refresh was not a background problem - it was every lookup's problem, and a read that hung (rather than threw)
+     * held them all until the route's 2.5s deadline and 2s cold grace expired and answered 503. The catch below only
+     * helped a load that *rejected*; a hang was never a rejection. Three of six live 503s in one night arrived far
+     * from any deploy, which a cold container cannot explain.
+     *
+     * A process that has a view now serves it while the refresh runs. Only a process that has never loaded one waits,
+     * and that is the one case where there is genuinely nothing to serve.
+     */
     async read(): Promise<T> {
+      // A zero lifetime is not "very short", it is "no cache": the e2e journeys set it so a row they just seeded is
+      // visible to the very next request in the same process. Serving a stale view there would break that contract,
+      // so the journey path keeps waiting for the read exactly as it did before.
+      if (ttlMs <= 0) return refresh();
       if (cached && now() - cached.at < ttlMs) return cached.view;
-      if (!inflight) {
-        inflight = (async () => {
-          try {
-            const view = await load();
-            cached = { at: now(), view };
-            return view;
-          } catch (error) {
-            if (cached) return cached.view;
-            throw error;
-          } finally {
-            inflight = null;
-          }
-        })();
+      const running = refresh();
+      if (cached) {
+        void running.catch(() => undefined);
+        return cached.view;
       }
-      return inflight;
+      return running;
     },
   };
 }
@@ -177,8 +201,16 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       return;
     }
     const lookup = parsed.data satisfies CompanySeoLookup;
+    // ALERT-names-the-page (1 Jan 2027): three 503s on this route arrived as `GET /api/company-seo/directory/:slug`
+    // with a duration and nothing else, so they could be counted and not diagnosed. The page is known here, before any
+    // await, so it is recorded here: set at the top of the handler means it survives a lookup that never finishes.
+    res.locals.alertDetail = lookup.kind === "directory" ? { label: "slug", value: lookup.slug } : { label: "domain", value: lookup.domain };
     const key = lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // ALERT-names-the-path (2 Jan 2027): the 503 has three ways to happen - the lookup rejected, the deadline
+    // expired, or the cold grace expired - and the capture named none of them, so six failures in one night could
+    // only be sorted by their durations. `stage` is what the capture below reports.
+    let stage: "deadline" | "cold_grace" = "deadline";
     const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });
     let answer: CompanySeoAnswer | "deadline";
     const running = lookupOnce(key, lookup);
@@ -187,11 +219,15 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       // Nothing served for this page yet: a cold first lookup is still reading a live board, and the only honest
       // alternative to waiting is telling a person our pages are down. Give it the cold grace before that.
       if (answer === "deadline" && !lastServed.has(key)) {
+        stage = "cold_grace";
         const grace = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_COLD_LOOKUP_GRACE_MS); });
         answer = await Promise.race([running, grace]);
       }
     } catch (error) {
-      captureServerError(error, { route });
+      // ALERT-names-the-path: a rejected lookup is the second way to a 503, and the error is the only thing that
+      // says which read failed - the directory view, the snapshot or the aggregates. It is captured unchanged, with
+      // the reason that tells it apart from the deadline branch below.
+      captureServerError(error, { route, reason: "lookup_rejected" });
       answer = { kind: "unreadable" };
     } finally {
       clearTimeout(timer);
@@ -217,7 +253,9 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
     // wait, so the next occurrence identifies itself. Nothing is captured when a snapshot was served above: a slow
     // answer is not a failure, and capturing it would bury the lookups that really had nothing to serve.
     captureServerError(new Error("company-seo lookup deadline expired with no snapshot to serve"), {
-      route, key, deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+      route, key, reason: "deadline_expired", stage,
+      deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+      hadLastServed: previous !== undefined,
     });
     sendAnswer(res, { kind: "unreadable" }, now());
   }
@@ -279,6 +317,10 @@ export function defaultCompanySeoService(): CompanySeoService {
     store: createMysqlCompanySeoStore(getDb),
     loadDirectory: directoryCache.read,
     loadDirectoryFresh: async () => loadCompanySeoDirectory(await resolveCompanySource()),
+    // COLD-company-seo-slug: one indexed read per table instead of the whole directory, for a process that has not
+    // read the directory yet. Same rows, same builder, same answerFor as a warm lookup.
+    loadSlugCompany: async slug => loadCompanySeoSlugCompany(await resolveCompanySource(), slug),
+    loadRetiredSlug: retiredCompanySlugTarget,
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),

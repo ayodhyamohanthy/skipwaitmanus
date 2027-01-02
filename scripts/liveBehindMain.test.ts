@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ciGreenSince, decideBehind, decideSurfaces, minutesBetween, newestGreenMainCommit, targetContainsLive, touchesWeb } from "./liveBehindMain.mjs";
+import { ciGreenSince, classifyGapFiles, decideBehind, decideSurfaces, gapLine, minutesBetween, newestGreenMainCommit, targetContainsLive, touchesWeb } from "./liveBehindMain.mjs";
 
 const live = "a".repeat(40);
 const target = "b".repeat(40);
@@ -94,5 +94,50 @@ describe("D-1112: green is CI's word, and each surface has its own line", () => 
     expect(decision.surfaces.web.behind).toBe(false);
     // A healthy half never hides a lagging one, which is the point of two lines.
     expect(decision.surfaces.web.reason).toContain("newest green main commit");
+  });
+});
+
+describe("REL-halves-gap-by-class: a gap between the halves says whether it matters", () => {
+  const apiLive = "1".repeat(40);
+  const webLive = "2".repeat(40);
+
+  it("counts each file in one class only, first match wins", () => {
+    const gap = classifyGapFiles([
+      "client/src/App.tsx",
+      "shared/criticalBaseCss.ts",
+      "server/schema.ts",              // schema, not server
+      "server/schemaReconcile.ts",     // schema, not server
+      "drizzle/deploy/0197_x.sql",     // schema
+      "server/jobSources/workday.ts",
+      "scripts/liveBehindMain.mjs",
+      "docs/plans/row.json",
+      "README.md",                     // other
+    ]);
+    expect(gap.files).toBe(9);
+    expect(gap.counts).toMatchObject({ client: 1, shared: 1, schema: 3, functions: 0, server: 1, scripts: 1, docs: 1 });
+    expect(gap.other).toBe(1);
+  });
+
+  it("says nothing when the halves are the same commit", () => {
+    expect(gapLine({ apiLive, webLive: apiLive, gap: { commits: 0, files: 0, counts: {}, other: 0 } })).toBeNull();
+  });
+
+  it("names the classes in the line, so 0 client and 0 schema are readable without opening a commit list", () => {
+    const line = gapLine({
+      apiLive,
+      webLive,
+      gap: { commits: 15, files: 13, ...classifyGapFiles(["docs/a.md", "server/b.ts", "scripts/c.mjs"]) },
+    });
+    expect(line).toContain("15 commits apart");
+    expect(line).toContain("0 client");
+    expect(line).toContain("0 shared");
+    expect(line).toContain("0 schema");
+    expect(line).toContain("1 server");
+  });
+
+  it("never reports zeros for a range it could not read", () => {
+    const line = gapLine({ apiLive, webLive, gap: null });
+    expect(line).toContain("could not be read");
+    expect(line).not.toMatch(/0 client/);
   });
 });

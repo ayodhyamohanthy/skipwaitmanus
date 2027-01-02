@@ -452,6 +452,25 @@ describe("D-018 baseline aggregation", () => {
     expect(current.uncovered).toBe(0);
   });
 
+  it("treats a verified referrer on an operator-domain subdomain as internal supply, like an operator domain", async () => {
+    const operator = ["skipwait.me", "reviewer.skipwait.me"];
+    const build = (profiles: ReturnType<typeof referrer>[]) => buildFlowBaseline(fixture({
+      loadRequests: async () => [request(1, "careers.skipwait.me", "pending", NOW - 2 * DAY)],
+      loadTransitionsSince: async () => [{ requestId: 1, actorUserId: 30, action: "claim", createdAt: new Date(NOW - DAY) }],
+      loadReferrerProfiles: async () => profiles,
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    const control = await build([]);
+    const withSubdomainReferrer = await build([referrer(30, "careers.skipwait.me")]);
+
+    // Not external: no coverage row, no external-referrer activity, and the ask stays uncovered as with no referrer.
+    expect(withSubdomainReferrer.coverage).toEqual(control.coverage);
+    expect(withSubdomainReferrer.externalReferrers).toMatchObject({ activeLast7Days: 0, activeInWindow: 0 });
+    expect(withSubdomainReferrer.weeks[withSubdomainReferrer.weeks.length - 1].uncovered)
+      .toBe(control.weeks[control.weeks.length - 1].uncovered);
+    expect(control.weeks[control.weeks.length - 1].uncovered).toBe(1);
+  });
+
   it("excludes admin and suspended seekers' waiting asks from demand and coverage waitingAsks (D-710)", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [
@@ -1039,6 +1058,20 @@ describe("baseline maths (shared contract)", () => {
     expect(isExternalReferrerDomain("", ["skipwait.me"])).toBe(false);
     expect(isExternalReferrerDomain(null, ["skipwait.me"])).toBe(false);
     expect(isExternalReferrerDomain("acme.com", ["acme.com", "skipwait.me"])).toBe(false);
+  });
+
+  it("excludes operator-domain subdomains from external counting and keeps lookalikes external", () => {
+    // D-900000000000000000000000000000000000000000000000000000000000000000000000000000000:
+    // the platform's shared account scope excludes subdomains of an operator domain; this predicate must match.
+    expect(isExternalReferrerDomain("careers.skipwait.me", ["skipwait.me", "reviewer.skipwait.me"])).toBe(false);
+    expect(isExternalReferrerDomain("team.skipwait.me", ["skipwait.me"])).toBe(false);
+    expect(isExternalReferrerDomain("qa.reviewer.skipwait.me", ["skipwait.me", "reviewer.skipwait.me"])).toBe(false);
+    // Case and surrounding whitespace normalize the same way as an exact operator domain.
+    expect(isExternalReferrerDomain(" QA.Reviewer.SkipWait.ME ", ["skipwait.me", "reviewer.skipwait.me"])).toBe(false);
+    // Lookalikes that are not subdomains, and another company's subdomain, stay external supply.
+    expect(isExternalReferrerDomain("notskipwait.me", ["skipwait.me"])).toBe(true);
+    expect(isExternalReferrerDomain("skipwait.me.evil.com", ["skipwait.me"])).toBe(true);
+    expect(isExternalReferrerDomain("jobs.acme.com", ["skipwait.me"])).toBe(true);
   });
 
   it("counts waiting days from the oldest ask and never goes negative", () => {

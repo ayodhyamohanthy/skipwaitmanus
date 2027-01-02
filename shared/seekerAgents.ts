@@ -1976,6 +1976,14 @@ export const AGENT_ERROR = {
   opportunityWallNotFound: "This opening is not available",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the openings store is unavailable right now. */
   opportunityWallUnavailable: "Your openings are unavailable right now",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: ticking or unticking a role for the person's Opportunity Wall needs the `send` scope. */
+  wallCareersPicksScope: "This agent cannot choose roles for your wall",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the person has no verified work email, so there are no employer roles to read or tick. */
+  wallCareersPicksVerifiedOnly: "Verify your work email before choosing roles for your wall",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the tick body is not the strict employer-policy request shape. */
+  wallCareersPicksInvalid: "Check your employer-policy answer and the role choice and try again",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the employer-roles surface is unavailable right now. */
+  wallCareersPicksUnavailable: "Your company's roles are unavailable right now",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
@@ -2418,6 +2426,12 @@ export const AGENT_ERROR = {
   cardValidationNotAvailable: "Card validation is not available. Nothing has been charged.",
   /** D-443 (2), AGENT-ACT-card-validation: Chargebee's hosted page could not be created right now (the person route's 502 sentence). */
   cardValidationUnavailable: "Card validation is unavailable right now. Nothing has been charged.",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: asking the one anonymous pre-accept question needs the `send` scope. */
+  clarifyAskScope: "This agent cannot ask pre-accept questions",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the grant owner has no verified work email, so they cannot ask a pre-accept question. */
+  clarifyAskUnverified: "Verify your work email to ask a pre-accept question",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the clarification store or work-email check is unavailable right now. */
+  clarifyAskUnavailable: "Asking a pre-accept question is unavailable right now. Try again in a moment.",
 } as const;
 
 /**

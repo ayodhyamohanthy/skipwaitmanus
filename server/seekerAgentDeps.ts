@@ -19,6 +19,8 @@ import { companyClaimEnabled, confirmCompanyClaim, loadCompanyClaimDashboard, se
 import { createLazyCompanyReferralDemandStore } from "./companyReferralDemandRoutes";
 import { createJobLinkCatalogLookup, createJobLinkCatalogPreviewByUrlLookup } from "./jobLinkCatalogLookup";
 import { previewJobLinkRequest } from "./jobLinkPreviewRoutes";
+import { createWallCareersPicksSurface } from "./wallCareersPicksRoutes";
+import type { WallCareersPicksQuery, WallCareersPicksTickRequest } from "../shared/wallCareersPicks";
 import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
@@ -40,7 +42,7 @@ import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { createTwoSidedScoringService } from "./twoSidedScoringService";
 import { TRUST_SCORING_ENABLED } from "../shared/twoSidedScoring";
 import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
-import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { askPreAcceptQuestion, readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { applyAgentRequestReviewState } from "./agentRequestReviewState";
 import { captureServerError } from "./sentry";
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
@@ -149,6 +151,9 @@ const toGrant = (row: typeof seekerAgentGrants.$inferSelect): GrantRow => ({
   autoSend: row.autoSend ?? false,
   maxCreditsPerAsk: row.maxCreditsPerAsk, maxCreditsPerDay: row.maxCreditsPerDay, maxCreditsPerWeek: row.maxCreditsPerWeek, maxAsksPerDay: row.maxAsksPerDay,
   expiresAt: row.expiresAt, revokedAt: row.revokedAt, lastUsedAt: row.lastUsedAt, createdAt: row.createdAt,
+  // BUG-7986: the list response carries each agent's payment grant, so these columns ride the same row read.
+  paymentScopes: row.paymentScopes, allowPaidBalanceSpend: row.allowPaidBalanceSpend, maxReferralsPerGrant: row.maxReferralsPerGrant,
+  paidReferralsSpent: row.paidReferralsSpent, allowedBands: row.allowedBands, allowedPlanIds: row.allowedPlanIds,
 });
 const toDraft = (row: typeof seekerAgentDrafts.$inferSelect): DraftRow => ({ id: row.id, grantId: row.grantId, userId: row.userId, companySlug: row.companySlug, targetRoleUrl: row.targetRoleUrl, note: row.note, jobLevel: row.jobLevel, creditCost: row.creditCost, status: row.status, createdAt: row.createdAt });
 const toEvent = (row: typeof seekerAgentEvents.$inferSelect): EventRow => ({ id: row.id, grantId: row.grantId, agentName: row.agentName, action: row.action, outcome: row.outcome, detail: row.detail, createdAt: row.createdAt });
@@ -459,7 +464,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerColleagueInvite" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "cardValidation" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "askClarification" | "clarificationAccess" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerColleagueInvite" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "wallCareersPicks" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "cardValidation" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -731,6 +736,10 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     stepBackRequest: (userId, requestId) => stepBackFromReferralForUser(userId, requestId, Date.now()),
     /** D-443 (2), D-627: the same clarification read the seeker's own route calls; the store limits a seeker to their own exchange. */
     readClarification: input => readPreAcceptQuestion(input),
+    /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the same clarification ask the claiming referrer's panel calls; the store keeps every rule. */
+    askClarification: input => askPreAcceptQuestion(input),
+    /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the same verified-work-email access check the sibling referrer routes use. */
+    clarificationAccess: (userId: number) => getVerifiedWorkEmailAccess(userId),
     /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
     replyClarification: input => replyPreAcceptQuestion(input),
     /**
@@ -1695,6 +1704,24 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       renew: (userId, opportunityId, nowMs) => renewCompanyOpportunity(userId, opportunityId, nowMs),
       close: (userId, opportunityId) => closeCompanyOpportunity(userId, opportunityId),
     },
+    /**
+     * D-443 (2), AGENT-ACT-wall-careers-picks (D-5000000000000000000000000000000000000000000000000):
+     * the grant owner's own verified employer's open careers roles and ticking or unticking one
+     * for the Opportunity Wall through the same shared `createWallCareersPicksSurface` the
+     * person's /api/wall/careers-jobs* routes call, always on the grant owner's user id; the
+     * employer-policy answer, one live post per job, 25-open-post cap, closed-job handling,
+     * 30-day posts and verified work-email check stay single-sourced. The verified work email
+     * comes from the same `getVerifiedWorkEmailAccess` read `opportunityWall.verified` uses.
+     */
+    wallCareersPicks: (() => {
+      const surface = createWallCareersPicksSurface();
+      return {
+        verified: (userId: number) => getVerifiedWorkEmailAccess(userId),
+        listOf: (userId: number, workEmailDomain: string, query: WallCareersPicksQuery) => surface.listOf(userId, workEmailDomain, query),
+        tickOf: (userId: number, workEmailDomain: string, jobId: number, input: WallCareersPicksTickRequest) => surface.tickOf(userId, workEmailDomain, jobId, input),
+        untickOf: (userId: number, workEmailDomain: string, jobId: number) => surface.untickOf(userId, workEmailDomain, jobId),
+      };
+    })(),
     /**
      * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
      * "Where do you work now?" offer and its durable dismissal, through the same

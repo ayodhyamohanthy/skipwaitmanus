@@ -33,6 +33,15 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
   return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
 });
 
+// ADMIN-baseline-expiries-suspended-card (D-1000000000007): ASK_NO_EXPIRY_ENABLED is the shipped constant true
+// (shared/askNoExpiry.ts:15); these suites toggle it per test to prove the Baseline Expiries card hides while
+// expiry is suspended and returns unchanged when expiry is turned back on.
+const noExpiry = vi.hoisted(() => ({ on: true }));
+vi.mock("@shared/askNoExpiry", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/askNoExpiry")>();
+  return { ...actual, get ASK_NO_EXPIRY_ENABLED() { return noExpiry.on; } };
+});
+
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
@@ -43,8 +52,8 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 
-beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; });
+beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); noExpiry.on = true; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; noExpiry.on = true; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, url: "http://localhost/api", json: async () => body });
@@ -792,6 +801,44 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
   });
 });
 
+// ADMIN-baseline-expiries-suspended-card (D-1000000000007): ask expiry is suspended (ASK_NO_EXPIRY_ENABLED = true),
+// so no expire transition can be written and the card would read 0 on every load. It is hidden while expiry is
+// suspended and returns unchanged when expiry is turned back on; the other four cards stay.
+describe("goal /admin/flow-health Baseline Expiries card while expiry is suspended (D-1000000000007)", () => {
+  const otherCardLabels = [
+    "Median time to first decision",
+    "90th percentile decision",
+    "External referrers active, 7 days",
+    "Referred within 7 days",
+  ];
+
+  it("hides the Expiries, last 7 days card while ASK_NO_EXPIRY_ENABLED is true and keeps the other four cards", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+    expect(screen.queryByText("Expiries, last 7 days")).toBeNull();
+    expect(screen.queryByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeNull();
+    for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
+    // Four cards fill four desktop columns; a fifth empty column would read as a missing number.
+    expect(screen.getByTestId("baseline-cards").className).toContain("gdesk:grid-cols-4");
+    expect(screen.getByTestId("baseline-cards").className).not.toContain("gdesk:grid-cols-5");
+  });
+
+  it("shows the Expiries, last 7 days card with its value and detail when the switch is off", async () => {
+    noExpiry.on = false;
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    const card = screen.getByText("Expiries, last 7 days").parentElement;
+    expect(card).toBeTruthy();
+    expect(within(card as HTMLElement).getByText(String(BASELINE.expiries.last7Days))).toBeTruthy();
+    expect(within(card as HTMLElement).getByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeTruthy();
+    for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByTestId("baseline-cards").className).toContain("gdesk:grid-cols-5");
+  });
+});
+
 describe("observed request conversion (D-1154)", () => {
   it.each([["adminApi", adminFunnel], ["adminOpsApi", opsFunnel]] as const)("%s preserves both generations and rejects invalid cohorts", (_, schema) => {
     expect(schema.parse(ACTIVATION)).toEqual(ACTIVATION);
@@ -1246,5 +1293,64 @@ describe("admin ops auth loading gate (ADMIN-auth-loading-gate)", () => {
     const signIn = screen.getByRole("button", { name: /Sign in/ });
     expect(signIn.closest("button")).toBe(signIn);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the supply-reward guardrail panel
+// states the month's reward sends against paid extra-referral sends and whether the 10%
+// review trigger has been met; absent or null reads as not measured, never zero.
+describe("supply-reward guardrail panel (ADMIN-supply-reward-share)", () => {
+  const SHARE = { monthKey: "2026-12", supplyRewardSends: 2, paidExtraSends: 10, ratio: 0.2, exceedsTenPercent: true };
+  const panel = async () => {
+    const heading = await screen.findByRole("heading", { level: 2, name: "Supply-reward guardrail" });
+    return within(heading.closest("section") as HTMLElement);
+  };
+  const NOTE = "Counts are sends, from the ledger; a month with no paid extra-referral sends with a reward send counts as over.";
+
+  it("shows the review-trigger copy when reward sends exceeded 10% of paid extra-referral sends", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: SHARE }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText(/2026-12/)).toBeTruthy();
+    expect(section.getByText("2")).toBeTruthy();
+    expect(section.getByText("10")).toBeTruthy();
+    expect(section.getByText("20%")).toBeTruthy();
+    expect(section.getByText(/exceeded 10% of paid extra-referral sends/)).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/)).toBeTruthy();
+    expect(section.getByText(NOTE)).toBeTruthy();
+    // The existing panels stay on the page with the new block present.
+    expect(screen.getByText("Requests created")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+  });
+
+  it("shows the inside-guardrail copy at or under 10%", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, ratio: 0.1, exceedsTenPercent: false } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("10%")).toBeTruthy();
+    expect(section.getByText(/inside the 10% guardrail/i)).toBeTruthy();
+    expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+  });
+
+  it("shows the review trigger and Not computable share when paid sends are zero and a reward send exists", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, paidExtraSends: 0, ratio: null, exceedsTenPercent: true } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("Not computable")).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/i)).toBeTruthy();
+  });
+
+  it("shows not measured, never a zero, when the block is absent or null", async () => {
+    for (const supplyRewardShare of [undefined, null]) {
+      const health = supplyRewardShare === undefined ? HEALTH : { ...HEALTH, supplyRewardShare };
+      stub({ health: reply({ health, baseline: BASELINE }) });
+      renderPage(<GoalAdminFlowHealth />);
+      const section = await panel();
+      expect(section.getByText(/Not measured/)).toBeTruthy();
+      expect(section.queryByText("0")).toBeNull();
+      expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+      expect(screen.getByText("Requests created")).toBeTruthy();
+      cleanup();
+    }
   });
 });

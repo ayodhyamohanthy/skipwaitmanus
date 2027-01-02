@@ -273,11 +273,11 @@ export default function GoalStart() {
             </p>
           ) : null}
         </section>
-        <footer className="shrink-0 border-t border-g-hairline pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4">
+        <footer className="shrink-0 border-t border-g-hairline pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 max-gdesk:pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+var(--sw-consent-height,0px))]">
           {showTargetUrlError ? <p id="continue-hint" className="mb-2 text-center text-g-meta text-g-crimson">Fix the link above to continue</p> : null}
           <GoalButton
             variant="primary"
-            className="w-full"
+            className="w-full max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
             disabledReason={!canBegin ? (showTargetUrlError ? "Fix the link above to continue" : "Paste the job link to continue") : undefined}
             onClick={begin}
           >

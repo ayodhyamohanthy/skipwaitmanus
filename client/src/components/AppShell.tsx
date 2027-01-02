@@ -86,11 +86,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!isLoaded || !isSignedIn) {
       return {
         initials: "·",
-        menu: (
+        // AUTH-session-read-transient-503 (#7693): no Sign in until auth has answered, the rule GoalAppShell carries;
+        // a session the API could not check (a retryable 503 the provider keeps retrying) is not "signed out".
+        menu: isLoaded ? (
           <GoalButton asChild variant="ghost" size="sm">
             <Link href={onReferrerSurface ? referrerDoorHref : signInHref}>Sign in</Link>
           </GoalButton>
-        ),
+        ) : null,
       };
     }
     return {

@@ -59,14 +59,17 @@ function markWorkEmailHandoff(marker: typeof WORK_EMAIL_PENDING_LANDING | typeof
 
 type CompanyFetchFailure = Error & { status?: number };
 
-/** REFER-claimed-review-load-error (D-1345): an honest sentence for a failed request read (never "not available"). */
-function claimedReadFailureMessage(reason: unknown): string {
+/**
+ * REFER-claimed-review-load-error (D-1345) and REFER-claimed-review-network-error-copy: an honest sentence for a
+ * failed request (never "not available" or a raw browser "Failed to fetch"/"Load failed"); callers keep their own fallback.
+ */
+function claimedReadFailureMessage(reason: unknown, fallback = "We could not load this private request. Try again."): string {
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   if (offline) return "You are currently offline. Check your connection and try again.";
   const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror/i.test(reason.message));
   if (network) return "Unable to reach the server. Please check your connection and try again.";
   const message = reason instanceof Error ? reason.message.trim() : "";
-  return message || "We could not load this private request. Try again.";
+  return message || fallback;
 }
 
 function Kicker({ children }: { children: string }) {
@@ -93,23 +96,28 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
 function GoalOverview({ onPreviewAsks, nextHref, inviteCompany }: { onPreviewAsks?: () => void; nextHref?: string; inviteCompany?: string }) {
   const nextLabel = inviteCompany ? `Verify your work email at ${inviteCompany}` : "Preview incoming referral requests";
   return (
-    <section className="mt-6 grid grid-cols-1 gap-4">
+    // REFER-desk-consent-band (D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+    // on a first-visit phone the pinned cookie notice covers the signed-out desk's one commit. The notice
+    // publishes the space it covers as `--sw-consent-height`; the block's vertical spacing collapses by that
+    // band, the block pays the band as its bottom reserve and the commit as its scroll margin. Every
+    // expression resolves to today's value at a 0px band, so a returning visitor's layout is unchanged.
+    <section className="mt-6 grid grid-cols-1 gap-4 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
       <div className="max-w-[640px]">
         <GoalNextStep>
           {inviteCompany ? (
             <>
-              <p className="mt-2 text-g-body font-semibold text-g-ink">Help at {inviteCompany}, on your terms.</p>
-              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
+              <p className="mt-2 text-g-body font-semibold text-g-ink max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Help at {inviteCompany}, on your terms.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))]">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
             </>
           ) : (
             <>
-              <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
-              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+              <p className="mt-2 text-g-body font-semibold text-g-ink max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Help when the fit feels right.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))]">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
             </>
           )}
-          <div className="mt-4">{nextHref
-            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
-            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
+          <div className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]">{nextHref
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2 max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2 max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -263,7 +271,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
             <Kicker>REFERRER SETUP</Kicker>
             <div className="mt-5">
               {access.status === "error" ? (
-                <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+                <GoalErrorState title="We could not check your verification." body={claimedReadFailureMessage(access.error, "Check your connection and try again.")} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
               ) : access.status === "code_required" ? (
                 <GoalWorkEmailStepUp access={access.access} />
               ) : (
@@ -465,7 +473,7 @@ export default function GoalReferrer() {
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
       void queryClient.invalidateQueries({ queryKey: ["referrer-access"] });
-    }).catch(error => { if (active) setWorkEmailError(error instanceof Error ? error.message : "We could not confirm this company email for private referral access."); }).finally(() => { if (active) setEmployeeEnrollmentReady(true); });
+    }).catch(error => { if (active) setWorkEmailError(claimedReadFailureMessage(error, "We could not confirm this company email for private referral access.")); }).finally(() => { if (active) setEmployeeEnrollmentReady(true); });
     return () => { active = false; };
   }, [isSignedIn, employeeSignInEmail, queryClient]);
 
@@ -493,7 +501,7 @@ export default function GoalReferrer() {
           setClaimedRetryable(true);
           setInboxError(claimedReadFailureMessage(error));
         }
-      } else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
+      } else setInboxError(claimedReadFailureMessage(error, "We could not load private company requests."));
     }).finally(() => { if (active) setInboxReady(true); });
     return () => { active = false; };
   }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view, claimedAttempt]);
@@ -523,7 +531,7 @@ export default function GoalReferrer() {
       })
       .catch((reason: unknown) => {
         setClaimState("refused");
-        setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
+        setInboxError(claimedReadFailureMessage(reason, "We could not claim this request for review."));
       });
   }, [isSignedIn, verified, claimedRequest]);
 
@@ -559,7 +567,7 @@ export default function GoalReferrer() {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
       if (recovered) setDecision("approved");
-      else setInboxError(error instanceof Error ? error.message : "We could not record this referral decision");
+      else setInboxError(claimedReadFailureMessage(error, "We could not record this referral decision"));
     }
     finally { setDeciding(false); }
   };
@@ -609,7 +617,7 @@ export default function GoalReferrer() {
       return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode || undefined} /></div>{signedOut}</>;
     }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
-    if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
+    if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={claimedReadFailureMessage(access.error, "Check your connection and try again.")} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
     if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} returnTo={verifyReturnTo === "/referrer-setup" ? undefined : verifyReturnTo} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
@@ -622,14 +630,14 @@ export default function GoalReferrer() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Kicker>REFERRAL DESK</Kicker>
-            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
-            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
+            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]">{REFERRAL_DESK_PITCH}</h1>
+            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
           </div>
           {isSignedIn
             ? <GoalButton ref={openerRef} variant="outline" onClick={() => setSetupStep(0)}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
             : <GoalButton variant="outline" asChild><Link href={doorHref}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]">
           <GoalWorkspaceNav view={view} />
           <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
         </div>

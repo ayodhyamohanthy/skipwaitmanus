@@ -7,7 +7,14 @@ import type { AddPasskeyResult } from "@/components/goal/GoalPasskeySignIn";
 import { recordSavedPasskey, recordSuccessfulSignIn } from "./passkeyOfferPolicy";
 
 const registeredSchema = z.object({ registered: z.literal(true) }).strict();
-const signedInSchema = z.object({ signedIn: z.literal(true) }).strict();
+// REFER-passkey-verify: the verify route answers { signedIn: true, role, email } (server/_core/passkeyReferrer.ts:335).
+// No .strict() here: an additive field the route sends later must not refuse a sign-in the server accepted; the
+// declared fields are still validated when present and only signedIn === true opens the signed-in branch.
+const signedInSchema = z.object({
+  signedIn: z.literal(true),
+  role: z.enum(["user", "admin"]).optional(),
+  email: z.string().optional(),
+});
 
 function passkeyErrorName(error: unknown): string | undefined {
   for (let depth = 0; depth < 5; depth += 1) {

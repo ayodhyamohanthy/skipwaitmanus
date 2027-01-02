@@ -17,6 +17,8 @@ import {
 } from "../shared/referralDrives";
 import { resolveCompanyIdentities, type CompanyIdentityRecord } from "./companyDirectory";
 import { getDb } from "./db";
+import { isSandboxAccount } from "../shared/sandboxRequests";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isDuplicateKeyError } from "./dbErrors";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 
@@ -131,20 +133,22 @@ async function activePersonId(tx: ReadDb, userId: number): Promise<number | unde
   return person.id;
 }
 
-/** The actor's server-verified work-email company domain, only for a verified employee. */
-async function verifiedWorkDomain(tx: ReadDb, userId: number): Promise<string | undefined> {
+/** The actor's server-verified work-email company domain for a current verified employee (D-494: within 30 days, not bounced; D-393 sandbox exempt). */
+async function verifiedWorkDomain(tx: ReadDb, userId: number, nowMs: number): Promise<string | undefined> {
   const [profile] = await tx.select({
     accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
     workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt,
-  }).from(profiles).where(eq(profiles.userId, userId)).limit(2);
+    accountEmail: users.email,
+  }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).where(eq(profiles.userId, userId)).limit(2);
   if (!profile || profile.workEmailBouncedAt || !profile.workEmailDomain) return undefined;
+  if (!isSandboxAccount(profile.accountEmail) && !isReferrerReverifyCurrent(profile.workEmailVerifiedAt, nowMs, profile.workEmailBouncedAt)) return undefined;
   const domain = companyDomainSchema.safeParse(normalizeDomain(profile.workEmailDomain));
   if (!domain.success || !isVerifiedEmployeeOfCompany(profile, domain.data)) return undefined;
   return domain.data;
 }
 
-/** A canonical person is still authorized when one active login is a verified employee there. */
-async function creatorAuthorized(tx: ReadDb, canonicalPersonId: number, companyDomain: string): Promise<boolean> {
+/** A canonical person is still authorized when one active login is a current verified employee there (D-494; D-393 sandbox exempt). */
+async function creatorAuthorized(tx: ReadDb, canonicalPersonId: number, companyDomain: string, nowMs: number): Promise<boolean> {
   const [person] = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended })
     .from(canonicalPeople).where(eq(canonicalPeople.id, canonicalPersonId)).limit(2);
   if (!person || person.suspended) return false;
@@ -154,11 +158,13 @@ async function creatorAuthorized(tx: ReadDb, canonicalPersonId: number, companyD
   const rows = await tx.select({
     accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
     workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt,
+    accountEmail: users.email,
   }).from(users).innerJoin(profiles, eq(profiles.userId, users.id))
     .where(and(eq(users.canonicalPersonId, canonicalPersonId), eq(users.suspended, false))).limit(100);
   const wanted = normalizeDomain(companyDomain);
   return rows.some(row => !row.workEmailBouncedAt && typeof row.workEmailDomain === "string"
-    && normalizeDomain(row.workEmailDomain) === wanted && isVerifiedEmployeeOfCompany(row, wanted));
+    && normalizeDomain(row.workEmailDomain) === wanted && isVerifiedEmployeeOfCompany(row, wanted)
+    && (isSandboxAccount(row.accountEmail) || isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt)));
 }
 
 async function rolesOf(tx: ReadDb, driveId: number): Promise<RoleRow[]> {
@@ -227,7 +233,7 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
   async function publishInTransaction(tx: ReferralDriveTx, userId: number, input: ReferralDriveCreate, now: Date): Promise<ReferralDrivePublishResult> {
     const personId = await activePersonId(tx, userId);
     if (personId === undefined) return { ok: false, error: "not_verified_employee" };
-    const domain = await verifiedWorkDomain(tx, userId);
+    const domain = await verifiedWorkDomain(tx, userId, now.getTime());
     if (!domain) return { ok: false, error: "not_verified_employee" };
     const existing = await tx.select().from(referralDrives)
       .where(and(eq(referralDrives.canonicalPersonId, personId), eq(referralDrives.operationId, input.idempotencyKey))).limit(2);
@@ -280,7 +286,7 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
           if (existing.length > 1) return { ok: false, error: "temporarily_unavailable" } as const;
           const prior = existing[0];
           if (!prior) return { ok: false, error: "temporarily_unavailable" } as const;
-          const domain = await verifiedWorkDomain(tx, userId);
+          const domain = await verifiedWorkDomain(tx, userId, now.getTime());
           const stored = await rolesOf(tx, prior.id);
           if (!domain || !referralDriveInputMatches({ ...prior, roles: publicRoles(stored) }, domain, create)) {
             return { ok: false, error: "operation_conflict" } as const;
@@ -298,7 +304,7 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
     if (!parsed.success) return null;
     const [drive] = await db.select().from(referralDrives).where(eq(referralDrives.slug, parsed.data)).limit(2);
     if (!drive) return null;
-    const authorized = await creatorAuthorized(db, drive.canonicalPersonId, drive.companyDomain);
+    const authorized = await creatorAuthorized(db, drive.canonicalPersonId, drive.companyDomain, now.getTime());
     if (!isReferralDriveVisible(drive, authorized, now)) return null;
     const roles = await rolesOf(db, drive.id);
     if (roles.length === 0) return null;
@@ -314,7 +320,7 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
     const drives: PublicReferralDrive[] = [];
     for (const drive of rows) {
       if (drive.state !== "active" || drive.expiresAt.getTime() <= now.getTime()) continue;
-      const authorized = await creatorAuthorized(db, drive.canonicalPersonId, drive.companyDomain);
+      const authorized = await creatorAuthorized(db, drive.canonicalPersonId, drive.companyDomain, now.getTime());
       if (!isReferralDriveVisible(drive, authorized, now)) continue;
       const roles = await rolesOf(db, drive.id);
       if (roles.length === 0) continue;
@@ -331,12 +337,12 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
         const [drive] = await tx.select().from(referralDrives)
           .where(eq(referralDrives.slug, parsed.data.slug)).limit(2).for("update");
         if (!drive) return { ok: false, error: "not_available" } as const;
-        if (!isReferralDriveVisible(drive, await creatorAuthorized(tx, drive.canonicalPersonId, drive.companyDomain), now)) {
+        if (!isReferralDriveVisible(drive, await creatorAuthorized(tx, drive.canonicalPersonId, drive.companyDomain, now.getTime()), now)) {
           return { ok: false, error: "not_available" } as const;
         }
         const personId = await activePersonId(tx, userId);
         if (personId === undefined) return { ok: false, error: "not_available" } as const;
-        const domain = await verifiedWorkDomain(tx, userId);
+        const domain = await verifiedWorkDomain(tx, userId, now.getTime());
         if (!domain || domain !== normalizeDomain(drive.companyDomain)) return { ok: false, error: "not_verified_employee" } as const;
         // The creator is the host; a co-host row is for a colleague, so joining again is a replay.
         if (personId === drive.canonicalPersonId) return { ok: true, already: true } as const;

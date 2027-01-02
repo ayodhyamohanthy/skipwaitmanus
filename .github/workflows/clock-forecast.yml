@@ -1,0 +1,186 @@
+name: Clock forecast
+
+# CI-clock-forecast (D-100000000000000000000000): a test that compares a fixed date with the real
+# clock turns main red the moment that date passes. This workflow runs the three unit shards with the
+# clock moved forward one and three days (scripts/clockForecast.cjs through NODE_OPTIONS) and files
+# one deduplicated bug + automated issue per failing test file. When a file passes at every shift,
+# its open issue is commented on and closed. It runs only on schedule and workflow_dispatch (never
+# push or pull_request), is not a required check and holds no landing.
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: clock-forecast
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  forecast:
+    name: clock forecast shard ${{ matrix.shard }}/3 shift ${{ matrix.shift }}ms
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shift: [86400000, 259200000]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Same Node, pnpm install and locale setup as the unit job in ci.yml (vitest.config.ts pins
+      # TZ=UTC and LC_ALL/LANG=en_US.UTF-8 for the workers). Only this step sees the shifted clock.
+      # #7988: the preload path is absolute because every child node process inherits NODE_OPTIONS
+      # and the fixtures start scripts inside temporary repositories; git runs through a shim that
+      # dates new commits on the same shifted clock, so a fresh fixture commit does not read a day old.
+      - name: Vitest with the clock moved forward
+        env:
+          NODE_OPTIONS: "--require ${{ github.workspace }}/scripts/clockForecast.cjs"
+          CLOCK_FORECAST_SHIFT_MS: ${{ matrix.shift }}
+        run: |
+          mkdir -p clock-forecast
+          sh scripts/clockForecastGit.sh --install "$RUNNER_TEMP/clock-forecast-bin"
+          export PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"
+          pnpm vitest run --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile.json=clock-forecast/clock-forecast-${{ matrix.shift }}-${{ matrix.shard }}.json
+      - name: Upload the JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clock-forecast-report-${{ matrix.shift }}-${{ matrix.shard }}
+          path: clock-forecast/clock-forecast-${{ matrix.shift }}-${{ matrix.shard }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  report:
+    name: File or close clock forecast issues
+    needs: forecast
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Download the JSON reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: clock-forecast-report-*
+          path: clock-forecast-reports
+          merge-multiple: true
+      - name: Open, update and close clock forecast issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            const reportsDir = "clock-forecast-reports";
+            const workspace = String(process.env.GITHUB_WORKSPACE || "").replace(/\/+$/, "");
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const commit = context.sha;
+            const SHIFTS = [86400000, 259200000];
+            const DAY = 86400000;
+            const days = shift => Math.round(shift / DAY);
+            const titleFor = (rel, n) => `Clock forecast: ${rel} fails within ${n} days`;
+            const shiftLabel = shift => `+${days(shift)} day${days(shift) === 1 ? "" : "s"} (CLOCK_FORECAST_SHIFT_MS=${shift})`;
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+
+            const reportFiles = fs.existsSync(reportsDir)
+              ? fs.readdirSync(reportsDir).filter(name => /^clock-forecast-\d+-\d+\.json$/.test(name))
+              : [];
+            if (reportFiles.length === 0) {
+              core.notice("clock-forecast: no JSON reports were downloaded; nothing to file or close.");
+              return;
+            }
+
+            // repo-relative file -> { passed: Set<shift>, failed: Map<shift, testNames[]> }
+            const perFile = new Map();
+            const bucket = rel => {
+              if (!perFile.has(rel)) perFile.set(rel, { passed: new Set(), failed: new Map() });
+              return perFile.get(rel);
+            };
+            for (const name of reportFiles) {
+              const shift = Number(name.split("-")[2]);
+              const report = JSON.parse(fs.readFileSync(path.join(reportsDir, name), "utf8"));
+              for (const entry of report.testResults ?? []) {
+                const raw = String(entry.name ?? "");
+                const rel = workspace && raw.startsWith(workspace + "/") ? raw.slice(workspace.length + 1) : raw.replace(/^\.\//, "");
+                const failedTests = (entry.assertionResults ?? [])
+                  .filter(a => a.status === "failed")
+                  .map(a => a.fullName || a.title || "(unnamed test)");
+                const b = bucket(rel);
+                if (entry.status === "failed" || failedTests.length > 0) {
+                  b.failed.set(shift, failedTests.length ? failedTests : ["(the test file failed to load)"]);
+                } else {
+                  b.passed.add(shift);
+                }
+              }
+            }
+
+            const openIssues = (await github.paginate(github.rest.issues.listForRepo, { ...repo, state: "open", per_page: 100 }))
+              .filter(i => !i.pull_request && typeof i.title === "string" && i.title.startsWith("Clock forecast: "));
+            const filePrefix = rel => `Clock forecast: ${rel} fails within `;
+
+            for (const [rel, b] of perFile) {
+              const failedShifts = [...b.failed.keys()].sort((a, c) => a - c);
+              if (failedShifts.length > 0) {
+                const title = titleFor(rel, days(failedShifts[0]));
+                const failingTests = [...new Set(failedShifts.flatMap(s => b.failed.get(s)))];
+                const body = [
+                  `The clock-forecast workflow ran the unit suite with the clock moved forward and \`${rel}\` failed.`,
+                  "",
+                  `- File: \`${rel}\``,
+                  `- Failing tests: ${failingTests.map(t => `\`${t}\``).join(", ")}`,
+                  `- Shift: ${failedShifts.map(s => `${shiftLabel(s)}: ${b.failed.get(s).map(t => `\`${t}\``).join(", ")}`).join("; ")}`,
+                  `- Run: ${runUrl}`,
+                  `- Commit: \`${commit}\``,
+                  "",
+                  "Pin the test's dates to its own clock (a fixed fake time or a date computed from the current clock) instead of the wall clock, so it passes on every date.",
+                  "",
+                  "Opened by `.github/workflows/clock-forecast.yml`; it comments on and closes this issue when the file passes at every shift.",
+                ].join("\n");
+                let existing = openIssues.find(i => i.title === title);
+                if (existing) {
+                  await github.rest.issues.createComment({
+                    ...repo,
+                    issue_number: existing.number,
+                    body: `Still failing on \`${commit}\` (${runUrl}).\n\n${body}`,
+                  });
+                } else {
+                  const created = await github.rest.issues.create({ ...repo, title, body, labels: ["bug", "automated"] });
+                  existing = created.data;
+                }
+                // One open forecast issue per file: close a same-file issue carrying another day count.
+                for (const other of openIssues) {
+                  if (other.number !== existing.number && other.title.startsWith(filePrefix(rel))) {
+                    await github.rest.issues.createComment({
+                      ...repo,
+                      issue_number: other.number,
+                      body: `Superseded by #${existing.number} (\`${title}\`).`,
+                    });
+                    await github.rest.issues.update({ ...repo, issue_number: other.number, state: "closed", state_reason: "not_planned" });
+                  }
+                }
+                continue;
+              }
+
+              // Passing at every shift: comment on and close the open forecast issue for this file.
+              if (!SHIFTS.every(s => b.passed.has(s))) continue;
+              for (const issue of openIssues) {
+                if (issue.title.startsWith(filePrefix(rel))) {
+                  await github.rest.issues.createComment({
+                    ...repo,
+                    issue_number: issue.number,
+                    body: `Passing at every shift on \`${commit}\` (${runUrl}). Closing.`,
+                  });
+                  await github.rest.issues.update({ ...repo, issue_number: issue.number, state: "closed", state_reason: "completed" });
+                }
+              }
+            }

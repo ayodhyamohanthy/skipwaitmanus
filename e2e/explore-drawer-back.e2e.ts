@@ -6,6 +6,7 @@
 import { expect, test } from "playwright/test";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
+import { settleConsent } from "./consent";
 
 // D-394: the company typeahead and its job rows are on in production; this preview builds with it on.
 process.env.VITE_COMPANY_TYPEAHEAD = "true";
@@ -62,6 +63,7 @@ for (const width of [1280, 390]) {
     await stubApis(page);
     // A previous page, then the search results: Back from the list still has a page to reach.
     await page.goto(`${PREVIEW_ORIGIN}/`);
+    await settleConsent(page);
     await page.goto(`${PREVIEW_ORIGIN}/explore?q=stripe&location=India`);
     const firstAsk = page.getByRole("button", { name: "Ask for a referral for Staff Platform Engineer at Stripe" });
     await expect(firstAsk).toBeVisible();

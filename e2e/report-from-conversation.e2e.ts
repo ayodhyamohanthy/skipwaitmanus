@@ -19,6 +19,7 @@ import {
   test,
   writeAsk,
 } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ATTESTATION = `By accepting, you confirm you'll refer only through ${REFERRER_COMPANY}'s official process.`;
 const isDecision = (request: Request) =>
@@ -32,6 +33,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // 1. Fresh seeker sends an ask
   await seekerPage.goto("/ask");
+  await settleConsent(seekerPage);
   await writeAsk(seekerPage);
   await attachResume(seekerPage);
   const { status } = await sendAsk(seekerPage);
@@ -54,6 +56,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // Referrer accepts on /queue with the attestation
   await referrerPage.goto("/queue");
+  await settleConsent(referrerPage);
   const row = referrerPage.getByRole("listitem").filter({ hasText: "New" }).first();
   await expect(row).toBeVisible();
   await row.click();

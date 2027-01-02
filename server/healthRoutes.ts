@@ -15,10 +15,10 @@ export type DbProbeFacts={maxConnections?:number|string|null;threadsConnected?:n
 /** A connection number the database reported as a string, or null when it reported none. */
 function numOrNull(value:unknown):number|null{const n=typeof value==="string"?Number(value):typeof value==="number"?value:NaN;return Number.isFinite(n)?n:null}
 
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;resolveIdentity?:(req:Request)=>Promise<{account:{id:number;role?:string}}|null|undefined>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;resolveIdentity?:(req:Request)=>Promise<{account:{id:number;role?:string}}|null|undefined>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture;poolBusy?:()=>{count:number;sinceMs:number}};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
- const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
+ const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha(),...(deps.poolBusy?{poolBusy:deps.poolBusy()}:{})});
  const now = deps.now ?? Date.now;
  const processStartMs = deps.processStartMs ?? JOBS_PROCESS_START_MS;
  const jobs = deps.jobs ?? SCHEDULED_JOBS;

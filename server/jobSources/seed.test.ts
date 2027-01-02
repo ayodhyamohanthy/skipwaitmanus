@@ -55,6 +55,8 @@ function createMockDb(initial: {
         return [{ insertId: sourceRows.length }];
       },
     }),
+    // JOBS-seed-loud: every entry now runs in one transaction, so the harness passes itself as the transaction.
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
     inserted,
     sourceRows,
   };
@@ -62,26 +64,29 @@ function createMockDb(initial: {
   return db as SeedJobSourcesDb & { inserted: Array<Record<string, unknown>>; sourceRows: MockSource[] };
 }
 
-describe("seedJobSourcesIfMissing (SEARCH-job-sources / D-394)", () => {
-  const testSeed: JobSourceSeed[] = [
-    {
-      companySlug: "stripe",
-      provider: "greenhouse",
-      boardToken: "stripe",
-      evidenceUrl: "https://stripe.com/jobs",
-      verifiedAt: "2026-11-24T00:00:00.000Z",
-      status: "verified",
-    },
-    {
-      companySlug: "openai",
-      provider: "ashby",
-      boardToken: "openai",
-      evidenceUrl: "https://openai.com/careers",
-      verifiedAt: "2026-11-24T00:00:00.000Z",
-      status: "verified",
-    },
-  ];
+// JOBS-seed-loud (owner, 1 Jan 2027): module scope, because the block that asserts what a seed entry says when it
+// produces no row also uses it. Inside the first describe it was invisible there and those three tests failed with
+// "testSeed is not defined" - the patch could not have run green as shipped.
+const testSeed: JobSourceSeed[] = [
+  {
+    companySlug: "stripe",
+    provider: "greenhouse",
+    boardToken: "stripe",
+    evidenceUrl: "https://stripe.com/jobs",
+    verifiedAt: "2026-11-24T00:00:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "openai",
+    provider: "ashby",
+    boardToken: "openai",
+    evidenceUrl: "https://openai.com/careers",
+    verifiedAt: "2026-11-24T00:00:00.000Z",
+    status: "verified",
+  },
+];
 
+describe("seedJobSourcesIfMissing (SEARCH-job-sources / D-394)", () => {
   it("inserts verified source when company exists and no source registered", async () => {
     // stripe exists, no sources exist
     const db = createMockDb({
@@ -199,8 +204,11 @@ function createReconcileDb(
         where: () => (table === companies ? listable(companyRows) : listable(rows)),
       }),
     }),
-    insert: () => ({
+    // JOBS-seed-loud: the seed now records an audit row beside the source, so the harness keeps only the source
+    // inserts in `inserted` (as the other harness already did) and passes itself as the transaction.
+    insert: (table: unknown) => ({
       values: async (values: Record<string, unknown>) => {
+        if (table !== companyJobSources) return [{ insertId: 0 }];
         inserted.push(values);
         return [{ insertId: rows.length + 1 }];
       },
@@ -213,6 +221,7 @@ function createReconcileDb(
         },
       }),
     }),
+    transaction: async (run: (tx: unknown) => Promise<unknown>) => run(db),
     updates,
     inserted,
     rows,
@@ -283,5 +292,41 @@ describe("reconcileSeededJobSources (JOBS-seed-authoritative)", () => {
     ]);
     const result = await reconcileSeededJobSources(db, seed);
     expect(result.replaced).toBe(1);
+  });
+});
+
+// JOBS-seed-loud (owner, 1 Jan 2027): ten entries in the serving tree produced no rows and nobody could say why,
+// because a missing company, a thrown write and a correct row all came back as the same `kept += 1`.
+describe("a seed entry that does not produce a row says why", () => {
+  it("names a company that is not in the table instead of counting it as kept", async () => {
+    const db = createMockDb({ companies: [], sources: [] });
+    const result = await seedJobSourcesIfMissing(db, [testSeed[0]!]);
+    expect(result.inserted).toBe(0);
+    expect(result.missing).toBe(1);
+    expect(result.skipped).toBe(1);
+    expect(result.outcomes).toHaveLength(1);
+    expect(result.outcomes[0]).toMatchObject({ result: "company_missing" });
+    expect(result.outcomes[0]!.detail).toContain("no company row with slug");
+  });
+
+  it("names a write that throws instead of counting it as kept", async () => {
+    const db = createMockDb({ companies: [{ id: 42, slug: "stripe" }], sources: [] });
+    (db as unknown as { insert: unknown }).insert = () => ({
+      values: async () => { throw new Error("ER_DATA_TOO_LONG: boardToken"); },
+    });
+    const result = await seedJobSourcesIfMissing(db, [testSeed[0]!]);
+    expect(result.failed).toBe(1);
+    expect(result.outcomes[0]).toMatchObject({ result: "failed" });
+    expect(result.outcomes[0]!.detail).toContain("ER_DATA_TOO_LONG");
+  });
+
+  it("counts a row that already matches as already_present, which is the only thing kept means now", async () => {
+    const db = createMockDb({
+      companies: [{ id: 42, slug: "stripe" }],
+      sources: [{ id: 9, companyId: 42, provider: "greenhouse", boardToken: "stripe", evidenceUrl: "https://stripe.com/jobs", status: "verified" }],
+    });
+    const result = await seedJobSourcesIfMissing(db, [testSeed[0]!]);
+    expect(result.outcomes[0]).toMatchObject({ result: "already_present" });
+    expect(result.skipped).toBe(1);
   });
 });

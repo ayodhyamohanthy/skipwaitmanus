@@ -23,6 +23,7 @@ import {
   attachResume, devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REFERRER_COMPANY,
   SEEDED_REFERRER_EMAIL, sendAsk, test, writeAsk,
 } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.CLARIFY_CAPTURE_DIR ? join(ROOT, process.env.CLARIFY_CAPTURE_DIR) : null;
@@ -176,6 +177,7 @@ for (const viewport of WIDTHS) {
       const referrerPerson = referrerPersonId;
       // 1. The seeker sends one real request to the seeded referrer's company.
       await page.goto("/ask");
+      await settleConsent(page);
       await writeAsk(page);
       await attachResume(page);
       const sent = await sendAsk(page);
@@ -214,6 +216,7 @@ for (const viewport of WIDTHS) {
       const referrerReadWait = referrerPage.waitForResponse(response => response.request().method() === "GET"
         && new URL(response.url()).pathname === readPath);
       await referrerPage.goto(`/queue?request=${requestId}`);
+      await settleConsent(referrerPage);
       const referrerRead = await (await referrerReadWait).json();
       expect(referrerRead).toEqual({ state: "can_ask", claimEventId, replyDeadlineAt: new Date(claimDeadlineMs).toISOString() });
       expectAnonymous(referrerRead, [actor.email, referrerPerson], true);

@@ -26,6 +26,7 @@ import { ReferrerRewardBadge } from "@/components/referrer-home/ReferrerRewardBa
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import { applySignedInSeo } from "@/lib/pageTitle";
 import { REFERRER_HOME_ROUTE_META } from "@shared/signedInRouteMeta";
+import { CONSENT_BAND_DOCK_STUCK, CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL, useConsentBand } from "../useConsentBand";
 
 // PERF-phone-budget-2500-next: the below-the-fold panels (candidate search, bonus tracker, trust score,
 // impact card, invite and wall picks) are not needed for the first paint; loading them on demand keeps
@@ -286,6 +287,7 @@ export default function GoalReferrerHome() {
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
+  const consentBanded = useConsentBand();
   const referrerAccess = useReferrerAccess();
   const queryKey = ["referrer-home", userId ?? null] as const;
   const home = useQuery({ queryKey, queryFn: () => fetchReferrerHome(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
@@ -319,12 +321,20 @@ export default function GoalReferrerHome() {
   });
 
   if (!isSignedIn) {
+    // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+    // on a first-visit phone the pinned cookie notice covers the sign-in commit at 320x568. The gate pays
+    // the published band (reserve + scroll margin) and pins the commit block above the notice only while
+    // one is present; with no notice the classes resolve to today's layout.
     return (
-      <div data-skipwait-screen="referrer-home-sign-in" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-home-sign-in" data-goal-page="referrer-home" className={`g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 ${CONSENT_BAND_RESERVE}`}>
         <GoalIntro />
-        <div className="mt-6 max-w-[640px]">
+        <div
+          data-consent-commit-dock=""
+          data-consent-banded={consentBanded ? "true" : undefined}
+          className={`mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-w-[640px] ${CONSENT_BAND_SCROLL}${consentBanded ? ` ${CONSENT_BAND_DOCK_STUCK}` : ""}`}
+        >
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-home")}>Sign in with work email</Link></GoalButton>{isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/referrer-home" /></Suspense> : null}</div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-home")} className={CONSENT_BAND_SCROLL}>Sign in with work email</Link></GoalButton>{isLoaded ? <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/referrer-home" /></Suspense> : null}</div>
           </GoalNextStep>
         </div>
       </div>

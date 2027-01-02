@@ -1,0 +1,38 @@
+name: DB read (scheduled job runs, read-only)
+
+# JOBS-run-record (owner, 1 Jan 2027): has this scheduled job ever run, and what did it say?
+#
+# /api/health/jobs cannot answer it: isJobOverdue falls back to the container's process start when a job has no success
+# row, so a job that has never executed reads "overdue: false" for three windows after every container swap. The rows
+# that answer the question are in jobRuns, and nothing outside the app could read them.
+#
+# Manual only, and there is no input: the statements live in scripts/jobRunsRead.mjs, so a dispatch cannot be made to
+# run a different statement - the same reason db-read.yml refuses query input. The script sends SELECTs inside
+# `START TRANSACTION READ ONLY` and prints job names, statuses, counts and timestamps; no account data at all.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  job-runs-read:
+    name: scheduled job runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Scheduled job runs
+        run: node scripts/jobRunsRead.mjs
+        env:
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}

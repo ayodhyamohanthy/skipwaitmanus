@@ -9,7 +9,9 @@ import { JOB_CATALOG_QUIET_REFRESH_MS, QUIET_SOURCE_RETIRE_MS, dueBusyFirst, isQ
 import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// POOL-split (1 Jan 2027): the catalog store opens the jobs' pool, so the mock answers for that export too - the same
+// fake database, because these tests are about the store's behaviour, not about which pool served it.
+vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
 afterEach(() => database.getDb.mockReset());
 
 const BEFORE = new Date("2026-12-06T10:00:00Z");

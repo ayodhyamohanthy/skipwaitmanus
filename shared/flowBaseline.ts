@@ -167,11 +167,14 @@ export function decisionLatencyHours(samplesMs: readonly number[]): { medianHour
   return { medianHours: round1(median), p90Hours: round1(hours[rank]!) };
 }
 
-/** True when a verified referrer's domain is not one skipwait.me itself operates. */
+/** True when a verified referrer's domain is not one skipwait.me itself operates (an operator domain or any of its subdomains). */
 export function isExternalReferrerDomain(domain: string | null | undefined, operatorDomains: readonly string[]): boolean {
   const normalized = (domain ?? "").trim().toLowerCase();
   if (!normalized) return false;
-  return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
+  return !operatorDomains.some(operator => {
+    const entry = operator.trim().toLowerCase();
+    return Boolean(entry) && (normalized === entry || normalized.endsWith(`.${entry}`));
+  });
 }
 
 /** The wallet fields the paid-in-force rule reads: plan ids and term clocks only, no identity. */
