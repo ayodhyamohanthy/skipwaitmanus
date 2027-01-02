@@ -294,6 +294,30 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-bar-error { color: var(--g-crimson); }
 .sw-landing .sw-bar .sw-referrer-link { flex-shrink: 0; margin-left: auto; }
 
+/* LANDING-consent-band (owner, 2 Jan 2027): on a first phone visit the fixed consent card covered the tail of
+   the account note, so the sentence he asked to be visible was cut at 375 and 360. Collapse the hero's top
+   spacing by the band the card publishes, exactly as /for-companies does, so the note clears the card before
+   anyone picks a choice. With no card (--sw-consent-height 0) every value resolves to today's spacing, and the
+   floors keep the heading off the header on the shortest phones. */
+@media (max-width: 900px) {
+  .sw-landing .sw-hero { padding-top: max(8px, calc(44px - var(--sw-consent-height, 0px))); }
+  .sw-landing .sw-heading { margin-top: max(0px, calc(24px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(40px, 7.2vw, 62px) - var(--sw-consent-height, 0px))); }
+  .sw-landing .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }
+}
+@media (max-width: 600px) {
+  .sw-landing .sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }
+  /* The heading is the only space left above the note on a short phone, so it takes the band, down to a
+     readable 28px. The lead, the field and both doors keep their size and position. */
+  .sw-landing .sw-heading { margin-top: max(0px, calc(16px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(32px, 10.26vw, 54px) - var(--sw-consent-height, 0px))); line-height: 1.1; }
+}
+
+/* LANDING-note-fold (owner, 2 Jan 2027): on a short desktop window (1280x720) the account note started 26px
+   below the fold. Tighten the hero's top padding on short wide windows only, leaving the lead, the field and
+   the heading at full size; 1280x900 and taller are untouched. */
+@media (min-width: 901px) and (max-height: 820px) {
+  .sw-landing .sw-hero { padding-top: 40px; }
+}
+
 /* The globe: each drawn card is a link, and a pasted link's company comes to the middle while the six step back. */
 .sw-landing .sw-globe-link { cursor: pointer; }
 .sw-landing .sw-globe-link:focus { outline: none; }
