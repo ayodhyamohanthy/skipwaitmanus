@@ -77,6 +77,8 @@ export function catalogLaneGapMs(floorMs: number, statedDelayMs: number | null):
 }
 /** Publications (database transactions) one run holds open at a time; the pool keeps the rest for visitors. */
 export const JOB_CATALOG_SYNC_WRITERS = 3;
+/** The most pages one board may read in a single sweep, whatever its share of the pot works out to. */
+export const JOB_CATALOG_MAX_SHARED_PAGES = 20;
 
 /**
  * DEAD-reprobe (owner, 30 Dec 2026): a dead row is not swept, but it is not forgotten either. A board can come back,
@@ -338,9 +340,35 @@ export function emptyReadAgainstTotalFailure(result: FetchJobBoardResult): strin
 }
 
 /** One board's HTTP read and normalization, before any store transaction. The snapshot is copied first, so a caller's later change cannot alter it. */
+/** A board's read is never given less than this share of a lane's pot, however many boards the lane holds. */
+export const JOB_CATALOG_MIN_BOARD_MS = 20_000;
+
+/**
+ * JOBS-sync-fair-share (owner, 3 Jan 2027): the pages one board may read so that it cannot eat a lane's whole pot.
+ *
+ * A lane reads its boards in order and stops when the sweep's four-minute budget is spent, so a single slow board in
+ * front of the queue decides whether the boards behind it are read at all. Measured 3 Jan 2027: three Workday tenants
+ * had gone 24, 43 and 48 hours unread while their lane read the same handful of boards every hour. The share is the
+ * time left divided by the boards still to read, and the page budget is that share at the lane's own pace (the crawl
+ * delay the host states, or one second when it states none), floored at one page and capped at the reader's ceiling.
+ * A board that is cut short keeps its cursor, so the next read resumes the pass rather than restarting it.
+ */
+export function pagesForShare(shareMs: number, paceMs: number, ceiling: number): number {
+  const pace = Number.isFinite(paceMs) && paceMs > 0 ? paceMs : 1_000;
+  const pages = Math.floor(Math.max(0, shareMs) / pace);
+  return Math.max(1, Math.min(Math.max(1, ceiling), pages || 1));
+}
+
+/** The time one board may take: the pot left, divided by the boards still to read, floored at the minimum share. */
+export function boardShareMs(budgetMs: number, elapsedMs: number, boardsLeft: number): number {
+  const left = Math.max(0, budgetMs - Math.max(0, elapsedMs));
+  return Math.max(JOB_CATALOG_MIN_BOARD_MS, left / Math.max(1, boardsLeft));
+}
+
 export async function readOneSource(
   source: CatalogSourceRow,
-  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
+  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"],
+  opts: { pageBudget?: number } = {},
 ): Promise<CatalogBoardRead> {
   const expected = { ...source };
   if (source.lastFetchedAt) expected.lastFetchedAt = new Date(source.lastFetchedAt);
@@ -369,7 +397,7 @@ export async function readOneSource(
   const result = await fetchJobBoard({
     provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
     etag: source.fullReadDue ? forcedEtag : expected.etag,
-  }, { fetchImpl, probeAdmission });
+  }, { fetchImpl, probeAdmission, ...(opts.pageBudget === undefined ? {} : { pageBudget: opts.pageBudget }) });
   // A probe that came back with postings admits the host for the rest of the process; a probe that did not leaves the
   // gate exactly as it was, so the next sweep reads nothing until the interval passes again.
   if (probeAdmission && result.ok && !result.notModified && result.jobs.length > 0) {
@@ -475,7 +503,8 @@ export function createJobCatalogSync(
   deps: {
     budgetMs?: number; clock?: () => number; gapMs?: number; writers?: number;
     sleep?: (ms: number) => Promise<void>;
-    read?: (source: CatalogSourceRow) => Promise<CatalogBoardRead>;
+    /** JOBS-sync-fair-share: the lane hands each board the page budget its share of the pot allows. */
+    read?: (source: CatalogSourceRow, pageBudget?: number) => Promise<CatalogBoardRead>;
     /** JOBS-crawl-delay: the delay a host states for us in milliseconds, or null when it states none. */
     crawlDelayMs?: (host: string) => Promise<number | null>;
   } = {}
@@ -484,7 +513,7 @@ export function createJobCatalogSync(
   const clock = deps.clock ?? Date.now;
   const gapMs = deps.gapMs ?? JOB_CATALOG_HOST_GAP_MS;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
-  const read = deps.read ?? ((source: CatalogSourceRow) => readOneSource(source));
+  const read = deps.read ?? ((source: CatalogSourceRow, pageBudget?: number) => readOneSource(source, undefined, { pageBudget }));
   // JOBS-crawl-delay: a caller that supplies its own reader is not reading a live host, so the default robots read
   // (a live https://<host>/robots.txt fetch) is skipped and the lane keeps the floor. Without this, every injected
   // reader (tests, fixtures, offline reads) leaked live network calls into each lane before its first board and
@@ -621,9 +650,16 @@ export function createJobCatalogSync(
       let stoppedAt: CatalogSourceRow | undefined;
       // JOBS-crawl-delay: the lane's own pace, read from the host's robots before its first board is asked for.
       const laneGapMs = catalogLaneGapMs(gapMs, await statedDelayFor(queue[0]?.provider ?? ""));
-      for (const source of queue) {
+      for (let index = 0; index < queue.length; index += 1) {
+        const source = queue[index]!;
         // Boards left over are still due, busy first, in the next hourly run.
+        // Boards left over are still due in the next hourly run, and JOBS-sync-starvation puts any board that has
+        // waited six hours ahead of the busy ones then, so a lane that runs out of pot cannot starve its tail.
         if (clock() - started >= budgetMs) break;
+        // JOBS-sync-fair-share: this board's share of what is left, and the pages that fit inside it, so one slow
+        // board cannot spend the pot the boards behind it are waiting on.
+        const shareMs = boardShareMs(budgetMs, clock() - started, queue.length - index);
+        const pageBudget = pagesForShare(shareMs, laneGapMs, JOB_CATALOG_MAX_SHARED_PAGES);
         if (laneGapMs > 0 && lastRequestAt !== undefined) {
           const wait = laneGapMs - (Date.now() - lastRequestAt);
           if (wait > 0) await sleep(wait);
@@ -636,7 +672,7 @@ export function createJobCatalogSync(
         try {
           // JOBS-full-read is carried on the source itself: readOneSource sends no validator for a due board and keeps
           // the stored tag on the snapshot the publication is locked against.
-          board = await read(source);
+          board = await read(source, pageBudget);
         } catch (error) {
           fail(error, source);
           continue;
