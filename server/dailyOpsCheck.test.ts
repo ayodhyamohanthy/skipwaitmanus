@@ -157,10 +157,15 @@ const supplyFixture: FlowBaseline = {
   demandSummary: { totalCompanies: 1, shownCompanies: 1 },
 };
 const supply = vi.fn(async (_now: Date): Promise<FlowBaseline> => supplyFixture);
+const wishFixture = [
+  { companySlug: "acme", seekers: 2, firstAskedAt: "2026-12-08T09:00:00.000Z", lastAskedAt: "2026-12-15T10:30:00.000Z" },
+  { companySlug: "globex", seekers: 1, firstAskedAt: "2026-12-10T08:00:00.000Z", lastAskedAt: "2026-12-10T08:00:00.000Z" },
+];
+const wish = vi.fn(async (_limit: number): Promise<unknown> => wishFixture);
 async function runOps(at = NOW, sendEmail: (input: Email) => Promise<boolean> = async () => true, windowKey = jobWindowKey(at, DAY)) {
   vi.setSystemTime(at);
   const emails: Email[] = [];
-  const output = await createDailyOpsCheck({ jobsCoverage: coverage, flowBaseline: supply, sendEmail: async input => { emails.push(input); return sendEmail(input); } })({ nowMs: at, windowKey });
+  const output = await createDailyOpsCheck({ jobsCoverage: coverage, flowBaseline: supply, wishDemand: wish, sendEmail: async input => { emails.push(input); return sendEmail(input); } })({ nowMs: at, windowKey });
   return { emails, output };
 }
 
@@ -260,6 +265,7 @@ beforeEach(() => {
   mocks.drizzle.mockReturnValue(fixtureDb());
   coverage.mockReset().mockResolvedValue(coverageFixture);
   supply.mockReset().mockResolvedValue(supplyFixture);
+  wish.mockReset().mockResolvedValue(wishFixture);
   store.reset([
     [users, [person(SEEKER, "seeker@example.com"), person(REFERRER, "referrer@acme.com"), person(GHOST_REFERRER, "ghost@example.com")]],
     [profiles, [employee(31, REFERRER)]],
@@ -494,7 +500,7 @@ describe("daily ops invariants", () => {
     const output = await createDailyOpsCheck({
       reviewEmails: async () => ({ count: 1, rowIds: ["#7"] }), requests: async () => ({ last24Hours: 1, last7Days: 7 }),
       exhaustedJobs: async () => ({ count: 0, rowIds: [] }), purgeCounts: async () => ({ consumed: 0, expiredUnused: 0, logIds: [] }),
-      jobsCoverage: coverage, flowBaseline: supply, sendEmail,
+      jobsCoverage: coverage, flowBaseline: supply, wishDemand: wish, sendEmail,
     })({ nowMs: MONDAY, windowKey: "2026-11-23T00:00Z" });
     expect(output).toEqual({ processed: 4, failed: 0 });
     expect(sendEmail).toHaveBeenCalledOnce();
@@ -504,6 +510,8 @@ describe("daily ops invariants", () => {
     const text = sendEmail.mock.calls[0]?.[0].text ?? "";
     expect(text.indexOf("Supply reading (D-064)")).toBeGreaterThan(text.indexOf("Jobs coverage"));
     expect(text).toContain("- acme.com: 2 waiting, oldest 6 d, 2 verified, 1 available now, 1 paused or full");
+    expect(text.indexOf("Wish demand (D-064)")).toBeGreaterThan(text.indexOf("Supply reading (D-064)"));
+    expect(text).toContain("- acme: 2 people asked, first asked 2026-12-08T09:00:00.000Z, last asked 2026-12-15T10:30:00.000Z");
   });
 
   it("appends the D-064 supply reading after Monday's Jobs coverage in the one all-clear send", async () => {
@@ -516,7 +524,12 @@ describe("daily ops invariants", () => {
     expect(text).toContain("Companies with 1+ / 2+ / 3+ available referrers: 1 / 0 / 0");
     expect(text).toContain("Companies with waiting demand: 1");
     expect(text).toContain("Live panel: https://skipwait.me/admin/flow-health");
+    expect(text.indexOf("Wish demand (D-064)")).toBeGreaterThan(text.indexOf("Supply reading (D-064)"));
+    expect(text).toContain("- acme: 2 people asked, first asked 2026-12-08T09:00:00.000Z, last asked 2026-12-15T10:30:00.000Z");
+    expect(text).toContain("- globex: 1 person asked, first asked 2026-12-10T08:00:00.000Z, last asked 2026-12-10T08:00:00.000Z");
+    expect(text).toContain("Live panel: https://skipwait.me/admin/flow-health");
     expect(supply).toHaveBeenCalledExactlyOnceWith(new Date(MONDAY));
+    expect(wish).toHaveBeenCalledExactlyOnceWith(50);
   });
 
   it.each([
@@ -527,8 +540,9 @@ describe("daily ops invariants", () => {
     const { emails } = await runOps(at, async () => true, windowKey);
     expect(emails).toHaveLength(1);
     expect(emails[0].text).toContain("work_email_codes_unused");
-    expect(emails[0].text).not.toMatch(/Supply reading|Jobs coverage/);
+    expect(emails[0].text).not.toMatch(/Supply reading|Jobs coverage|Wish demand/);
     expect(supply).not.toHaveBeenCalled();
+    expect(wish).not.toHaveBeenCalled();
   });
 
   it("marks a rejected Monday supply read unavailable without counts, raw errors or another send", async () => {
@@ -539,6 +553,17 @@ describe("daily ops invariants", () => {
     expect(emails[0].text).toContain("Jobs coverage");
     expect(emails[0].text).toContain("Supply reading (D-064): unavailable. The flow-health baseline could not be read or validated; no supply counts are reported.");
     expect(emails[0].text).not.toMatch(/Verified companies|available referrers:|SELECT|private-canary|secret/);
+  });
+
+  it("marks a rejected Monday wish-demand read unavailable without counts, raw errors or another send", async () => {
+    wish.mockRejectedValueOnce(new Error("SELECT private-canary@example.test FROM secret"));
+    const { emails, output } = await runOps(MONDAY);
+    expect(output).toEqual({ processed: 4, failed: 0 });
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain("Jobs coverage");
+    expect(emails[0].text).toContain("Supply reading (D-064)");
+    expect(emails[0].text).toContain("Wish demand (D-064): unavailable. The wish-demand ranking could not be read or validated; no counts are reported.");
+    expect(emails[0].text).not.toMatch(/person asked|people asked|- acme:|SELECT|private-canary|secret/);
   });
 
   it("marks rejected Monday coverage unavailable without zero counts, raw errors or another send", async () => {
