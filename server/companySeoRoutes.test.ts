@@ -137,7 +137,27 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(vi.mocked(captureServerError)).toHaveBeenCalledTimes(1);
     const [error, context] = vi.mocked(captureServerError).mock.calls[0];
     expect(String((error as Error).message)).toContain("deadline");
-    expect((context as { route?: string }).route).toContain("company-seo");
+    const fields = context as { route?: string; reason?: string; stage?: string; hadLastServed?: boolean };
+    expect(fields.route).toContain("company-seo");
+    // ALERT-names-the-path (2 Jan 2027): the capture says which of the three ways the 503 happened. Nothing has
+    // been served for this page, so the cold grace ran and stage says so rather than leaving it to the duration.
+    expect(fields.reason).toBe("deadline_expired");
+    expect(fields.stage).toBe("cold_grace");
+    expect(fields.hadLastServed).toBe(false);
+  }, 20_000);
+
+  // ALERT-names-the-path (2 Jan 2027): the other way to the same 503. The rejected lookup carries the error itself,
+  // which is the only thing that says whether the directory view, the snapshot or the aggregates failed.
+  it("names a rejected lookup apart from an expired deadline", async () => {
+    vi.mocked(captureServerError).mockClear();
+    const { app } = appWith(fakeService(new Error("directory view read failed")));
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    const calls = vi.mocked(captureServerError).mock.calls;
+    expect(calls).toHaveLength(1);
+    const [error, context] = calls[0];
+    expect(String((error as Error).message)).toBe("directory view read failed");
+    expect((context as { reason?: string }).reason).toBe("lookup_rejected");
   }, 20_000);
 
   // ALERT-names-the-page (1 Jan 2027): the alert for this route used to say `:slug` and a duration, which is enough
