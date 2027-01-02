@@ -11,7 +11,7 @@ import {
 import { loadCompanyDemand } from "./companyDemand";
 import { discoverCompanies } from "./companyDiscovery";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { createCompanySeoDemand, createCompanySeoPresence, loadCompanySeoDirectory } from "./companySeoDirectory";
+import { createCompanySeoDemand, createCompanySeoPresence, loadCompanySeoDirectory, loadCompanySeoSlugCompany } from "./companySeoDirectory";
 import { createCompanySeoService, notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
 import { createCompanySeoSources } from "./companySeoSources";
 import { createMysqlCompanySeoStore } from "./companySeoStore";
@@ -20,6 +20,7 @@ import { lookupDiscoveredCompanyJobs } from "./discoveredCompanyJobs";
 import { createDrizzleJobCatalogStore, type JobCatalogStore } from "./jobCatalogRoutes";
 import { readOneSource } from "./jobSources/sync";
 import { setRetryAfter } from "./retryAfter";
+import { retiredCompanySlugTarget } from "./companySlugAliases";
 import { captureServerError } from "./sentry";
 
 export type CompanySeoRouteDeps = {
@@ -316,6 +317,10 @@ export function defaultCompanySeoService(): CompanySeoService {
     store: createMysqlCompanySeoStore(getDb),
     loadDirectory: directoryCache.read,
     loadDirectoryFresh: async () => loadCompanySeoDirectory(await resolveCompanySource()),
+    // COLD-company-seo-slug: one indexed read per table instead of the whole directory, for a process that has not
+    // read the directory yet. Same rows, same builder, same answerFor as a warm lookup.
+    loadSlugCompany: async slug => loadCompanySeoSlugCompany(await resolveCompanySource(), slug),
+    loadRetiredSlug: retiredCompanySlugTarget,
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
