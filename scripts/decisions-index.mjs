@@ -4,7 +4,7 @@
 // files, and `--check` fails when the committed index is stale instead of letting the two drift apart.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { compareDecisionIds } from "./nextTaskCore.mjs";
+import { compareDecisionIds, decisionIdFromFileName } from "./nextTaskCore.mjs";
 
 const DIR = "docs/decisions";
 const OUT = `${DIR}/INDEX.md`;
@@ -12,8 +12,8 @@ const OUT = `${DIR}/INDEX.md`;
 /** Every decision file in the directory, oldest id first (D-7663: exact digit order, not a float compare). */
 export function decisionFiles(dir = DIR) {
   return readdirSync(dir)
-    .filter(name => /^D-\d+\.md$/.test(name))
-    .sort((a, b) => compareDecisionIds(a.slice(0, -3), b.slice(0, -3)));
+    .filter(name => decisionIdFromFileName(name) !== null)
+    .sort((a, b) => compareDecisionIds(decisionIdFromFileName(a), decisionIdFromFileName(b)));
 }
 
 const field = (front, key) => {

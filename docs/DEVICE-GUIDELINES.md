@@ -229,3 +229,50 @@ So a journey asserts the outcome the product intends for that surface - a sheet 
 never "a navigation happened" as a stand-in for "the thing worked". When a tap does nothing at all, check the overlays
 first: a cookie bar or a consent sheet that is present until dismissed is the most common thing between a finger and a
 control.
+
+## Every page, every device: the matrix
+
+Owner direction, 1 January 2027: *"Every page should be tested in every device."* The journeys above check three flows;
+the matrix checks the whole surface, and it is the standard from here rather than a sample.
+
+**The list is enumerated, never hand-picked.** `scripts/deviceMatrixRoutes.mjs` reads the route paths out of
+`client/src/App.tsx` and the public pages out of the site's own `sitemap-pages.xml`. A new page is in the matrix the day
+it ships and a deleted one drops out, because neither list is maintained by hand. A parameterised route is expanded with
+a representative (`/explore/:slug` becomes a real company page); a token-shaped parameter resolves to a well-formed
+unknown value, because a real invite or share token is a one-time secret and a screenshot run must never mint one.
+
+**Scopes and shards.** `routes` is the router set (about 150 pages) and runs after every deploy. `pages` is the sitemap
+long tail (about 470 further pages) and runs in shards (`--shard 2/6`), because one session walking every page on every
+device is longer than a real-device session should be. `all` is both, de-duplicated by path.
+
+**What is recorded, per route and device.** Did it load (HTTP status, and whether a page was reached at all); console
+errors; page errors; failed requests; 4xx/5xx responses; horizontal overflow in pixels against the device's own width;
+the time it took; and a full-page screenshot. The screenshots and the per-device JSON are the run's artifact: the
+screenshot is the record a person opens, which is what "prove you are using it" means.
+
+**What fails the run.** A page that did not load, and a page that overflows the device width. Console errors and failed
+background requests are recorded and counted but do not fail it: a matrix that goes red on third-party chatter stops
+being read, which is how the journeys stayed red for ten days with nobody looking. A device listed in
+`MATRIX_DISCOVERY_DEVICES` (the tablet on its first run) records everything and fails nothing, because nobody knows what
+is broken there yet; it graduates to enforcing once its baseline is read.
+
+**When it runs.** On the deploy that changes the served build, and by hand. Not on a cron: GitHub Actions delivers about
+four scheduled runs a day per workflow in this repo whatever the cron says (measured across seven workflows), so a
+schedule cannot carry a per-deploy matrix. A deploy that republishes a build the matrix has already read skips before any
+provider contact, recorded as a `device/matrix` commit status on that build.
+
+**A device the provider will not start is not a break.** The first full run asked for an iPhone SE 2022 on iOS 15 and
+the provider's Playwright CDP endpoint refused it outright (`Could not start Mobile Browser ... Invalid Command`) while
+iOS 18 and 27 devices started normally, so the resolver now picks a small iPhone from the versions that transport
+serves. If the account offers nothing newer the device is still resolved and the matrix records it as *unavailable* - no
+readings, the provider's own words - and fails on it, because a device that is claimed and never read must not pass for
+coverage.
+
+**Expectations are explicit and empty by default.** `e2e/devices/matrixExpectations.json` can name routes the product
+genuinely does not serve, where a 404 is the correct answer. It is empty on purpose: a route the router declares and the
+product refuses is a break (the `/groups` pages while `GROUP_PLAN_PAGES_ENABLED` is off), and it stays red until the
+router stops declaring it.
+
+**Where a failure lands.** The run fails, the step summary carries the table and the failing readings, and a `device-matrix`
+issue is opened or commented with the run link - so a red matrix is a thing a person is told about, not a red tick on a
+workflow page nobody opens.

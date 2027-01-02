@@ -107,6 +107,29 @@ describe("PICKER-never-idle", () => {
     expect(standInFocus(ME, new Date(NOW + HOUR))).not.toBe(standInFocus(ME, new Date(NOW)));
   });
 
+  it("accepts the picker CLI's numeric epoch clock for none and held wait, with the same-hour and next-hour rule", () => {
+    const focus = standInFocus(ME, NOW);
+    expect(focus).toBe(standInFocus(ME, new Date(NOW)));
+    const none = neverIdle({ kind: "none", skipped: [] }, { claimant: ME, now: NOW });
+    expect(none).toMatchObject({ kind: "ceo", standIn: { from: "none", focus } });
+    const held = neverIdle({ kind: "wait", landing: true, reason: "landing slot held by Kimi · s1" }, { claimant: ME, now: NOW });
+    expect(held).toMatchObject({ kind: "ceo", standIn: { from: "wait", focus } });
+    expect(text(none)).toContain(focus);
+    expect(standInFocus(ME, NOW + 60_000)).toBe(focus);
+    expect(standInFocus(ME, NOW + HOUR)).not.toBe(focus);
+    expect(standInFocus(ME, NOW + HOUR)).toBe(standInFocus(ME, new Date(NOW + HOUR)));
+  });
+
+  it("one session visits all 8 focuses over 8 consecutive UTC hours with the CLI's numeric clock", () => {
+    const seen = new Set(Array.from({ length: 8 }, (_, h) => standInFocus(ME, NOW + h * HOUR)));
+    expect(seen.size).toBe(STAND_IN_FOCUS.length);
+  });
+
+  it("the default clock still works when no clock is passed", () => {
+    expect(STAND_IN_FOCUS).toContain(standInFocus(ME));
+    expect(neverIdle({ kind: "none" }, { claimant: ME }).standIn.focus).toBe(standInFocus(ME));
+  });
+
   it("the CEO review text says a clean review lands nothing", () => {
     const ceo = { kind: "ceo", skipped: [] };
     expect(text(ceo)).toContain("If the review found nothing to register, unblock, re-sync or change, land nothing");
@@ -115,6 +138,7 @@ describe("PICKER-never-idle", () => {
   it("the picker CLI applies it to every pick it prints, with its own clock", () => {
     const src = readFileSync(new URL("./next-task.mjs", import.meta.url), "utf8");
     expect(src).toMatch(/const pick = neverIdle\(\s*pickNextTask\(/);
+    expect(src).toContain("const now = Date.now();");
     expect(src).toContain("{ claimant: who, only: args.task, now }");
   });
 });

@@ -80,6 +80,10 @@ describe("llms.txt (D-443)", () => {
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/company-seo/directory/",
+      "/api/company-seo/publications$",
+      "/api/company-seo/publications?",
+      "/api/company-seo/worldwide/",
       "/api/discovered-companies/jobs$",
       "/api/drives$",
       "/api/jobs",
@@ -681,6 +685,34 @@ describe("llms.txt (D-443)", () => {
         expect(body, `${name}: ${fragment}`).toContain(fragment);
       }
     }
+  });
+
+  // AGENT-READ-company-seo-public-reads (D-443, D-430, D-537): the three public company SEO reads are documented
+  // with their live limits, caches, states and shapes in both briefs and are crawler-readable at their exact paths.
+  it("documents the company SEO directory, worldwide and publications reads, their limits and shapes in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/company-seo/directory/<slug>"));
+      expect(line, name).toBeDefined();
+      for (const detail of [
+        "GET /api/company-seo/directory/<slug>", "GET /api/company-seo/worldwide/<domain>", "GET /api/company-seo/publications?cursor=",
+        "public, read-only", "signed-out", "public, max-age=<at most 60>", "no-store", "\"state\"", "not_found",
+        "generatedAt", "validUntil", "digest", "indexable", "canonicalPath", "officialWebsite", "sources", "checkedAt", "truncated", "presence", "demand",
+        "308", "Location", "503", "Retry-After: 60", "COMPANY_SEO_ENABLED", "{\"error\":\"Not found\"}",
+        "version", "publications", "lastmod", "nextCursor", "400", "{\"error\":\"Invalid cursor\"}",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/company-seo\/directory\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/company-seo\/worldwide\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/company-seo\/publications\$$/m);
+    expect(robots).toMatch(/^Allow: \/api\/company-seo\/publications\?$/m);
+    expect(crawlerMayRead("/api/company-seo/directory/stripe")).toBe(true);
+    expect(crawlerMayRead("/api/company-seo/worldwide/stripe.com")).toBe(true);
+    expect(crawlerMayRead("/api/company-seo/publications")).toBe(true);
+    expect(crawlerMayRead("/api/company-seo/publications?cursor=addepar.com")).toBe(true);
+    expect(crawlerMayRead("/api/company-seo/other")).toBe(false);
+    expect(crawlerMayRead("/api/company-seo/directory")).toBe(false);
+    expect(crawlerMayRead("/api/company-seo/worldwide")).toBe(false);
   });
 
   // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.

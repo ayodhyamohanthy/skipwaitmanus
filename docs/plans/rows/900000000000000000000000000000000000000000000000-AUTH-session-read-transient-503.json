@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "auth-session-read-transient",
   "branch": "agent/queue/auth-session-read-transient-503",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-900000000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

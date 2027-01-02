@@ -133,14 +133,26 @@ describe("the witness lives in its own workflow, not in deploy-api.yml", () => {
   const witness = readFileSync(".github/workflows/deploy-verdict.yml", "utf8");
   const deploy = readFileSync(".github/workflows/deploy-api.yml", "utf8");
 
-  it("runs on Deploy API completion only", () => {
+  it("runs on Deploy API completion and on an explicit dispatch with a run id", () => {
     expect(witness).toContain("workflow_run:");
     expect(witness).toContain('workflows: ["Deploy API (Cloudflare Containers)"]');
     expect(witness).toContain("types: [completed]");
+    expect(witness).toContain("workflow_dispatch:");
+    expect(witness).toContain("run_id:");
+    expect(witness).toContain("required: true");
+    expect(witness).toContain("DEPLOY_RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}");
     expect(witness).not.toMatch(/^\s+push:/m);
     expect(witness).not.toMatch(/^\s+pull_request:/m);
     expect(witness).toContain("node scripts/deployVerdict.mjs --run");
     expect(witness).toContain("actions: read");
+  });
+
+  it("deploy-api.yml raises the verdict explicitly, because a workflow_run from the bot's own token raises no run", () => {
+    expect(deploy).toContain("verdict-witness:");
+    expect(deploy).toContain("needs: [deploy]");
+    expect(deploy).toContain("if: always()");
+    expect(deploy).toContain('run: gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"');
+    expect(witness).toContain("Actions bot's own token");
   });
 
   it("no longer carries the verdict step inside deploy-api.yml, while resolve-target still prints the pair", () => {

@@ -473,8 +473,8 @@ import { agentFeedbackActor } from "./feedbackIdentity";
 import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
 import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
-import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
-import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
+import { AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR, agentCheckoutConfirmInputSchema, agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
+import { AgentPaymentError, agentPaymentGrantState, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, ReferralTransitionConflict, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
@@ -544,6 +544,14 @@ export type GrantRow = {
   revokedAt: Date | null;
   lastUsedAt: Date | null;
   createdAt: Date;
+  // AGENT-PAY (D-443): optional on the store row so the list response can carry each agent's payment grant in the
+  // same read; the drizzle store fills them from the same seekerAgentGrants row (BUG-7986).
+  paymentScopes?: unknown;
+  allowPaidBalanceSpend?: boolean;
+  maxReferralsPerGrant?: number;
+  paidReferralsSpent?: number;
+  allowedBands?: unknown;
+  allowedPlanIds?: unknown;
 };
 export type DraftRow = { id: number; grantId: number; userId: number; companySlug: string; targetRoleUrl: string; note: string; jobLevel: number; creditCost: number; status: "draft" | "discarded"; createdAt: Date };
 export type EventRow = { id: number; grantId: number | null; agentName: string; action: string; outcome: "success" | "denied" | "failure"; detail: string | null; createdAt: Date };
@@ -2129,6 +2137,24 @@ const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActi
 });
 const draftView = (row: DraftRow): AgentDraftView => ({ id: row.id, companySlug: row.companySlug, targetRoleUrl: row.targetRoleUrl, note: row.note, jobLevel: row.jobLevel, creditCost: row.creditCost, status: row.status, createdAt: row.createdAt.toISOString() });
 const eventView = (row: EventRow): AgentEventView => ({ id: row.id, agentName: row.agentName, action: row.action, outcome: row.outcome, detail: row.detail, createdAt: row.createdAt.toISOString() });
+
+/**
+ * BUG-7986: the seeker's agent list carries each agent's payment grant in the same response, so /agents renders every
+ * payment panel from this one read instead of firing one GET /api/seeker/agents/:id/payment-grant per agent into the
+ * request pool at once. The pool's queue filled on a many-agent account and the refused session reads came back 401.
+ * Only the signed-in owner's own grants are read here, exactly the state the person route returns.
+ */
+const listGrantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive: boolean) => ({
+  ...grantView(grant, paused, nowMs, autoSendActive),
+  paymentGrant: agentPaymentGrantState({
+    paymentScopes: grant.paymentScopes ?? null,
+    allowPaidBalanceSpend: grant.allowPaidBalanceSpend === true,
+    maxReferralsPerGrant: grant.maxReferralsPerGrant ?? 0,
+    paidReferralsSpent: grant.paidReferralsSpent ?? 0,
+    allowedBands: grant.allowedBands ?? null,
+    allowedPlanIds: grant.allowedPlanIds ?? null,
+  }),
+});
 
 const isoOf = (value: unknown): string | null => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
@@ -7177,6 +7203,83 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
       return noStore(res).status(503).json({ error: "Checkout is not available right now. Nothing has been charged." });
+    }
+  });
+
+  /**
+   * AGENT-ACT-checkout-recovery (D-443, D-475): after the person completes the hosted
+   * page the agent prepared, the agent confirms it and reads the provider page's typed
+   * outcome (activated / credited / pending / cancelled / requires_review) through the
+   * same owner-scoped recovery the person's return routes run
+   * (server/checkoutRecovery.ts). Needs the send scope; only the calling grant's own
+   * proposal is ever read; another grant's approvalId or hostedPageId answers 404.
+   */
+  const checkoutConfirmLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/checkout-intent/confirm", checkoutConfirmLimit, async (req, res) => {
+    const action = "agent.checkout_intent_confirm";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
+      return noStore(res).status(403).json({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR });
+    }
+    const parsed = agentCheckoutConfirmInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid confirm" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Send the approvalId or the hostedPageId from your checkout-intent result." });
+    }
+    if (!payments.confirmCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "Payment confirmation is temporarily unavailable. Try again in a moment." });
+    }
+    try {
+      const result = await payments.confirmCheckoutIntent({
+        userId: grant.userId,
+        grantId: grant.id,
+        agentName: grant.name,
+        approvalId: parsed.data.approvalId,
+        hostedPageId: parsed.data.hostedPageId,
+        hostname: req.hostname,
+        nowMs: nowMs(),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `${result.status} approval ${result.approvalId}` });
+      return noStore(res).json(result);
+    } catch (error) {
+      if (error instanceof AgentPaymentError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: error.code });
+        return noStore(res).status(error.status).json({ ...error.extra, error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not confirm this checkout right now. Try again in a moment." });
+    }
+  });
+
+  /** The calling grant's own checkout proposal (approval, kind, prepare status, hosted page); any live grant reads, no scope. */
+  app.get("/api/agent/v1/checkout-intent/:approvalId", checkoutIntentLimit, async (req, res) => {
+    const action = "agent.checkout_intent_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const approvalId = /^[1-9]\d{0,9}$/.test(req.params.approvalId ?? "") ? Number(req.params.approvalId) : NaN;
+    if (!Number.isSafeInteger(approvalId) || approvalId <= 0 || approvalId > 2_147_483_647 || !payments.readCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+      return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+    }
+    try {
+      const view = await payments.readCheckoutIntent({ userId: grant.userId, grantId: grant.id, approvalId });
+      if (!view) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not read this checkout right now. Try again in a moment." });
     }
   });
 
@@ -13027,7 +13130,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (userId === undefined) return;
     const [grants, paused] = await Promise.all([deps.store.listGrants(userId), deps.store.isPaused(userId)]);
     noStore(res).json({
-      agents: grants.map(g => grantView(g, paused, nowMs(), autoSendOn())),
+      agents: grants.map(g => listGrantView(g, paused, nowMs(), autoSendOn())),
       paused,
       autoSendAvailable: autoSendOn(),
     });

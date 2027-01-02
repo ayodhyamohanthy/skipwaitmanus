@@ -21,7 +21,7 @@ const real = core.readRowRegister(path.join(root, "docs/plans/rows"));
 // decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
 const realRegister = mergeDecisionRegister([
   ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
-  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => core.decisionIdFromFileName(name) !== null).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
 ]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");

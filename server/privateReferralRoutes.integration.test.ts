@@ -308,6 +308,31 @@ describe("private referral HTTP routes", () => {
     expect((await request(app).post("/api/company-referrals/verify-work-email").set("x-test-user", "one").send({ email: "employee@acme.com", receipt: "receipt-1" })).status).toBe(403);
   });
 
+  it("logs the error behind an access-check 500 and keeps the same body", async () => {
+    const app = express();
+    app.use(express.json());
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      registerPrivateReferralRoutes(app, {
+        getBlockedReferralRequestIds: async () => new Set<number>(),
+        resolveIdentity: async req => req.header("x-test-user") ? { account: { id: 2, openId: "workos-employee" } } : undefined,
+        getVerifiedWorkEmailAccess: async () => { throw new Error("directory read failed"); },
+      } as unknown as PrivateReferralRouteDeps);
+      const response = await request(app).get("/api/company-referrals/access").set("x-test-user", "employee");
+      expect(response.status).toBe(500);
+      // The body is the whole contract: this route is access control, so nothing about the failure may reach the wire.
+      expect(response.body).toEqual({ error: "We could not check your company-email access" });
+      const call = logged.mock.calls.find(([message]) => message === "[referrals-access] 500");
+      expect(call).toBeTruthy();
+      const fields = call?.[1] as { message?: string; stack?: string; route?: string };
+      expect(fields.route).toBe("GET /api/company-referrals/access");
+      expect(fields.message).toBe("directory read failed");
+      expect(fields.stack).toContain("directory read failed");
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it("lists anonymous opportunities publicly but only lets a verified employee publish one", async () => {
     const app = express();
     app.use(express.json());
