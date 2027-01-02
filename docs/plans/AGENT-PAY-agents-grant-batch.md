@@ -1,6 +1,6 @@
 # AGENT-PAY-agents-grant-batch: /agents reads all payment-grant states in one request
 
-**Registration only · 1 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-20270101191500.md) · row `docs/plans/rows/50000003-AGENT-PAY-agents-grant-batch.json` · branch `agent/queue/agent-pay-agents-grant-batch`.
+**Done · 1 Jan 2027 · `done` · Tier 2 · ROADMAP.** [Decision](../decisions/D-20270101191500.md) · row `docs/plans/rows/50000003-AGENT-PAY-agents-grant-batch.json` · branch `agent/queue/agent-pay-agents-grant-batch`.
 
 ## Why
 
@@ -42,3 +42,4 @@ Open bug #7986 (live QA key `seeker:/agents`) shows a signed-in seeker on `/agen
 ## Status
 
 - AGENT-PAY-agents-grant-batch: registered by CEO review (D-085, D-515 stand-in, open issue #7986) on `docs/ceo-review-bug-7986-20270101`. `todo`, no build yet.
+- AGENT-PAY-agents-grant-batch: done — 6dbb52750d — delivered by PR #8019 (BUG-7986, DeepSeek · c621, merge `6dbb52750dd6530c0041ba5549a5e910cb1fa5d8`): `GET /api/seeker/agents` carries each agent's `paymentGrant` (`{ settings, spentReferrals }`, via `listGrantView` over the same `seekerAgentGrants` row), `GoalAgents` passes `agent.paymentGrant` into `AgentSpendGrantControls` `initialState` so no per-agent GET fires on mount, and saving still POSTs the per-agent route; tests `goalAgentsPaymentBurst.test.tsx`, `agentSpendGrantControls.test.tsx`, `server/seekerAgents.test.ts`. Registered 19:15 UTC, 12 min before PR #8019 opened for the in-flight BUG-7986 task; landed as a duplicate-free delivery by DeepSeek · afb3 (2027-01-02). Live `/agents` readback follows the deploy of `6dbb52750d`.
