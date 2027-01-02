@@ -1,6 +1,6 @@
 # MONEY-check-refund-bucket: the D-065 wallet audit reports a false purchased-balance mismatch after a provider full refund or an admin credit revocation, and the credits ledger shows those rows with no bucket
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4013.md) · `agent/queue/money-check-refund-bucket` · no dependencies.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4300.md) · `agent/queue/money-check-refund-bucket` · no dependencies.
 
 **Human:** the owner's daily money check is the payments bar (D-065): every wallet against its ledger, one purchase credit per payment, parked refunds, stale checkouts, and one check per money-rule slice as each ships. Two live money-out paths debit a seeker's `tokenBalances.balance` and write a matching negative `tokenTransactions` row with a source the wallet audit does not recognise: a full Chargebee refund (`applyChargebeePaymentRefund`, `server/db.ts:7859`, `source: "payment_refund"`) and an admin credit revocation (`revokeCreditedPaymentCredits`, `server/db.ts:7677`, `source: "payment_credit_revocation"`). `auditLedgerWallets` counts only `source === "purchased_balance"` or legacy source-less kinds in its purchased bucket, so after either event that wallet's audit expects more than `wallet.balance` holds and the D-065 daily check emails a false `purchased_balance` mismatch on every run; `bucketOfLedgerRow` also returns `null`, so `listCreditLedger` shows the row with no bucket.
 
