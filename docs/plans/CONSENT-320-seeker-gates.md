@@ -58,3 +58,4 @@
 ## Status
 
 - CONSENT-320-seeker-gates: registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone) — 2 Jan 2027.
+- CONSENT-320-seeker-gates: unblock — DeepSeek · 6fe4 — 2027-01-03 — row stays `todo` on `agent/queue/consent-320-seeker-gates` (ruling D-4028): the reported "awaiting PR permission for Linux CI" block is cleared — PR #8271 is open as a draft with the layout fix and red-first `signedOutGates.consentBand.test.tsx`, required checks were green on `167f4b73ed` and are queued on `79e0d5dd72` after merging `origin/main` `d56d5d12ff`. Remaining: three pre-PR review findings (Region select focus across session resolve; lowest 5 px of Secure sign in at simulated 375×553; signed-in Profile and pending-to-signed-in tests), mark ready, land once release lights recover, then live 320×568/390×664 readback on the merged head.
