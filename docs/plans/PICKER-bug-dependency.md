@@ -8,9 +8,9 @@
 
 - **The edge cannot be written.** `validateAssignments` (`scripts/nextTaskCore.mjs:1253-1255`) refuses any `dependsOn` id that is not a row file (`task X: depends on unknown task Y`). Bug-issue rows (`BUG-<issue number>`, built from open issues by `bugIssueTasks`, `scripts/nextTaskCore.mjs:287`) are never row files.
 - **So the D-509 dependency rule never reaches a bug fix.** `computePriorities` (`scripts/nextTaskPriority.mjs`) raises "a dependency of a P0 row" to P0 and "a dependency of a P1 row" to P1 through every open link. `docs/plans/PICKER-priority.md:55` records the consequence: bug-issue rows "are P2 unless their title starts with 'P0'".
-- **The case that cost the queue on 2 Jan 2027.** `QA-live-chat-money-guard` (P1) has a live leg that can only pass after bug PR #7910 is live. #7910 is the demo seeker's card-lock fix; its head is `b6e8a8867f`, every required check is green, it is clean, and its claim has been free since 2027-01-01T10:17Z. `BUG-7875` ranked P2 while the queue held P0 11 · P1 42–43 · P2 7–8 · P3 5. A `--task BUG-7875` preview answered `NOT ELIGIBLE — BUG-7875 (P2)`.
-- **What that did.** The waiting P1 row was reported blocked at 2027-01-01T23:53Z and 2027-01-02T03:38Z, ruled on at 03:54Z (PR #8131), and handed out as an unblock again at 04:57Z. It also holds `AUDIT-chat-money-guard` (P1, in progress, PR #8129), which depends on it.
-- **The stopgap in place.** The second unblock ruling (PR #8173) names `BUG-7875` in a decision's `affects:`, which ranks it P1 for 14 days through `recentlyNamed`. It also widens `scripts/decisionFileShape.test.ts` to admit `BUG-<issue>` tokens. That is a per-case lever. The next row that waits on a bug pull request meets the same gap.
+- **The case that cost the queue on 1-2 Jan 2027.** `QA-live-chat-money-guard` (P1) has a live leg that can only pass after bug PR #7910 is live. #7910 is the demo seeker's card-lock fix; its head `b6e8a8867f` had every required check green, it was clean, and its claim was free from 2027-01-01T10:17Z until it merged at 2027-01-02T05:20Z, about 19 hours. `BUG-7875` ranked P2 while the queue held P0 11 · P1 42–43 · P2 7–8 · P3 5. A `--task BUG-7875` preview answered `NOT ELIGIBLE — BUG-7875 (P2)`.
+- **What that did.** The waiting P1 row was reported blocked at 2027-01-01T23:53Z and 2027-01-02T03:38Z, ruled on at 03:54Z (PR #8131), and handed out as an unblock again at 04:57Z. It also held `AUDIT-chat-money-guard` (P1, in progress, PR #8129), which depends on it.
+- **The only lever was per case.** A second unblock ruling (PR #8173) tried to name `BUG-7875` in a decision's `affects:` for a 14-day P1 through `recentlyNamed`, which also meant widening `scripts/decisionFileShape.test.ts` to admit `BUG-<issue>` tokens. It lost two decision-id races, and #7910 merged before it could land, so it was closed unmerged. The next row that waits on a bug pull request meets the same gap.
 
 ## What to build
 
@@ -20,7 +20,7 @@
    - the `doneIds` checks at `:2281`, `:2524`, `:2527` and `:2790`;
    - `computePriorities`' `done` set.
 3. **Priority follows by itself.** Once the edge exists, `computePriorities` already raises the bug row to the dependent's level (`needed by P1 <row>`), because bug rows are in the task list it ranks. Add no new rule.
-4. **Use it once.** In the same pull request, give `QA-live-chat-money-guard` `dependsOn: ["BUG-7875"]` if `BUG-7875` is still open, with `syncedTo` moved to the newest decision in the same commit. The row then waits instead of being handed out, and the stopgap's 14-day `affects:` becomes unnecessary.
+4. **Use it where it applies.** If at build time an open row waits on a bug row that is not yet done, give that row the `BUG-<issue>` edge in the same pull request, with `syncedTo` moved to the newest decision in the same commit. `QA-live-chat-money-guard` no longer needs one: `BUG-7875` reads done by #7910's fix evidence.
 5. **Docs.** Replace `docs/plans/PICKER-priority.md:55` with the new rule. Add one line to `docs/plans/rows/_meta.json` `rules` only if that text describes `dependsOn`.
 
 ## Acceptance (red first, each in `scripts/nextTask.test.ts` or `scripts/nextTaskPriority.test.ts`)

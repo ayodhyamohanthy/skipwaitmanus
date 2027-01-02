@@ -17,7 +17,7 @@ CEO review under D-085 and D-515 (the picker's stand-in when nothing else was el
 
 `validateAssignments` (`scripts/nextTaskCore.mjs:1253-1255`) refuses a `dependsOn` id that is not a row file, and bug-issue rows never are. So a row cannot say "I need this bug fix". The rule that raises a P1 row's dependency to P1 never reaches the fix, and the fix ranks P2 (`docs/plans/PICKER-priority.md:55`).
 
-On 2 Jan 2027 this held `QA-live-chat-money-guard` (P1), and through it `AUDIT-chat-money-guard` (P1, PR #8129). The live leg waits on bug PR #7910: head `b6e8a8867f`, every required check green, clean, claim free since 2027-01-01T10:17Z. A `--task BUG-7875` preview answered `NOT ELIGIBLE — BUG-7875 (P2)` against P0 11 · P1 42 · P2 8 · P3 5. The waiting row was reported blocked twice and ruled on twice (PRs #8131, #8173), and the second ruling had to fall back to naming the bug row in a decision's `affects:` for a 14-day P1.
+On 2 Jan 2027 this held `QA-live-chat-money-guard` (P1), and through it `AUDIT-chat-money-guard` (P1, PR #8129). The live leg waited on bug PR #7910: head `b6e8a8867f`, every required check green, clean, claim free from 2027-01-01T10:17Z until it merged at 2027-01-02T05:20Z, about 19 hours. A `--task BUG-7875` preview answered `NOT ELIGIBLE — BUG-7875 (P2)` against P0 11 · P1 42 · P2 8 · P3 5. The waiting row was reported blocked twice and ruled on once (PR #8131); a second ruling (PR #8173) tried naming the bug row in a decision's `affects:` for a 14-day P1, lost two decision-id races and was closed unmerged once #7910 had merged.
 
 ## Ruling
 
@@ -26,7 +26,7 @@ Register `PICKER-bug-dependency` (packet `docs/plans/PICKER-bug-dependency.md`):
 - `dependsOn` accepts `BUG-<issue>`.
 - Such a dependency is met when the bug row is done by existing fix evidence, or has left the task list because its issue closed.
 - Priority inheritance then follows with no new rule.
-- The same pull request gives `QA-live-chat-money-guard` the edge to `BUG-7875` if that issue is still open.
+- The same pull request gives the edge to any open row that is still waiting on a bug row that is not done; `QA-live-chat-money-guard` no longer is.
 
 ## Rating and counterargument (D-023)
 
