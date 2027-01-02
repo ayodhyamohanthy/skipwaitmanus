@@ -1,6 +1,6 @@
 # SEEKER-jobs-results-net: the seeker's /jobs results load says plain words, not the browser's raw network error, when the results fetch loses the connection
 
-**Registration · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zavzvlsy0bshqea28tt1ohcgus0595nptr7i08p27woa4bp1sne1h0fm5v774huahfmt7rnyrpus1w4ilsk45ymq3tq4md3927h3h4vpd8ylarrax4j1sexc99kz654towsefacnexnmrnfrwsuvvc55gkte5nw9xvlkqpzlq5dgil6dl0z388qb8o0qli8kraz0c2f91q5yghrsv4ahab3o09smqji6dvlguzlofbc3x8bjakwebr04xu.md) · `agent/queue/seeker-jobs-results-net`
+**Registration · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zwnzmteu0zdh76u6qhf51g1ekc0frgz5h9mi0q36nq0ucz35dy64f1auhllldhivgawfnazwb5kc5odjtdochvw6bh6dv39r6mfafen43qvrwb9wrdl5d8s0rsqxifeh2qd79v1y8sywaybbqeknm0fgdqg6gzottmsq85yt6g4djrj4r2x9oq6xq027sipq9wx1079r56hvdhbelcvfuxb00tdw7mij5msekyt19y0broylvqp6z90etd.md) · `agent/queue/seeker-jobs-results-net`
 
 **Human:** a seeker searches `/jobs?q=…` on a phone and the results request drops before an answer — a lift, a train, a network hand-off, an unreachable origin. The browser still reports online, so the page shows its error state whose title is the browser's own string, "Failed to fetch" on Chrome or "Load failed" on Safari, instead of plain words saying what happened and that nothing was lost.
 
