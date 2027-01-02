@@ -6,6 +6,7 @@ import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createSourceVisibilityJob } from "./jobSources/sourceVisibility";
+import { createJobSourceSeedJob } from "./jobSources/seedJob";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
@@ -174,6 +175,17 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
       // read, not failures of the sweep, so they are reported as itemFailures without failing the run.
       return { processed: outcome.resolved, failed: 0, itemFailures: outcome.stayed };
     },
+  },
+  {
+    // JOBS-seed-runs (3 Jan 2027, owner): the seeder had no caller in production - the catalog sweep reached it only
+    // through loadSources, and the sweep is what was not happening, so the nine reviewed boards were never inserted and
+    // never failed. Six-hourly, idempotent, and it names every entry it is not adding, so the next diagnosis has a line
+    // to read instead of an absence.
+    name: "job-source-seed",
+    description: "Inserts the reviewed job-source boards that have no row yet (idempotent, six-hourly), naming every entry it does not add and why",
+    windowMs: 6 * 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createJobSourceSeedJob(),
   },
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
