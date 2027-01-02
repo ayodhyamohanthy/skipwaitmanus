@@ -733,3 +733,49 @@ describe("Ask keyboard clearance (issue #5219)", () => {
     }
   });
 });
+
+// ASK-own-job-page-link (owner, 2 Jan 2027): a seeker who copies the address of a SkipWait job page
+// into Ask used to get "Get referred at skipwait.me" with "Only verified skipwait.me employees can see
+// it", plus a green "Matches skipwait.me's careers site" stacked on a red "This posting looks like
+// Relling's, not skipwait.me's" in the same field. The address names a catalog posting, so the employer
+// is the posting's company (the preview route reads it from the catalog, as D-866 does on the server),
+// and the field shows one verdict, not a pass and a fail.
+describe("Ask: a pasted SkipWait job page link (ASK-own-job-page-link)", () => {
+  const RELLING: PublicCompany = {
+    slug: "relling", name: "Relling", initials: "R", industry: "Technology", location: "San Francisco",
+    functions: ["Engineering"], blurb: "Fixture company.", domains: ["relling.co"], openToReferrals: true,
+  };
+  const WITH_RELLING = directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), RELLING]);
+  const OWN_JOB_PAGE = "https://skipwait.me/jobs/986749-la-account-executive-shipbuilding-maritime";
+  const CATALOG_PREVIEW = {
+    canonicalUrl: OWN_JOB_PAGE,
+    status: "fresh",
+    employerConfidence: "verified",
+    companyDomain: "relling.co",
+    companyName: "Relling",
+    roleTitle: "(LA) Account Executive, Shipbuilding & Maritime",
+    fetched: false,
+    catalogListed: true,
+    reason: "This role is listed in our job catalog.",
+    recoveryAction: "Continue to your resume.",
+  };
+
+  it("addresses the ask to the posting's employer and shows one verdict, not skipwait.me", async () => {
+    stub({ directory: WITH_RELLING, preview: () => ({ status: 200, body: CATALOG_PREVIEW }) });
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink(OWN_JOB_PAGE);
+
+    // The employer in the goal line and in the coverage line: the posting's company, not the site.
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred at Relling." })).toBeTruthy());
+    expect(page().getByText("Only verified Relling employees can see it")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Get referred at skipwait.me." })).toBeNull();
+    expect(screen.queryByText("Only verified skipwait.me employees can see it")).toBeNull();
+
+    // One verdict under the field: the posting line. No pass and no mismatch stacked beside it.
+    await waitFor(() => expect(screen.getByTestId("job-link-from-posting").textContent)
+      .toBe("From the posting: (LA) Account Executive, Shipbuilding & Maritime at Relling"));
+    expect(screen.queryByText(/Matches skipwait\.me/)).toBeNull();
+    expect(screen.queryByText(/looks like/)).toBeNull();
+  });
+});
