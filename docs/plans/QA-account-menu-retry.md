@@ -65,3 +65,4 @@ On origin/main `5b2cb6eabff9c4207d8f6b41eb8bf94524052576`, `checkAccountMenu` (`
 ## Status
 
 - QA-account-menu-retry: todo — registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main `5b2cb6eabff9c4207d8f6b41eb8bf94524052576`; session `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 6196`.
+- QA-account-menu-retry: in progress — DeepSeek · de6b — 2027-01-02 — branch agent/queue/qa-account-menu-retry.
