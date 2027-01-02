@@ -28,6 +28,7 @@ import {
   type ContinuityOperationResponse, type ContinuityState,
 } from "../shared/referrerContinuity";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
+import { bandedOfferResponseSchema, type BandedOfferResponse } from "../shared/subscriptionManagement";
 import {
   OPEN_REFERRAL_LIMITS,
   OPEN_TO_REFERRALS_ENABLED,
@@ -611,6 +612,13 @@ export type SeekerAgentRouteDeps = {
   listCompanies: () => Promise<PublicCompany[]>;
   /** Live price book for one region; throws when prices cannot be read. */
   prices: (req: Request, region: "IN" | "INTL") => Promise<PlanCatalogResponse>;
+  /**
+   * D-443 (2), AGENT-ACT-banded-offer (D-4012): the live banded-sale and early-bird offer read the
+   * `/plans` page and claim-offer pill use (`GET /api/chargebee/banded/offer`), computed for the
+   * grant owner's own membership; `{ onSale: false }` while sales are off. Optional so an older
+   * caller answers 503 honestly until wired.
+   */
+  bandedOffer?: (userId: number) => Promise<BandedOfferResponse>;
   /** The same level/cost the pre-send quote route computes. */
   quoteCost: (targetRoleUrl: string) => { level: number; cost: number };
   /**
@@ -6871,6 +6879,35 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
       noStore(res).status(503).json(agentErrorBody("prices_unavailable", "Prices are unavailable right now. Try again in a moment."));
+    }
+  });
+
+  // ---- AGENT-ACT-banded-offer (D-443 (2), D-4012): the grant owner's own live banded offer ----
+  // The same `readBandedOffer` helper and `bandedOfferResponseSchema` body the person's
+  // GET /api/chargebee/banded/offer answers (`onSale`, the live foundingPlacesLeft count per plan
+  // and the owner's own `memberPlan`; `{ onSale: false }` while sales are off, never an estimate),
+  // computed for the calling grant's own owner id. Read-only, any live grant (no scope). Every
+  // answer is `private, no-store`; a missing dep, provider failure or invalid body answers 503
+  // typed `offerUnavailable` (never a false "not on sale"); the audit event carries only the
+  // outcome — never a plan id, amount or member.
+  const bandedOfferLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.get("/api/agent/v1/offer", bandedOfferLimit, async (req, res) => {
+    const action = "agent.offer_read";
+    if (!deps.enabled()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "offerUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.offerUnavailable, AGENT_ERROR.offerUnavailable));
+    };
+    if (typeof deps.bandedOffer !== "function") return unavailable();
+    try {
+      const offer = bandedOfferResponseSchema.parse(await deps.bandedOffer(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(offer);
+    } catch {
+      return unavailable();
     }
   });
 
