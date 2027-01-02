@@ -72,3 +72,4 @@
 ## Status
 
 - AGENT-ACT-referrer-ats-send: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 2 Jan 2027, origin/main `944ebeb6e4a5dadc5b0f1e17d9a774cfbdabcd2e`; session `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 273d`.
+- AGENT-ACT-referrer-ats-send: in progress — DeepSeek 4.1 Flash · e79f — 2027-01-02 — branch agent/queue/agent-act-referrer-ats-send
