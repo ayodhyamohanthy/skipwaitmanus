@@ -43,6 +43,12 @@ export interface CompanySeoRowAdapter {
    * that retries them ahead of due work. Bounded by the caller so the read never becomes a table scan.
    */
   scanRefreshExpired?(now: Date, limit: number): Promise<CompanySeoStoreRow[]>;
+  /**
+   * COMPANY-seo-expiring-soon: publications whose expiry is at or before the bound, earliest expiry
+   * first. The bound is a horizon - now plus the refresher's lead - so a copy is renewed while it is still current.
+   * Bounded by the caller so the read never becomes a table scan.
+   */
+  scanRefreshExpiring?(before: Date, limit: number): Promise<CompanySeoStoreRow[]>;
 }
 export interface CompanySeoStoredSnapshot {
   domain: string; companyId: number | null; generation: string; refreshGeneration: string;
@@ -67,7 +73,13 @@ export interface CompanySeoStore {
   listRefreshCandidates?(limit: number, nowMs: number): Promise<string[]>;
   /** COMPANY-seo-expired-named (#7913): lapsed publications (expiresAt <= nowMs), earliest expiry first, bounded. */
   listRefreshExpired?(limit: number, nowMs: number): Promise<string[]>;
+  /**
+   * COMPANY-seo-expiring-soon: publications expiring at or before nowMs + horizonMs, soonest expiry
+   * first, with the expiry attached so the caller ranks by it. Includes already-lapsed rows, which come first.
+   */
+  listRefreshExpiring?(limit: number, nowMs: number, horizonMs: number): Promise<CompanySeoRefreshExpiring[]>;
 }
+export interface CompanySeoRefreshExpiring { domain: string; expiresAtMs: number }
 export class CompanySeoStoreUnavailableError extends Error {
   constructor() { super("Company SEO storage unavailable"); this.name = "CompanySeoStoreUnavailableError"; }
 }
@@ -219,6 +231,49 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         return Array.from(domains);
       });
     },
+    /**
+     * COMPANY-seo-expiring-soon: the lapsed rows and the ones about to lapse, soonest expiry first.
+     * #7913 retried a publication only once it had already gone - too late for the sitemap, which drops an expired row
+     * the moment it expires - so the refresher could only restore a page, never keep it. This read gives it the row
+     * before the deadline. Corrupt rows are skipped, never repaired; the order is expiry, then domain.
+     */
+    async listRefreshExpiring(limit, nowMs, horizonMs) {
+      if (!timeSchema.safeParse(nowMs).success || !timeSchema.safeParse(horizonMs).success || horizonMs < 0
+        || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_EXPIRED_MAX).safeParse(limit).success) throw new InvalidArguments();
+      return available(async () => {
+        // SEO-refresh-capacity-guard (2 Jan 2027): the horizon scan is optional on an adapter, and a store whose adapter
+        // does not have one must not fail the run for it. It answers with the lapsed rows it can read - the #7913 read -
+        // mapped onto the horizon shape with the clock as their expiry, so the lapsed publications still lead the batch
+        // and every caller keeps one code path.
+        if (!adapter.scanRefreshExpiring) {
+          // With no expired scan either there is nothing this store can answer with, and an empty list would read as "no
+          // publication is expiring" when the truth is "this adapter cannot say". The caller must see the difference.
+          if (!adapter.scanRefreshExpired) throw new CompanySeoStoreUnavailableError();
+          const lapsed = await adapter.scanRefreshExpired(new Date(nowMs), limit);
+          if (lapsed.length > limit) throw new CompanySeoStoreUnavailableError();
+          const seenLapsed = new Set<string>(), lapsedOut: CompanySeoRefreshExpiring[] = [];
+          for (const row of lapsed) {
+            if (inspect(row, row.domain, nowMs).status !== "verified" || seenLapsed.has(row.domain)) continue;
+            seenLapsed.add(row.domain);
+            lapsedOut.push({ domain: row.domain, expiresAtMs: row.expiresAt === null ? nowMs : time(row.expiresAt) });
+          }
+          return lapsedOut.sort((left, right) => left.expiresAtMs - right.expiresAtMs
+            || (left.domain < right.domain ? -1 : left.domain > right.domain ? 1 : 0));
+        }
+        const until = nowMs + horizonMs, rows = await adapter.scanRefreshExpiring(new Date(until), limit);
+        if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
+        const seen = new Set<string>(), expiring: CompanySeoRefreshExpiring[] = [];
+        for (const row of rows) {
+          if (inspect(row, row.domain, nowMs).status !== "verified") continue;
+          const expiresAtMs = row.expiresAt === null ? null : time(row.expiresAt);
+          if (expiresAtMs === null || expiresAtMs > until || seen.has(row.domain)) continue;
+          seen.add(row.domain);
+          expiring.push({ domain: row.domain, expiresAtMs });
+        }
+        return expiring.sort((left, right) => left.expiresAtMs - right.expiresAtMs
+          || (left.domain < right.domain ? -1 : left.domain > right.domain ? 1 : 0));
+      });
+    },
     async listCurrent(afterDomain, limit, nowMs) {
       if ((afterDomain !== null && !domainSchema.safeParse(afterDomain).success) || !timeSchema.safeParse(nowMs).success
         || !z.number().int().min(1).max(100).safeParse(limit).success) throw new InvalidArguments();
@@ -260,8 +315,13 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the widest window a caller may rank in one run. The point is to see the
  * pages people ask about inside a window that is otherwise hours deep; a much wider one would turn one read into a
  * table scan.
+ *
+ * SEO-refresh-capacity-guard (2 Jan 2027): this bound must never be smaller than COMPANY_SEO_REFRESH_CANDIDATES, or the
+ * refresher's own read is rejected as invalid arguments before it reaches the store. It was 200 while the refresher read
+ * 1,200, which threw InvalidArguments on every run - the one test that caught it is "rejects a candidate read when the
+ * adapter has neither scan", because it reads at COMPANY_SEO_REFRESH_CANDIDATES.
  */
-export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 200;
+export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 1_200;
 /**
  * SEO-refresh-due (CEO review 2 Jan 2027): the due read's bound is the refresh batch's bound, not the old 25 it was
  * when COMPANY_SEO_REFRESH_BATCH was 25. A store asked for the batch (180) must accept it; the value stays at the
@@ -309,6 +369,13 @@ export function createMysqlCompanySeoStore(getDatabase: typeof getDb): CompanySe
     // caller. Same selection; reserved rows have a NULL expiresAt and never match this predicate.
     async scanRefreshExpired(now, limit) {
       return (await database()).select(selection).from(table).where(lte(table.expiresAt, now))
+        .orderBy(sql`${table.expiresAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
+    },
+    // COMPANY-seo-expiring-soon: the expired scan with a horizon bound instead of the clock, so the
+    // refresher can renew a copy before it lapses. Same selection, same index, same ordering; NULL expiresAt (a reserved
+    // row) never matches the predicate.
+    async scanRefreshExpiring(before, limit) {
+      return (await database()).select(selection).from(table).where(lte(table.expiresAt, before))
         .orderBy(sql`${table.expiresAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
     },
     async scan(afterDomain, limit) {
