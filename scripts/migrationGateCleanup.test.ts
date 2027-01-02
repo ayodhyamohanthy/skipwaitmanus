@@ -597,6 +597,7 @@ test("[DB-2] deploy-owned tables drop after the primary push and before both mig
     "atsEmployerSubmissions", "atsEmployerConnections", // 0174
     "askReconfirmEmailOutbox", // 0175
     "referrerRequestEmailOutbox", // 0183
+    "coverageHeldEmailOutbox", // 0199
     "referralProofLinks", // 0170
   ];
   for (const runId of ["R01", "R16"]) {
