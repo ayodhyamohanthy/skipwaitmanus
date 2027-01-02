@@ -65,12 +65,17 @@ describe("decision file affects resolve", () => {
       ...decisionFilesIn(join(process.cwd(), "docs", "decisions")),
     ]);
     const decisionIds = new Set(register.map(entry => entry.id));
+    // A bug-issue row (`BUG-<issue number>`, built from an open issue at run time, so never a file in
+    // docs/plans/rows/) is not a no-op either: the picker ranks a row a decision names in the last 14 days as P1
+    // (`recentlyNamed`, D-509). That is the only way the register can raise a bug fix a P1 row waits on, because a
+    // row's `dependsOn` may name row files only (second UNBLOCK ruling on QA-live-chat-money-guard, 2 Jan 2027).
+    const bugIssueRow = /^BUG-[1-9][0-9]*$/;
     const problems: string[] = [];
     for (const name of files) {
       const entry = parseDecisionFile(readFileSync(join(dir, name), "utf8"));
       for (const token of entry.affects ?? []) {
-        if (rowIds.has(token) || decisionIds.has(token)) continue;
-        problems.push(`docs/decisions/${name}: affects token "${token}" is neither a row in docs/plans/rows/ nor a decision id`);
+        if (rowIds.has(token) || decisionIds.has(token) || bugIssueRow.test(token)) continue;
+        problems.push(`docs/decisions/${name}: affects token "${token}" is neither a row in docs/plans/rows/, a bug-issue row (BUG-<issue>) nor a decision id`);
       }
     }
     expect(problems).toEqual([]);
