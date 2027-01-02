@@ -31,6 +31,7 @@ import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
+import { admissionProbeDue, noteAdmissionProbeSuccess, refusalClassFor } from "./sourceAdmission";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS, QUIET_SOURCE_RETIRE_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 import { robotsCrawlDelayMs } from "./careerRobots";
@@ -355,10 +356,25 @@ export async function readOneSource(
   // not an HTTP validator, so a forced read keeps a cursor in flight to resume the pass where it stopped instead of
   // restarting at 0. Every real validator is still omitted on a forced read, so the host answers with its listing.
   const forcedEtag = boardCursorOffset(expected.etag) !== null ? expected.etag : undefined;
+  // JOBS-admission-reprobe (owner, 3 Jan 2027): a refused host used to be parked for good, because the refusal is
+  // answered before any request and nothing ever asked the host again. A challenge refusal is due one probe once the
+  // interval has passed; a robots or page_count refusal is never probed. The probe is one read, and its outcome is what
+  // admits the host - never the flag on its own.
+  const probeAdmission = admissionProbeDue({
+    refusal: refusalClassFor(expected.provider, expected.boardToken),
+    // The clock runs from the last attempt, whatever its answer was, and falls back to the last read on a row written
+    // before that column existed - so a refused host is asked once an interval, not once per sweep.
+    lastAttemptAt: expected.lastAttemptAt ? new Date(expected.lastAttemptAt) : expected.lastFetchedAt ? new Date(expected.lastFetchedAt) : null,
+  }, new Date());
   const result = await fetchJobBoard({
     provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
     etag: source.fullReadDue ? forcedEtag : expected.etag,
-  }, { fetchImpl });
+  }, { fetchImpl, probeAdmission });
+  // A probe that came back with postings admits the host for the rest of the process; a probe that did not leaves the
+  // gate exactly as it was, so the next sweep reads nothing until the interval passes again.
+  if (probeAdmission && result.ok && !result.notModified && result.jobs.length > 0) {
+    noteAdmissionProbeSuccess(expected.provider, expected.boardToken);
+  }
   return { expected, result, durationMs: Date.now() - startedAt };
 }
 
