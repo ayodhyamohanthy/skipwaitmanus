@@ -89,6 +89,37 @@ export function oneTapFitsViewport(width: number): boolean {
   return Number.isFinite(width) && width >= ONE_TAP_MIN_VIEWPORT_WIDTH;
 }
 
+/**
+ * ONE-TAP-phone-tap-first (2 Jan 2027, owner): the prompt appeared on its own on a phone and sat over the hero
+ * search field until dismissed, so on a phone it now waits until the visitor taps Sign in. Desktop keeps the
+ * automatic prompt, where it does not obstruct anything.
+ *
+ * "Phone" is the pointer, not the window. The first cut of this used width and height - width <= 640, or a short
+ * viewport with a coarse pointer - and that is wrong in both directions: a phone turned sideways is 844 or 900 wide
+ * and is still a phone, and a desktop window dragged to 500 wide is 500 wide and is not one. `(pointer: coarse)` is
+ * the capability that actually distinguishes them, and it is the one the tests name. Width and height stay in the
+ * signature because callers pass them and because a viewport the caller could not measure must never be guessed at
+ * as a phone, but they no longer decide the answer.
+ */
+export function isPhoneViewport(width: number, height: number, coarsePointer = false): boolean {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  return coarsePointer;
+}
+
+/**
+ * Whether Google's One Tap prompt may be asked for at this viewport. The prompt still has to fit
+ * (ONE-TAP-narrow-phone), and on a phone it is asked for only once the visitor has asked to sign in - by tapping
+ * Sign in, or by being on the sign-in page itself.
+ *
+ * The fit floor applies to both paths on purpose: it is not a phone test but a "can a fixed 240px overlay be closed
+ * and got past on this screen" test, and nobody has shown that it can below 390. Reopened as its own row rather than
+ * guessed at (owner, 2 Jan 2027).
+ */
+export function oneTapPromptAllowed(width: number, height: number, signInIntent: boolean, coarsePointer = false): boolean {
+  if (!oneTapFitsViewport(width)) return false;
+  return signInIntent || !isPhoneViewport(width, height, coarsePointer);
+}
+
 /** Audience only: device support proves neither a saved passkey nor provider eligibility. */
 export function classifyDevicePromptSurface(input: DevicePromptSurfaceInput): DevicePromptSurface {
   if (input.requestInProgress) return "quiet";
