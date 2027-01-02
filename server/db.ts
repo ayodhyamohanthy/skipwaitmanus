@@ -7902,6 +7902,13 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     };
     if (duplicate[0]) {
       if (duplicate[0].subscriptionId !== input.subscriptionId) throw new Error("Duplicate receipt identity conflict");
+      // CHECKOUT-anchored-identity (28 Dec 2026): when the page, not the event, is what makes this a duplicate, this is
+      // the one line that shows a second path describing a checkout we already hold a receipt for. It sits here rather
+      // than beside the row write because this is where the suppression actually happens: an event duplicate leaves the
+      // row write to update the original receipt, and a page duplicate never reaches it.
+      if (!duplicateByEvent[0] && duplicateByPage[0]) {
+        console.warn("[Chargebee] duplicate receipt suppressed", { hostedPageId: input.hostedPageId, eventId: input.eventId, receiptEventId: duplicateByPage[0].providerEventId });
+      }
       // A redelivery older than the receipt we already hold for this checkout is the provider retrying something old,
       // not a second delivery of the same work: it keeps the `stale` answer the banded branch would have given. Nothing
       // is recorded for it - a second row for this page would break the page index, and overwriting the applied
