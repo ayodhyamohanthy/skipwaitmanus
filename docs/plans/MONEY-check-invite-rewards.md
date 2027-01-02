@@ -53,3 +53,7 @@ With `server/dailyMoneyCheck.inviteRewards.test.ts` seeded with (a) a granted pe
 - Tests: `server/db.creditLedger.test.ts:302,320`; `server/dailyMoneyCheck.supplyReward.test.ts:44`; `server/dailyMoneyCheck.test.ts`; `server/dailyMoneyCheck.agent.test.ts`; `server/dailyMoneyCheck.banded.test.ts`.
 - Decisions and plans: D-065, D-055, D-437, D-153, D-434, D-200, D-085, D-515; `docs/plans/MONEY-check-supply-reward.md`; `docs/plans/rows/*-MONEY-check-supply-reward.json`.
 - Live probes, 2 Jan 2027: https://skipwait.me `/api/health/ready` (`291263d7ac70de72e727ffea19f67186ce4f543d`), `POST /api/personal-invites/claim` `401`, `POST /api/admin/token-recovery/grants` `403`.
+
+## Status
+
+- MONEY-check-invite-rewards: in progress — DeepSeek V4.1 Flash · 533a — 2027-01-02 — branch agent/queue/money-check-invite-rewards
