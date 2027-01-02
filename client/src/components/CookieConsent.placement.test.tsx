@@ -324,9 +324,11 @@ describe("the landing hero's first-screen height budget pays the consent band", 
   const css = readFileSync(path.join(__dirname, "..", "index.css"), "utf8");
   it("subtracts --sw-consent-height in both phone globe-stage calc() rules", () => {
     expect(css).toContain("calc(100svh - 520px - var(--sw-consent-height, 0px))");
-    expect(css).toContain("calc(100svh - 416px - var(--sw-consent-height, 0px))");
+    // LANDING-explain-above-field (2 Jan 2027): the phone budget rose from 416px to 540px for the lead line above
+    // the field; the band is still paid out of it, which is what this pins.
+    expect(css).toContain("calc(100svh - 540px - var(--sw-consent-height, 0px))");
   });
   it("lowers the small-phone floor only while the band is set, leaving a stored choice's layout as it was", () => {
-    expect(css).toContain("max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))");
+    expect(css).toContain("max(110px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 540px - var(--sw-consent-height, 0px)))");
   });
 });
