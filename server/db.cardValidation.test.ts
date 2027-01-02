@@ -47,14 +47,20 @@ describe("applyCardValidationEvent (D-079)", () => {
     expect(planGrants()).toHaveLength(0);
   });
 
-  it("the summary reports locked free credits only under the switch for a free unvalidated wallet with no allowance (D-1259)", async () => {
-    // FIRST-REQUEST-FREE (3 Jan 2027): an account that has NEVER asked is no longer locked - its one free request is
-    // granted on read (creditCycles.grantFirstRequestFreeTx), so its allowance is 1 and the D-1259 lock does not
-    // apply. The locked state this test is about belongs to an account that has already spent the free request, so
-    // the fixture carries one. Nothing else in the assertion changed.
-    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }], requests: [{ id: 1, jobSeekerId: SEEKER, status: "pending" }] });
+  it("the summary reports the free request unlocked for a never-asked account, and locked from the first send onward (D-1259, FIRST-REQUEST-FREE)", async () => {
+    // FIRST-REQUEST-FREE (owner, 2 Jan 2027) changed the rule this assertion was written under: the card gates the
+    // SECOND request, so a free unvalidated wallet that has never asked is not locked - the heal in
+    // creditCycles.grantFirstRequestFreeTx grants its one free request on read. D-1259's intent still holds from the
+    // first send onward, which the second half of this test pins.
     let summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.cardValidated).toBe(false);
+    expect(summary.freeCreditsLocked).toBe(false);
+    expect(summary.monthlyAllowance).toBe(1);
+    expect(summary.totalAvailable).toBe(1);
+
+    // An account that has already asked keeps D-1259 exactly as it was: no allowance, locked.
+    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }], requests: [{ id: 1, jobSeekerId: SEEKER, status: "pending" }] });
+    summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.freeCreditsLocked).toBe(true);
     expect(summary.monthlyAllowance).toBe(0);
 
