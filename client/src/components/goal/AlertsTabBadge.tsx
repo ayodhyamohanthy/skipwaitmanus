@@ -8,8 +8,8 @@
 import { useContext } from "react";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
-import { notificationListSchema, type NotificationItem } from "@/components/alerts/notifications";
-import { countNewSince, readAlertsLastSeen } from "@/components/alerts/lastSeen";
+import { notificationListSchema, type NotificationItem } from "@/pages/goal/alerts/notifications";
+import { countNewSince, readAlertsLastSeen } from "@/pages/goal/alerts/lastSeen";
 import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
 import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 

@@ -3,7 +3,7 @@ import { companySeoSnapshots } from "../drizzle/schema";
 import { COMPANY_SEO_ENABLED } from "../shared/companySeo";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import {
-  COMPANY_SEO_REFRESH_DUE_MAX, COMPANY_SEO_REFRESH_EXPIRED_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
+  COMPANY_SEO_REFRESH_DUE_MAX, COMPANY_SEO_REFRESH_EXPIRED_MAX, COMPANY_SEO_REFRESH_EXPIRING_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
   type CompanySeoRowAdapter, type CompanySeoStoreRow,
 } from "./companySeoStore";
 import { COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_CANDIDATES } from "./companySeoRefresh";
@@ -376,5 +376,45 @@ describe("durable company SEO storage state machine", () => {
       successful("a.com", NOW - 120_000, 60_000), successful("b.com", NOW - 120_000, 60_000),
     ] });
     await expect(oversized.listRefreshExpired(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
+  });
+  // COMPANY-seo-expiring-soon: the same read with a horizon instead of the clock, soonest expiry
+  // first and with the expiry attached, so the refresher can renew a copy before it lapses rather than after.
+  it("lists the rows inside the expiry horizon soonest-first with their expiry, bounded", async () => {
+    const d = durable();
+    const scanRows = [
+      successful("soon.com", NOW - 60_000, 60_000),
+      successful("sooner.com", NOW - 30_000, 60_000),
+      successful("later.com", NOW, 60 * 60_000),
+      successful("outside.com", NOW, 6 * 60 * 60_000),
+      { ...reserved("reserved-expiring.com"), expiresAt: new Date(NOW + 60_000) },
+      { ...successful("corrupt.com", NOW - 60_000, 60_000), digest: "0".repeat(64) },
+      successful("sooner.com", NOW - 30_000, 60_000),
+    ];
+    const calls: { before: Date; limit: number }[] = [];
+    const adapter = { ...d.adapter, async scanRefreshExpiring(before: Date, limit: number) {
+      calls.push({ before, limit }); return scanRows.slice(0, limit);
+    } };
+    const result = await createCompanySeoStore(adapter).listRefreshExpiring!(COMPANY_SEO_REFRESH_EXPIRING_MAX, NOW, 70 * 60_000);
+    expect(result).toEqual([
+      { domain: "soon.com", expiresAtMs: NOW },
+      { domain: "sooner.com", expiresAtMs: NOW + 30_000 },
+      { domain: "later.com", expiresAtMs: NOW + 60 * 60_000 },
+    ]);
+    expect(calls).toEqual([{ before: new Date(NOW + 70 * 60_000), limit: COMPANY_SEO_REFRESH_EXPIRING_MAX }]);
+    expect(JSON.stringify(result)).not.toMatch(/payload|digest|provider|private/);
+  });
+  it("rejects an out-of-range expiry horizon or bound and sanitizes a missing or failing scan", async () => {
+    const d = durable(), scan = vi.fn(async () => []);
+    const store = createCompanySeoStore({ ...d.adapter, scanRefreshExpiring: scan });
+    for (const horizon of [-1, NaN, NOW + 0.5])
+      await expect(store.listRefreshExpiring!(1, NOW, horizon)).rejects.toThrow("Invalid company SEO store arguments");
+    for (const limit of [0, COMPANY_SEO_REFRESH_EXPIRING_MAX + 1, 1.5])
+      await expect(store.listRefreshExpiring!(limit, NOW, 60_000)).rejects.toThrow("Invalid company SEO store arguments");
+    expect(scan).not.toHaveBeenCalled();
+    await expect(d.store.listRefreshExpiring!(1, NOW, 60_000)).rejects.toThrow(CompanySeoStoreUnavailableError);
+    const failure = new Error("private-sentinel provider password=secret");
+    const failing = createCompanySeoStore({ ...d.adapter, scanRefreshExpiring: async () => { throw failure; } });
+    await expect(failing.listRefreshExpiring!(1, NOW, 60_000)).rejects.toThrow("Company SEO storage unavailable");
+    await expect(failing.listRefreshExpiring!(1, NOW, 60_000)).rejects.not.toThrow("private-sentinel");
   });
 });

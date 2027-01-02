@@ -18,7 +18,7 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean; savedClickDelayMs?: number; savedResponseDelayMs?: number;
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; signOutVisibleAfterRetry?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean; savedClickDelayMs?: number; savedResponseDelayMs?: number;
   visible?: string[]; afterCapture?: string[]; screenshotError?: boolean; retry?: PageScript;
 };
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
@@ -58,6 +58,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           let savedWaitTimeout = Number.POSITIVE_INFINITY, savedWake: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const menuChecks = new Map<string, number>(); // BUG-4402: a signed-out first render shows the button after a reload
+          const signOutWaits = new Map<string, number>(); // QA-account-menu-retry: first Sign out wait misses, the reopened one resolves
           let retry: PageScript | undefined, captured = false;
           const pageScript = () => retry ?? pages[`${role}${current}@${width}`] ?? pages[`${role}${current}`] ?? {};
           const scoped = (key: string) => ({
@@ -155,7 +156,13 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
                 return {
                   waitFor: async (opts: { state: string; timeout: number }) => {
                     calls.push(`WAIT Sign out ${key} ${opts.state} ${opts.timeout}`);
-                    if (!menuOpen || pageScript().signOutVisible === false) throw new Error("menu item not visible");
+                    const s = pageScript();
+                    if (s.signOutVisibleAfterRetry) {
+                      const seen = (signOutWaits.get(key) ?? 0) + 1;
+                      signOutWaits.set(key, seen);
+                      if (seen === 1) throw new Error("menu item not visible");
+                    }
+                    if (!menuOpen || s.signOutVisible === false) throw new Error("menu item not visible");
                   },
                 };
               }
@@ -676,13 +683,48 @@ describe("runLiveQa", () => {
     const menuClick = h.calls.indexOf("CLICK Account menu seeker/requests@390");
     const menuWait = h.calls.indexOf("WAIT Sign out seeker/requests@390 visible 15000");
     const menuCapture = h.calls.indexOf("SCREENSHOT live-qa/seeker/requests-390-account-menu.png");
-    const escape = h.calls.indexOf("KEY Escape seeker/requests@390");
+    const escape = h.calls.lastIndexOf("KEY Escape seeker/requests@390");
     expect(menuClick).toBeGreaterThanOrEqual(0);
     expect(menuWait).toBeGreaterThan(menuClick);
     expect(menuCapture).toBeGreaterThan(menuWait);
     expect(escape).toBeGreaterThan(menuCapture);
     expect(h.calls.some(c => c === "CLICK Sign out seeker/requests@390")).toBe(false);
     expect(route.accountMenuCapture).toBe("seeker/requests-390-account-menu.png");
+  });
+
+  it("QA-account-menu-retry: reopens the menu once when Sign out misses after the first opening, then passes", async () => {
+    const key = "seeker/requests@390";
+    const h = harness({ pages: { [key]: { signOutVisibleAfterRetry: true } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/requests" && r.width === 390);
+    expect(route.fails).toEqual([]);
+    expect(route.accountMenuError).toBeUndefined();
+    expect(route.accountMenuCapture).toBe("seeker/requests-390-account-menu.png");
+    expect(h.calls.filter(c => c === `CLICK Account menu ${key}`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === `WAIT Sign out ${key} visible 15000`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === `GOTO ${ORIGIN}/requests 390`)).toHaveLength(1);
+    expect(h.calls.filter(c => c === "SCREENSHOT live-qa/seeker/requests-390-account-menu.png")).toHaveLength(1);
+    expect(h.calls.some(c => c === `CLICK Sign out ${key}`)).toBe(false);
+    const firstWait = h.calls.indexOf(`WAIT Sign out ${key} visible 15000`);
+    const escape = h.calls.indexOf(`KEY Escape ${key}`, firstWait + 1);
+    const secondClick = h.calls.indexOf(`CLICK Account menu ${key}`, firstWait + 1);
+    expect(escape).toBeGreaterThan(firstWait);
+    expect(secondClick).toBeGreaterThan(escape);
+  });
+
+  it("QA-account-menu-retry: still fails with the exact message when both openings miss, with one capture and Escape", async () => {
+    const key = "seeker/requests@390";
+    const h = harness({ pages: { [key]: { signOutVisible: false } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/requests" && r.width === 390);
+    expect(route.fails).toEqual(["account menu: Sign out menu item did not become visible within 15000 ms"]);
+    expect(h.calls.filter(c => c === `CLICK Account menu ${key}`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === `WAIT Sign out ${key} visible 15000`)).toHaveLength(2);
+    expect(h.calls.filter(c => c === "SCREENSHOT live-qa/seeker/requests-390-account-menu.png")).toHaveLength(1);
+    expect(h.calls.filter(c => c === `KEY Escape ${key}`).length).toBeGreaterThanOrEqual(1);
+    expect(h.calls.some(c => c === `CLICK Sign out ${key}`)).toBe(false);
   });
 
   it("stops a role at a failed sign-in, never retries, and still runs the other role", async () => {

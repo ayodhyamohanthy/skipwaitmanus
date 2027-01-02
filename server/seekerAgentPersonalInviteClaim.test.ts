@@ -138,7 +138,7 @@ describe("POST /api/agent/v1/personal-invite/claim switch, scope and validation 
       const app = makeApp({ grant });
       const res = await claimRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimScope, code: "personal_invite_claim_scope"});
       expect(app.claim).not.toHaveBeenCalled();
       expect(app.verifiedEmail).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -153,7 +153,7 @@ describe("POST /api/agent/v1/personal-invite/claim switch, scope and validation 
       const app = makeApp();
       const res = await claimRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimCode });
+      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimCode, code: "personal_invite_claim_code"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.claim).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -168,7 +168,7 @@ describe("POST /api/agent/v1/personal-invite/claim switch, scope and validation 
       const app = makeApp({ verifiedEmailResult });
       const res = await claimRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimVerify });
+      expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteClaimVerify, code: "personal_invite_claim_verify"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.claim).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -181,7 +181,7 @@ describe("POST /api/agent/v1/personal-invite/claim switch, scope and validation 
     const app = makeApp({ personalInviteDep: false });
     const res = await claimRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable, code: "personal_invite_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.personal_invite_claimed", outcome: "failure", userId: 7, grantId: 1,
@@ -256,7 +256,7 @@ describe("POST /api/agent/v1/personal-invite/claim (D-443 (2), D-1580)", () => {
     const app = makeApp({ claimError: new Error("Database unavailable") });
     const res = await claimRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable, code: "personal_invite_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.personal_invite_claimed", outcome: "failure", userId: 7, grantId: 1,
@@ -268,7 +268,7 @@ describe("POST /api/agent/v1/personal-invite/claim (D-443 (2), D-1580)", () => {
     const app = makeApp({ verifiedEmailError: new Error("Database unavailable") });
     const res = await claimRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable, code: "personal_invite_unavailable"});
     expect(app.claim).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.personal_invite_claimed", outcome: "failure", userId: 7, grantId: 1,
@@ -309,6 +309,6 @@ describe("agent personal invite claim auth refusals (D-443 (2), D-1580)", () => 
     }
     const over = await claimRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

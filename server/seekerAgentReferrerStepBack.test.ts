@@ -127,7 +127,7 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
     const { app, recordEvent } = makeApp({ stepBackRequest });
     const res = await post(app, 99);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Referral Request not in your account" });
+    expect(res.body).toEqual({ error: "Referral Request not in your account", code: "request_not_found"});
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.referrer_step_back", outcome: "denied", detail: "request 99" }));
   });
 
@@ -136,7 +136,7 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
     const { app, recordEvent } = makeApp({ stepBackRequest: vi.fn(async () => { throw conflict; }) });
     const res = await post(app, 31);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "This referral request is not in an accepted state", currentState: { status: "pending", revision: 2 } });
+    expect(res.body).toEqual({ error: "This referral request is not in an accepted state", code: "referrer_step_back_conflict", currentState: { status: "pending", revision: 2 } });
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.referrer_step_back", outcome: "denied", detail: "request 31" }));
   });
 
@@ -144,7 +144,7 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
     const { app, recordEvent, stepBackRequest } = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await post(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerStepBackScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerStepBackScope, code: "referrer_step_back_scope"});
     expect(stepBackRequest).not.toHaveBeenCalled();
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.referrer_step_back", outcome: "denied", detail: AGENT_ERROR.referrerStepBackScope }));
   });
@@ -160,7 +160,7 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
       const { app, stepBackRequest } = makeApp();
       const res = await post(app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid referral reference" });
+      expect(res.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
       expect(stepBackRequest).not.toHaveBeenCalled();
     }
   });
@@ -224,7 +224,7 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
     for (let i = 0; i < 60; i += 1) expect((await post(app, 31)).status).toBe(200);
     const over = await post(app, 31);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(stepBackRequest).toHaveBeenCalledTimes(60);
   });
@@ -233,13 +233,13 @@ describe("POST /api/agent/v1/requests/:requestId/step-back (D-443, D-2700000)", 
     const down = makeApp({ stepBackRequest: vi.fn(async () => { throw new Error("Database unavailable"); }) });
     const res = await post(down.app, 31);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerStepBackUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerStepBackUnavailable, code: "referrer_step_back_unavailable"});
     expect(down.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.referrer_step_back", outcome: "failure", detail: "request 31" }));
 
     const thrown = makeApp({ stepBackRequest: vi.fn(async () => { throw new Error("tx.select is not a function"); }) });
     const thrownRes = await post(thrown.app, 31);
     expect(thrownRes.status).toBe(503);
-    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.referrerStepBackUnavailable });
+    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.referrerStepBackUnavailable, code: "referrer_step_back_unavailable"});
 
     const unwired = makeApp({ stepBackRequest: false });
     expect((await post(unwired.app, 31)).status).toBe(503);

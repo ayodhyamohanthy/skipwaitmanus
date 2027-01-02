@@ -151,7 +151,7 @@ describe("agent referral proof switches (D-443 (2), D-889)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), referralProofDep: false });
     for (const res of [await listRequest(app.app), await createRequest(app.app), await consentRequest(app.app), await revokeRequest(app.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: "temporarily_unavailable" });
+      expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     }
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_list", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_create", outcome: "failure", detail: "request 31" }));
@@ -185,7 +185,7 @@ describe("GET /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await listRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable" });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_list", outcome: "failure" }));
   });
 });
@@ -215,7 +215,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await createRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope, code: "referral_proof_scope"});
     expect(app.list).not.toHaveBeenCalled();
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_create", outcome: "denied", detail: AGENT_ERROR.referralProofScope }));
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     ]) {
       const res = await createRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input" });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     }
     expect(app.list).not.toHaveBeenCalled();
     expect(app.create).not.toHaveBeenCalled();
@@ -244,7 +244,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const missing = makeApp({ grant: grantFor({ canSend: true }) });
     const missingRes = await createRequest(missing.app, { requestId: 99, operationId: OPERATION_ID });
     expect(missingRes.status).toBe(404);
-    expect(missingRes.body).toEqual({ error: "not_available" });
+    expect(missingRes.body).toEqual({ error: "not_available", code: "not_available"});
     expect(missing.create).not.toHaveBeenCalled();
     expect(missing.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_create", outcome: "denied", detail: "request 99" }));
 
@@ -252,7 +252,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const referrerSide = makeApp({ grant: grantFor({ canSend: true }), listResult: { items: [REFERRER_ITEM] } });
     const referrerRes = await createRequest(referrerSide.app, { requestId: 32, operationId: OPERATION_ID });
     expect(referrerRes.status).toBe(404);
-    expect(referrerRes.body).toEqual({ error: "not_available" });
+    expect(referrerRes.body).toEqual({ error: "not_available", code: "not_available"});
     expect(referrerSide.create).not.toHaveBeenCalled();
   });
 
@@ -265,7 +265,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new ReferralProofStoreError({ error: code }) });
     const res = await createRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: code });
+    expect(res.body).toEqual({ error: code, code });
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.referral_proof_create", outcome: status < 500 ? "denied" : "failure", detail: "request 31",
     }));
@@ -275,7 +275,7 @@ describe("POST /api/agent/v1/referral-proof (D-443 (2), D-889)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new Error("boom") });
     const res = await createRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable" });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_create", outcome: "failure", detail: "request 31" }));
   });
 });
@@ -295,7 +295,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await consentRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope, code: "referral_proof_scope"});
     expect(app.list).not.toHaveBeenCalled();
     expect(app.consent).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_consent", outcome: "denied", detail: AGENT_ERROR.referralProofScope }));
@@ -306,7 +306,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     for (const id of ["abc", "0", "-1", "1.5", "99999999999"]) {
       const res = await consentRequest(app.app, id);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "not_available" });
+      expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     }
     expect(app.list).not.toHaveBeenCalled();
     expect(app.consent).not.toHaveBeenCalled();
@@ -316,7 +316,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     const app = makeApp({ grant: grantFor({ canSend: true }) });
     const res = await consentRequest(app.app, 5, { extra: true });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "invalid_input" });
+    expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     expect(app.list).not.toHaveBeenCalled();
     expect(app.consent).not.toHaveBeenCalled();
   });
@@ -325,7 +325,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     const missing = makeApp({ grant: grantFor({ canSend: true }) });
     const missingRes = await consentRequest(missing.app, 6);
     expect(missingRes.status).toBe(404);
-    expect(missingRes.body).toEqual({ error: "not_available" });
+    expect(missingRes.body).toEqual({ error: "not_available", code: "not_available"});
     expect(missing.consent).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -335,7 +335,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     });
     const referrerRes = await consentRequest(referrerSide.app, 5);
     expect(referrerRes.status).toBe(404);
-    expect(referrerRes.body).toEqual({ error: "not_available" });
+    expect(referrerRes.body).toEqual({ error: "not_available", code: "not_available"});
     expect(referrerSide.consent).not.toHaveBeenCalled();
   });
 
@@ -343,7 +343,7 @@ describe("POST /api/agent/v1/referral-proof/:id/consent (D-443 (2), D-889)", () 
     const app = makeApp({ grant: grantFor({ canSend: true }), consentError: new ReferralProofStoreError({ error: "link_inactive" }) });
     const res = await consentRequest(app.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "link_inactive" });
+    expect(res.body).toEqual({ error: "link_inactive", code: "link_inactive"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_consent", outcome: "denied", detail: "link 5" }));
   });
 });
@@ -370,7 +370,7 @@ describe("POST /api/agent/v1/referral-proof/:id/revoke (D-443 (2), D-889)", () =
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await revokeRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referralProofScope, code: "referral_proof_scope"});
     expect(app.list).not.toHaveBeenCalled();
     expect(app.revoke).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_revoke", outcome: "denied", detail: AGENT_ERROR.referralProofScope }));
@@ -380,7 +380,7 @@ describe("POST /api/agent/v1/referral-proof/:id/revoke (D-443 (2), D-889)", () =
     const app = makeApp({ grant: grantFor({ canSend: true }) });
     const res = await revokeRequest(app.app, 6);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     expect(app.revoke).not.toHaveBeenCalled();
   });
 
@@ -388,7 +388,7 @@ describe("POST /api/agent/v1/referral-proof/:id/revoke (D-443 (2), D-889)", () =
     const app = makeApp({ grant: grantFor({ canSend: true }), revokeError: new ReferralProofStoreError({ error: "not_available" }) });
     const res = await revokeRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referral_proof_revoke", outcome: "denied", detail: "link 5" }));
   });
 });
@@ -426,6 +426,6 @@ describe("agent referral proof auth refusals (D-443 (2), D-889)", () => {
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

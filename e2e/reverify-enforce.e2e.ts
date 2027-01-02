@@ -23,7 +23,8 @@ async function seed(suffix: string, verifiedAt: Date) {
   const [seeker] = await fx.insert(users).values({ openId: `qa-reverify-seeker-${suffix}`, name: "QA Seeker", email: `qa-seeker-${suffix}@example.invalid`, loginMethod: "test_seed" }).$returningId();
   const [referrer] = await fx.insert(users).values({ openId: `qa-reverify-referrer-${suffix}`, name: "QA Referrer", email: `qa-referrer@${domain}`, loginMethod: "test_seed" }).$returningId();
   await fx.insert(profiles).values({ userId: referrer.id, accountType: "referrer", company: "Fictional QA Co", workEmail: `qa-referrer@${domain}`, workEmailDomain: domain, workEmailVerifiedAt: verifiedAt, paused: false, referralCapacity: 3, notifyNewAsk: true });
-  await fx.insert(tokenBalances).values({ userId: seeker.id, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: currentMonthlyCycleKey(new Date()) });
+  // FIRST-REQUEST-FREE: the journey routes a second request, so its seeker carries a validated card.
+  await fx.insert(tokenBalances).values({ userId: seeker.id, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: currentMonthlyCycleKey(new Date()), cardValidatedAt: new Date() });
   const [a1] = await fx.insert(referralAttachments).values({ ownerId: seeker.id, fileName: "fictional-resume.pdf", fileKey: `fictional/reverify-${suffix}-1.pdf`, mimeType: "application/pdf", fileSize: 20 }).$returningId();
   const [a2] = await fx.insert(referralAttachments).values({ ownerId: seeker.id, fileName: "fictional-resume.pdf", fileKey: `fictional/reverify-${suffix}-2.pdf`, mimeType: "application/pdf", fileSize: 20 }).$returningId();
   const send = (key: string, attachmentId: number) => db.createCompanyReferralRequest(seeker.id, {

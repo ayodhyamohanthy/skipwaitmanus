@@ -5,7 +5,7 @@
 // (the D-046 passes go on sale here in their own slice). Every number comes
 // from shared/planCatalog.ts — the catalog the server enforces — never from
 // copy written here.
-import { ASK_COST_SENTENCE, CREDIT_RULE_SHORT, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { CREDIT_RULE_SHORT, FREE_ALLOWANCE_LINE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import {
   CATALOG_PLANS,
   CREDIT_PACKS_ON_SALE,
@@ -174,7 +174,9 @@ export function planCards(currency: CatalogCurrency, active: PaidCatalogPlan | n
 
 // D-063: the band carries the whole money sentence, one half per rule.
 export const fairnessRules = [
-  ASK_COST_SENTENCE,
+  // FIRST-REQUEST-FREE (owner, 2 Jan 2027): the fairness band sits on the plans page, where the allowance is the thing
+  // being described, so it carries the full sentence - the count and the card. The sentence above Send stays short.
+  FREE_ALLOWANCE_LINE,
   "Paying never moves you up a referrer's queue.",
   REFERRER_MONEY_SENTENCE,
   "No commissions on hires. No paid priority.",

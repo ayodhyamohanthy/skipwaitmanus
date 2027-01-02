@@ -147,16 +147,16 @@ describe("agent verified employers switches (D-443 (2), D-858)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), vouchDep: false });
     const list = await auth(request(app.app).get("/api/agent/v1/verified-employers"));
     expect(list.status).toBe(503);
-    expect(list.body).toEqual({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+    expect(list.body).toEqual({ error: "Your verified employers are unavailable right now. Try again in a moment.", code: "verified_employers_unavailable"});
     const code = await codeRequest(app.app);
     expect(code.status).toBe(503);
-    expect(code.body).toEqual({ error: "We could not send a code right now. Try again." });
+    expect(code.body).toEqual({ error: "We could not send a code right now. Try again.", code: "vouch_code_send_unavailable"});
     const verify = await verifyRequest(app.app);
     expect(verify.status).toBe(503);
-    expect(verify.body).toEqual({ error: "We could not verify that code right now. Try again." });
+    expect(verify.body).toEqual({ error: "We could not verify that code right now. Try again.", code: "vouch_verify_unavailable"});
     const remove = await removeRequest(app.app);
     expect(remove.status).toBe(503);
-    expect(remove.body).toEqual({ error: "We could not remove that verified employer right now. Try again." });
+    expect(remove.body).toEqual({ error: "We could not remove that verified employer right now. Try again.", code: "verified_employer_remove_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employers_list", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_code", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_verify", outcome: "failure" }));
@@ -187,7 +187,7 @@ describe("GET /api/agent/v1/verified-employers (D-443 (2), D-858)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/verified-employers"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your verified employers" });
+    expect(res.body).toEqual({ error: "We could not load your verified employers", code: "verified_employers_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employers_list", outcome: "failure" }));
   });
 });
@@ -207,7 +207,7 @@ describe("POST /api/agent/v1/verified-employers/code (D-443 (2), D-858)", () => 
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     for (const res of [await codeRequest(app.app), await verifyRequest(app.app), await removeRequest(app.app)]) {
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.vouchScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.vouchScope, code: "vouch_scope"});
     }
     expect(app.createCode).not.toHaveBeenCalled();
     expect(app.verifyCode).not.toHaveBeenCalled();
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/verified-employers/code (D-443 (2), D-858)", () => 
     const res = await codeRequest(app.app);
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("42");
-    expect(res.body).toEqual({ error: "Too many code requests. Try again in a minute.", retryAfterSeconds: 42 });
+    expect(res.body).toEqual({ error: "Too many code requests. Try again in a minute.", code: "vouch_code_rate_limited", retryAfterSeconds: 42 });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_code", outcome: "denied" }));
   });
 
@@ -241,27 +241,27 @@ describe("POST /api/agent/v1/verified-employers/code (D-443 (2), D-858)", () => 
     const domain = makeApp({ grant: grantFor({ canSend: true }), createError: new AgentVouchEvidenceError(400, "We could not reach a mail server for that work email address. Check it and try again.") });
     const domainRes = await codeRequest(domain.app);
     expect(domainRes.status).toBe(400);
-    expect(domainRes.body).toEqual({ error: "We could not reach a mail server for that work email address. Check it and try again." });
+    expect(domainRes.body).toEqual({ error: "We could not reach a mail server for that work email address. Check it and try again.", code: "invalid_vouch_email"});
 
     resetAgentCallWindowsForTest();
     const send = makeApp({ grant: grantFor({ canSend: true }), createError: new AgentVouchEvidenceError(503, "We could not send the code email. Try again.") });
     const sendRes = await codeRequest(send.app);
     expect(sendRes.status).toBe(503);
-    expect(sendRes.body).toEqual({ error: "We could not send the code email. Try again." });
+    expect(sendRes.body).toEqual({ error: "We could not send the code email. Try again.", code: "vouch_code_send_unavailable" });
   });
 
   it("maps store errors to their own status and plain message", async () => {
     const limit = makeApp({ grant: grantFor({ canSend: true }), createError: new VouchEvidenceStoreError("employer_limit") });
     const limitRes = await codeRequest(limit.app);
     expect(limitRes.status).toBe(409);
-    expect(limitRes.body).toEqual({ error: "You can verify up to 5 employers. Remove one before adding another." });
+    expect(limitRes.body).toEqual({ error: "You can verify up to 5 employers. Remove one before adding another.", code: "employer_limit"});
     expect(limit.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_code", outcome: "denied", detail: "employer_limit" }));
 
     resetAgentCallWindowsForTest();
     const down = makeApp({ grant: grantFor({ canSend: true }), createError: new VouchEvidenceStoreError("temporarily_unavailable") });
     const downRes = await codeRequest(down.app);
     expect(downRes.status).toBe(503);
-    expect(downRes.body).toEqual({ error: "We could not save this right now. Try again." });
+    expect(downRes.body).toEqual({ error: "We could not save this right now. Try again.", code: "temporarily_unavailable" });
   });
 });
 
@@ -281,7 +281,7 @@ describe("POST /api/agent/v1/verified-employers/verify (D-443 (2), D-858)", () =
     for (const body of [{ verificationId: "not-a-uuid", code: "123456" }, { verificationId: VERIFICATION_ID, code: "12345" }, { verificationId: VERIFICATION_ID, code: "abcdef" }, { code: "123456" }]) {
       const res = await verifyRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Enter the 6-digit code we emailed you." });
+      expect(res.body).toEqual({ error: "Enter the 6-digit code we emailed you.", code: "vouch_code_required"});
     }
     expect(app.verifyCode).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" }));
@@ -297,7 +297,7 @@ describe("POST /api/agent/v1/verified-employers/verify (D-443 (2), D-858)", () =
     const app = makeApp({ grant: grantFor({ canSend: true }), verifyError: new VouchEvidenceStoreError(code) });
     const res = await verifyRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_verify", outcome: status < 500 ? "denied" : "failure", detail: code }));
   });
 });
@@ -318,7 +318,7 @@ describe("DELETE /api/agent/v1/verified-employers/:employerId (D-443 (2), D-858)
     for (const id of ["0", "abc", "-1", "2147483648", "9999999999"]) {
       const res = await removeRequest(app.app, id);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "That verified employer was not found." });
+      expect(res.body).toEqual({ error: "That verified employer was not found.", code: "employer_not_found"});
     }
     expect(app.remove).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" }));
@@ -328,14 +328,14 @@ describe("DELETE /api/agent/v1/verified-employers/:employerId (D-443 (2), D-858)
     const other = makeApp({ grant: grantFor({ canSend: true }), removeError: new VouchEvidenceStoreError("employer_not_found") });
     const otherRes = await removeRequest(other.app, 31);
     expect(otherRes.status).toBe(404);
-    expect(otherRes.body).toEqual({ error: "That verified employer was not found." });
+    expect(otherRes.body).toEqual({ error: "That verified employer was not found.", code: "employer_not_found"});
     expect(other.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_remove", outcome: "denied", detail: "employer_not_found" }));
 
     resetAgentCallWindowsForTest();
     const down = makeApp({ grant: grantFor({ canSend: true }), removeError: new VouchEvidenceStoreError("temporarily_unavailable") });
     const downRes = await removeRequest(down.app, 31);
     expect(downRes.status).toBe(503);
-    expect(downRes.body).toEqual({ error: "We could not save this right now. Try again." });
+    expect(downRes.body).toEqual({ error: "We could not save this right now. Try again.", code: "temporarily_unavailable" });
     expect(down.events).toContainEqual(expect.objectContaining({ action: "agent.verified_employer_remove", outcome: "failure", detail: "temporarily_unavailable" }));
   });
 });
@@ -371,6 +371,6 @@ describe("agent verified employers auth refusals (D-443 (2), D-858)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/verified-employers"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

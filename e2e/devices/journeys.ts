@@ -31,6 +31,21 @@ import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, typ
 import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
+
+/**
+ * ARTIFACT-STEP (2 Jan 2027): the measurements used to be written once, at the end of a journey, so a run that was
+ * killed partway - the Android leg is bounded by a 900s budget - left an artifact with screenshots and no numbers, and
+ * the numbers then existed only in the job log, which expires. Every reading a lane reports has to survive the run that
+ * took it, so the current journey's set is written after every step, and a step's first error line is added to it
+ * before the step throws.
+ */
+let currentMeasurements: MeasurementSet | null = null;
+
+async function flushMeasurements(): Promise<void> {
+  if (!currentMeasurements) return;
+  await mkdir(CAPTURES, { recursive: true }).catch(() => {});
+  await writeFile(path.join(CAPTURES, `measurements-${currentMeasurements.device}.json`), JSON.stringify(currentMeasurements, null, 2)).catch(() => {});
+}
 const STEP_TIMEOUT = 45_000;
 
 /**
@@ -157,6 +172,7 @@ export function errorBoundaryNote(diagnostic: string | null | undefined): string
 async function step(page: Page, info: TestInfo, name: string, run: () => Promise<void>): Promise<void> {
   try {
     await run();
+    await flushMeasurements();
   } catch (error) {
     await capture(page, info, name);
     // What the browser saw fail during this step, read before anything else: a request that never answered and a
@@ -177,6 +193,12 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .slice(0, 4).join(" | ")).catch(() => "");
     // What the error boundary caught, when the device is looking at the error screen (BUG-8058).
     const boundary = await page.evaluate(() => document.querySelector("[data-goal-wrapper='error']")?.getAttribute("data-error") ?? "").catch(() => "");
+    // ARTIFACT-STEP: the first line of the step's error goes into the artifact before it throws, so a later reader does
+    // not need the job log (which expires) to know what broke and where.
+    const firstLine = String((error as Error)?.message ?? error).split("\n")[0].slice(0, 400);
+    currentMeasurements?.taken.push({ name: `${name}.error`, value: firstLine });
+    currentMeasurements?.taken.push({ name: `${name}.error_url`, value: page.url() });
+    await flushMeasurements();
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
       + ` [page build: ${build || "no commit meta on the page"}]`
       + errorBoundaryNote(boundary)
@@ -672,27 +694,18 @@ const NAV_RECORDER = () => {
  * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
  * verdict and the report; this function owns only the journey.
  */
-export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
-  const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
-  // BUG-5226: the first reason starts with this run's own marker, so cleanup can find the request without its id.
-  const marker = deviceRunMarker(randomUUID());
-  const reasons = [
-    `${marker} I build and operate reliable services, and I test their recovery paths.`,
-    "I explain technical decisions clearly and review changes carefully.",
-    "This synthetic demo request is withdrawn by its own QA run.",
-  ];
-  const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
-  let requestId: number | null = null;
-  /** The send's own answer: an ask is either waiting for coverage or covered at creation, and only a waiting one can
-   * hold an invite link. Read from the 201 below, never assumed. */
-  let coverageStatus = "unknown";
-  let accepted = false;
-  let sendTapped = false;
+/**
+ * QA-device-journey-split (2 Jan 2027): the catalogue readings are their own journey.
+ *
+ * They were the first four steps inside the ask/accept journey, so one budget covered both. On 2 Jan the Android leg was
+ * killed at the lane's 900s limit after these steps and before the ask/accept steps ran, which reported nothing about
+ * either - and a nightly reads that as a red journey. Split so a budget can only swallow the journey it belongs to.
+ * No assertion changes: the same four steps, in the same order, with the same records.
+ */
+export async function runCatalogSteps(page: Page, info: TestInfo): Promise<JourneyResult> {
   let failure: Error | null = null;
-  const leftovers: string[] = [];
-  // The numbers the benchmarks lane asked for, per device. A measurement that cannot be taken is recorded as
-  // unverified and never fails the journey.
   const measured: MeasurementSet = { device: info.project.name, taken: [], unverified: [] };
+  currentMeasurements = measured;
   const collect = async (label: string, take: () => Promise<Measurement[]>) => {
     try {
       for (const entry of await take()) measured.taken.push({ ...entry, name: `${label}.${entry.name}` });
@@ -1266,6 +1279,56 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
     }
 
+  } catch (error) {
+    failure = error as Error;
+  }
+  measured.unverified.push("screen reader traversal (VoiceOver/TalkBack) is not measurable from a Playwright device session");
+  const line = report(measured);
+  console.log(`device measurements - ${line}`);
+  await info.attach(`measurements-${info.project.name}.json`, {
+    body: JSON.stringify(measured, null, 2), contentType: "application/json",
+  }).catch(() => {});
+  await mkdir(CAPTURES, { recursive: true }).catch(() => {});
+  await writeFile(path.join(CAPTURES, `measurements-${info.project.name}.json`), JSON.stringify(measured, null, 2)).catch(() => {});
+
+  return { failure, leftovers: [], requestId: null };
+}
+
+export async function runAskAndAccept(page: Page, info: TestInfo): Promise<JourneyResult> {
+  const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
+  // BUG-5226: the first reason starts with this run's own marker, so cleanup can find the request without its id.
+  const marker = deviceRunMarker(randomUUID());
+  const reasons = [
+    `${marker} I build and operate reliable services, and I test their recovery paths.`,
+    "I explain technical decisions clearly and review changes carefully.",
+    "This synthetic demo request is withdrawn by its own QA run.",
+  ];
+  const resume = Buffer.from(RESUME.dataUrl.split(",")[1], "base64");
+  let requestId: number | null = null;
+  /** The send's own answer: an ask is either waiting for coverage or covered at creation, and only a waiting one can
+   * hold an invite link. Read from the 201 below, never assumed. */
+  let coverageStatus = "unknown";
+  let accepted = false;
+  let sendTapped = false;
+  let failure: Error | null = null;
+  const leftovers: string[] = [];
+  // The numbers the benchmarks lane asked for, per device. A measurement that cannot be taken is recorded as
+  // unverified and never fails the journey.
+  const measured: MeasurementSet = { device: info.project.name, taken: [], unverified: [] };
+  currentMeasurements = measured;
+  const collect = async (label: string, take: () => Promise<Measurement[]>) => {
+    try {
+      for (const entry of await take()) measured.taken.push({ ...entry, name: `${label}.${entry.name}` });
+    } catch (error) {
+      measured.unverified.push(`${label}: ${(error as Error)?.message ?? error}`);
+    }
+  };
+  // 44 for iOS (HIG points), 48 for Android (Material dp); both against the CSS box the device renders.
+  const minimumTarget = info.project.name.startsWith("ios") || info.project.name === "tablet" ? 44 : 48;
+
+  try {
+    await watchPerformance(page).catch(() => measured.unverified.push("performance observers could not be installed"));
+    failedRequests = recordFailures(page);
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
       await verifyRoleIdentity(page, "seeker", expectation);
