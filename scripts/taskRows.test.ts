@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { nextRowNumber, readRowRegister, rowFileName, rowFileOrder, rowPositionFromFileName } from "./nextTaskCore.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/taskRows.mjs");
@@ -93,6 +94,85 @@ describe("task row files", () => {
     expect(run(cwd, "--write").status).toBe(0);
     expect(rowNames(cwd)).toEqual(["0001-OPEN-1.json", "0002-DONE-1.json", "0003-FIRST.json", "0004-SECOND.json"]);
   });
+
+  it("appends two exact positions beyond a 239-digit maximum with bounded distinct names and an idempotent second write", () => {
+    const maximum = "9".repeat(239);
+    const previousName = `${maximum}-AGENT-CODE.json`;
+    expect(Buffer.byteLength(previousName)).toBe(255);
+    const ids = [`LONG-${"a".repeat(50)}`, `LONG-${"a".repeat(49)}b`];
+    const cwd = fixture({ [previousName]: { id: "AGENT-CODE", title: "keep historical bytes" } }, {
+      "0001-first.json": { id: ids[0], title: "München · 東京" },
+      "0002-second.json": { id: ids[1] },
+    });
+    const before = new Map(readdirSync(join(cwd, rowsDir)).map(name => [name, readFileSync(join(cwd, rowsDir, name), "utf8")]));
+    const result = run(cwd, "--write");
+    expect(result.status, result.stderr).toBe(0);
+    const names = rowNames(cwd);
+    const added = names.filter(name => !before.has(name));
+    expect(added).toHaveLength(2);
+    expect(new Set(added.map(name => name.toLowerCase())).size).toBe(2);
+    for (const name of added) {
+      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255);
+      expect(name).toMatch(/^z[0-9a-z]+-LONG-/);
+      expect(rowFileOrder(name, previousName)).toBeGreaterThan(0);
+    }
+    expect(readRowRegister(join(cwd, rowsDir)).tasks.map(task => task.id)).toEqual(["OPEN-1", "DONE-1", "AGENT-CODE", ...ids]);
+    for (const [name, text] of before) expect(readFileSync(join(cwd, rowsDir, name), "utf8")).toBe(text);
+    const once = new Map(names.map(name => [name, readFileSync(join(cwd, rowsDir, name), "utf8")]));
+    const again = run(cwd, "--write");
+    expect(again.status, again.stderr).toBe(0);
+    expect(rowNames(cwd)).toEqual(names);
+    for (const [name, text] of once) expect(readFileSync(join(cwd, rowsDir, name), "utf8")).toBe(text);
+  });
+
+  it("increments adjacent unsafe decimal positions exactly instead of reusing a rounded Number", () => {
+    const maximum = "9007199254740992";
+    const cwd = fixture({ [`${maximum}-MAX.json`]: { id: "MAX" } }, {
+      "0001-first.json": { id: "NEXT" }, "0002-second.json": { id: "AFTER" },
+    });
+    const result = run(cwd, "--write");
+    expect(result.status, result.stderr).toBe(0);
+    expect(rowNames(cwd)).toContain("9007199254740993-NEXT.json");
+    expect(rowNames(cwd)).toContain("9007199254740994-AFTER.json");
+  });
+
+  it.each(["../ESCAPE", "NOT VALID", "X".repeat(250)])("refuses an unsupported id %s before writing any missing row", badId => {
+    const cwd = fixture({}, { "0001-valid.json": { id: "VALID" }, "0002-bad.json": { id: badId } });
+    const before = new Map(readdirSync(join(cwd, rowsDir)).map(name => [name, readFileSync(join(cwd, rowsDir, name), "utf8")]));
+    const result = run(cwd, "--write");
+    expect(result.status).toBe(1);
+    expect(result.stderr).not.toBe("");
+    expect(readdirSync(join(cwd, rowsDir)).sort()).toEqual(Array.from(before.keys()).sort());
+    for (const [name, text] of before) expect(readFileSync(join(cwd, rowsDir, name), "utf8")).toBe(text);
+  });
+
+  it("uses the complete id when deciding the exact 255-byte compact boundary", () => {
+    const position = BigInt(`1${"0".repeat(239)}`);
+    const prefix = `z${position.toString(36)}`;
+    const id = "A".repeat(255 - prefix.length - "-.json".length);
+    const name = rowFileName(position, id);
+    expect(Buffer.byteLength(name)).toBe(255);
+    expect(rowPositionFromFileName(name)).toBe(position);
+    expect(nextRowNumber([{ name }])).toBe(position + BigInt(1));
+    expect(() => rowFileName(position, `${id}A`)).toThrow(/255 bytes/);
+    expect(rowFileName("0001", "ORDINARY")).toBe("0001-ORDINARY.json");
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 9007199254740992, "1e+239", "-1", "", null])("refuses the unsupported position %s", position => {
+    expect(() => rowFileName(position, "PROBE")).toThrow(/exact positive integer/);
+  });
+
+  it.each(["1e+239-PROBE.json", "z1-PROBE.json", "z00-PROBE.json", "zABC-PROBE.json", "0000-PROBE.json", "unpositioned.json"])
+    ("refuses malformed or noncanonical register name %s before writing", name => {
+      expect(rowPositionFromFileName(name)).toBeNull();
+      expect(() => nextRowNumber([{ name }])).toThrow(/supported row position/);
+      const cwd = fixture({ [name]: { id: "BAD" } }, { "0001-new.json": { id: "NEW" } });
+      const before = rowNames(cwd);
+      const result = run(cwd, "--write");
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("supported row position");
+      expect(rowNames(cwd)).toEqual(before);
+    });
 
   it("refuses two files that declare the same id, naming both", () => {
     const cwd = fixture({}, { "0002-a.json": { id: "DUP" }, "0003-b.json": { id: "DUP" } });

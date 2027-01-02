@@ -6,9 +6,9 @@
 // also changed, and it is safe to run again: a branch already carrying its rows on current main is
 // reported up to date and nothing moves.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROWS_DIR, canonicalRowJson, parseRowFile, rowFileOrder, rowFileName } from "./nextTaskCore.mjs";
+import { ROWS_DIR, canonicalRowJson, rowFilesIn, nextRowNumber, rowFileName } from "./nextTaskCore.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).trim();
@@ -55,20 +55,15 @@ export function mergeRows({ main, own }) {
 }
 
 /** Write the branch's own rows into the checked-out rows directory, replacing a row's file or adding one. */
-function writeOwnRows(own) {
-  const names = readdirSync(ROWS_DIR).filter(name => name.endsWith(".json") && !name.startsWith("_")).sort(rowFileOrder);
-  const byId = new Map();
-  let next = 1;
-  for (const name of names) {
-    const row = parseRowFile(readFileSync(join(ROWS_DIR, name), "utf8"), `${ROWS_DIR}/${name}`);
-    byId.set(row.id, name);
-    const match = /^(\d+)-/.exec(name);
-    if (match) next = Math.max(next, Number(match[1]) + 1);
-  }
-  for (const row of own) {
-    const name = byId.get(row.id) ?? rowFileName(next++, row.id);
-    writeFileSync(join(ROWS_DIR, name), canonicalRowJson(row));
-  }
+export function writeOwnRows(own, dir = ROWS_DIR) {
+  const register = rowFilesIn(dir);
+  const byId = new Map(register.map(({ name, row }) => [row.id, name]));
+  let next = nextRowNumber(register);
+  const writes = own.map(row => {
+    const existing = byId.get(row.id);
+    return { name: existing ?? rowFileName(next++, row.id), text: canonicalRowJson(row), existing };
+  });
+  for (const { name, text, existing } of writes) writeFileSync(join(dir, name), text, { flag: existing ? "w" : "wx" });
 }
 
 function main(argv) {

@@ -1123,16 +1123,64 @@ export const ROWS_META = "docs/plans/rows/_meta.json";
 /** One row file's canonical bytes: literal Unicode, two-space indent, one final newline. */
 export const canonicalRowJson = row => `${JSON.stringify(row, null, 2)}\n`;
 
-/** The file name for a row at a position in the register: 4-digit number prefix, then the row id. */
-export const rowFileName = (index, id) => `${String(index).padStart(4, "0")}-${id}.json`;
+export const ROW_FILE_NAME_MAX = 255;
+const ROW_FILE_ID = /^[A-Za-z0-9.-]+$/;
+
+/**
+ * Exact positive register positions. Unsafe Numbers have already lost information, so callers must
+ * supply those as decimal strings or bigint instead. Ordinary four-digit filenames stay unchanged.
+ * BUG-8383: a decimal prefix can fill NAME_MAX on its own; z<base36> retains the exact position and
+ * the full id when decimal does not fit. Refuse even the compact form if the whole name is too long.
+ */
+export function rowFileName(index, id) {
+  if (!((typeof index === "number" && Number.isSafeInteger(index)) || typeof index === "bigint" ||
+      (typeof index === "string" && /^\d+$/.test(index))) || BigInt(index) < 1n) {
+    throw new Error("row position must be an exact positive integer (use a decimal string or bigint for large positions)");
+  }
+  if (typeof id !== "string" || !ROW_FILE_ID.test(id)) throw new Error("row id must be letters, digits, dots or dashes");
+  const position = BigInt(index);
+  const decimal = `${position.toString().padStart(4, "0")}-${id}.json`;
+  if (Buffer.byteLength(decimal, "utf8") <= ROW_FILE_NAME_MAX) return decimal;
+  const compact = `z${position.toString(36)}-${id}.json`;
+  if (Buffer.byteLength(compact, "utf8") > ROW_FILE_NAME_MAX) {
+    throw new Error(`row filename has no encoding within ${ROW_FILE_NAME_MAX} bytes`);
+  }
+  return compact;
+}
+
+/** Decode historical decimal names and canonical compact names; unsupported names have no position. */
+export function rowPositionFromFileName(name) {
+  if (typeof name !== "string" || Buffer.byteLength(name, "utf8") > ROW_FILE_NAME_MAX) return null;
+  const decimal = /^(\d+)-([A-Za-z0-9.-]+)\.json$/.exec(name);
+  if (decimal) {
+    const position = BigInt(decimal[1]);
+    return position > 0n ? position : null;
+  }
+  const compact = /^z([1-9a-z][0-9a-z]*)-([A-Za-z0-9.-]+)\.json$/.exec(name);
+  if (!compact) return null;
+  let position = 0n;
+  for (const char of compact[1]) position = position * 36n + BigInt(Number.parseInt(char, 36));
+  return rowFileName(position, compact[2]) === name ? position : null;
+}
+
+/** The next position after the complete register; never silently skip an unsupported filename. */
+export function nextRowNumber(rows) {
+  let max = 0n;
+  for (const { name } of rows) {
+    const position = rowPositionFromFileName(name);
+    if (position === null) throw new Error(`${name} has no supported row position`);
+    if (position > max) max = position;
+  }
+  return max + 1n;
+}
 
 /** Row files sort by their number prefix, then by name; a file without a number sorts after numbered ones. */
 export function rowFileOrder(a, b) {
-  const number = name => {
-    const match = /^(\d+)-/.exec(name);
-    return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
-  };
-  return number(a) - number(b) || (a < b ? -1 : a > b ? 1 : 0);
+  const left = rowPositionFromFileName(a), right = rowPositionFromFileName(b);
+  if (left === null && right !== null) return 1;
+  if (left !== null && right === null) return -1;
+  if (left !== null && right !== null && left !== right) return left < right ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** One row file parsed: a JSON object carrying a non-empty string id. */
@@ -1151,7 +1199,10 @@ export function rowFilesIn(dir = ROWS_DIR) {
   return names
     .filter(name => name.endsWith(".json") && !name.startsWith("_"))
     .sort(rowFileOrder)
-    .map(name => ({ name, row: parseRowFile(readFileSync(`${dir}/${name}`, "utf8"), `${dir}/${name}`) }));
+    .map(name => {
+      if (rowPositionFromFileName(name) === null) throw new Error(`${dir}/${name} has no supported row position`);
+      return { name, row: parseRowFile(readFileSync(`${dir}/${name}`, "utf8"), `${dir}/${name}`) };
+    });
 }
 
 /** The register's top-level fields from `_meta.json`; a missing file is an empty object. */
@@ -1169,7 +1220,10 @@ export function rowRegisterFromFiles(metaText, files) {
   let meta;
   try { meta = JSON.parse(metaText); } catch (error) { throw new Error(`_meta.json is not valid JSON: ${error.message}`); }
   if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("_meta.json must hold the register's top-level fields");
-  const rows = [...files].sort((a, b) => rowFileOrder(a.name, b.name)).map(file => parseRowFile(file.text, file.name));
+  const rows = [...files].sort((a, b) => rowFileOrder(a.name, b.name)).map(file => {
+    if (rowPositionFromFileName(file.name) === null) throw new Error(`${file.name} has no supported row position`);
+    return parseRowFile(file.text, file.name);
+  });
   return { ...meta, tasks: rows };
 }
 

@@ -1,5 +1,21 @@
-import { describe, expect, it } from "vitest";
-import { mergeRows, ownRows } from "./rebaseAssignmentRows.mjs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { mergeRows, ownRows, writeOwnRows } from "./rebaseAssignmentRows.mjs";
+import { canonicalRowJson, readRowRegister } from "./nextTaskCore.mjs";
+
+const directories: string[] = [];
+afterEach(() => {
+  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "rebase-rows-"));
+  directories.push(dir);
+  const name = `${"9".repeat(239)}-LAST.json`;
+  writeFileSync(join(dir, name), canonicalRowJson({ id: "LAST", title: "keep bytes" }));
+  return { dir, name };
+}
 
 // docs/plans/assignments.json is one shared array, so a branch adding a row conflicts with main the moment
 // another lane lands. These pin the two things the tool must never get wrong: another lane's rows stay
@@ -27,6 +43,24 @@ describe("the rows a branch owns", () => {
 });
 
 describe("putting them back", () => {
+  it("reapplies updates in place and appends two exact positions after the existing maximum", () => {
+    const { dir, name } = fixture();
+    const before = readFileSync(join(dir, name), "utf8");
+    writeOwnRows([row("FIRST", "first"), row("SECOND", "second")], dir);
+    expect(readRowRegister(dir).tasks.map(task => task.id)).toEqual(["LAST", "FIRST", "SECOND"]);
+    expect(readFileSync(join(dir, name), "utf8")).toBe(before);
+    const once = readdirSync(dir).sort();
+    writeOwnRows([row("FIRST", "updated"), row("SECOND", "second")], dir);
+    expect(readdirSync(dir).sort()).toEqual(once);
+    expect(readRowRegister(dir).tasks[1].title).toBe("updated");
+  });
+  it("validates the entire reapply before changing any file", () => {
+    const { dir, name } = fixture();
+    const before = readFileSync(join(dir, name), "utf8");
+    expect(() => writeOwnRows([row("LAST", "changed"), row("TOO-LONG-" + "X".repeat(255), "bad")], dir)).toThrow();
+    expect(readdirSync(dir)).toEqual([name]);
+    expect(readFileSync(join(dir, name), "utf8")).toBe(before);
+  });
   it("keeps main's rows and order, replacing its own row where it sits", () => {
     const main = doc(row("A", "a"), row("B", "b"), row("Z", "z"));
     const { doc: merged, added, updated } = mergeRows({ main, own: [row("B", "b mine"), row("C", "c")] });
