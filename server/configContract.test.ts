@@ -781,3 +781,38 @@ describe("no-show ban release contract (NO-SHOW-ban, D-1141)", () => {
     }
   });
 });
+
+// BEDROCK-ai-provider-release (D-481): the Bedrock provider reads its configuration through the `env` parameter
+// defaulting to process.env (server/_core/bedrock.ts:44-50), so the literal process.env scan above never sees
+// these keys. Pin the six keys it reads to both contracts: declared blank in .env.example, and forwarded to the
+// API container by src/worker.ts CONTAINER_ENV_KEYS. Leaving them blank keeps the current fallback.
+describe("Bedrock provider config contract (D-481)", () => {
+  const bedrockSource = readFileSync(join(ROOT, "server", "_core", "bedrock.ts"), "utf8");
+  const bedrockKeys = [...new Set([...bedrockSource.matchAll(/\benv\.(AWS_[A-Z0-9_]+|BEDROCK_[A-Z0-9_]+)/g)].map(match => match[1]))].sort();
+  const expectedKeys = [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_REGION",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "BEDROCK_MODEL_ID",
+    "BEDROCK_REGION",
+  ];
+
+  it("reads exactly the six Bedrock configuration keys from server/_core/bedrock.ts", () => {
+    expect(bedrockKeys).toEqual(expectedKeys);
+  });
+
+  it("declares every Bedrock key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of expectedKeys) {
+      expect(example, `missing blank declaration in .env.example: ${key}`).toMatch(new RegExp(`^${key}=$`, "m"));
+    }
+  });
+
+  it("forwards every Bedrock key to the API container", () => {
+    const forwarded = new Set(workerPassthroughKeys());
+    for (const key of expectedKeys) {
+      expect(forwarded.has(key), `container passthrough missing ${key}`).toBe(true);
+    }
+  });
+});

@@ -256,7 +256,10 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
     }) },
   });
   let started = Date.now();
-  const first = await createJobCatalogSync(store, () => true, { read: firstRead, gapMs: 0 })({ nowMs: BEFORE.getTime(), windowKey: "2026-12-10T10:00Z" });
+  // JOBS-crawl-delay: this test measures database scale, not network pacing, so it states "no crawl delay" rather than
+  // reading a live robots.txt for three providers on every run - the seam exists for exactly that.
+  const noStatedDelay = async () => null;
+  const first = await createJobCatalogSync(store, () => true, { read: firstRead, gapMs: 0, crawlDelayMs: noStatedDelay })({ nowMs: BEFORE.getTime(), windowKey: "2026-12-10T10:00Z" });
   const firstMs = Date.now() - started;
   expect(first).toEqual({ processed: 300, failed: 0, notes: ["publish: 300 read, 300 published, 0 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
   expect(await written(pool)).toEqual({ inserted: 6000, updated: 0 });
@@ -273,7 +276,7 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
     return { expected: { ...source }, result: { ok: true, notModified: false, bytes: 1, etag: `"v2-${source.id}"`, jobs } };
   };
   started = Date.now();
-  const second = await createJobCatalogSync(store, () => true, { read: secondRead, gapMs: 0 })({ nowMs: NOW.getTime(), windowKey: "2026-12-10T12:00Z" });
+  const second = await createJobCatalogSync(store, () => true, { read: secondRead, gapMs: 0, crawlDelayMs: noStatedDelay })({ nowMs: NOW.getTime(), windowKey: "2026-12-10T12:00Z" });
   const secondMs = Date.now() - started;
   expect(second).toEqual({ processed: 300, failed: 0, notes: ["publish: 300 read, 30 published, 270 unchanged (304), 0 superseded, 0 failed, 30 closed"] });
   // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen and full-read. The 270
