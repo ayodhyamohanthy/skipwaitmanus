@@ -109,7 +109,9 @@
     // only in the dashboard is dropped by the next deploy, which is what kept this reading gpt-5.4-mini while the
     // dashboard showed the new model. AI_PROVIDER_API_KEY stays a Secret set outside CI: wrangler does not delete
     // secrets it was not given, which is exactly why the key survived every deploy and these two did not.
-    "AI_MODEL": "llama-3.1-8b-instant",
+    // AI-MODEL-RETIRED (2 Jan 2027): llama-3.1-8b-instant was shut down on 16 Aug 2026, so every completion answered
+    // 404 model_or_path_not_found. Groq's deprecation table names openai/gpt-oss-20b as the replacement.
+    "AI_MODEL": "openai/gpt-oss-20b",
     "AI_PROVIDER_BASE_URL": "https://api.groq.com/openai/v1",
     "BILLING_ENV": "live",
     "CHARGEBEE_LIVE_ENABLED": "true",
