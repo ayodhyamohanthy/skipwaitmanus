@@ -377,7 +377,7 @@ describe("durable company SEO storage state machine", () => {
     ] });
     await expect(oversized.listRefreshExpired(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
   });
-  // COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the same read with a horizon instead of the clock, soonest expiry
+  // COMPANY-seo-expiring-soon: the same read with a horizon instead of the clock, soonest expiry
   // first and with the expiry attached, so the refresher can renew a copy before it lapses rather than after.
   it("lists the rows inside the expiry horizon soonest-first with their expiry, bounded", async () => {
     const d = durable();

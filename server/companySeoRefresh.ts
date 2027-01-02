@@ -39,7 +39,7 @@ export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
  */
 export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
 /**
- * SEO-refresh-capacity-guard (owner, 2 Jan 2027): capacity that is too small does not fail, it lapses quietly - a copy
+ * SEO-refresh-capacity-guard: capacity that is too small does not fail, it lapses quietly - a copy
  * drops out of the sitemap between two runs and nothing says why. So the window above is deliberately wider than the
  * validity it has to cover: 1,200 / 180 = 6.7 hours against a 6-hour window, which means a full window is itself the
  * alarm. At the old 200 the widest cycle the run could observe was 200 / 180 = 1.1 hours, so a guard could never fire
@@ -47,7 +47,7 @@ export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
  */
 export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
 /**
- * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): a copy is renewed while it is still current, not after it lapses. The
+ * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. The
  * lead is 90 minutes - longer than the hourly interval plus a run's own worst case (180 items x 12 s / 2 concurrent =
  * 18 minutes) - so a copy that enters the horizon on one run is still inside it when the next run starts. Measured 2 Jan
  * 2027: 58 of 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one of them had been
@@ -116,7 +116,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
   return async ({ nowMs }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     const store = deps.store();
-    // COMPANY-seo-expiring-soon (owner, 2 Jan 2027): expiry first, demand second. A copy inside the horizon is the only
+    // COMPANY-seo-expiring-soon: expiry first, demand second. A copy inside the horizon is the only
     // thing that matters at that moment - the sitemap drops an expired row the moment it expires - so those rows lead
     // the batch in expiry order and demand ranks what is left. The horizon read includes the already-lapsed rows, so
     // #7913's guarantee is kept; a store without it falls back to the lapsed-only read, and then to nothing.
@@ -162,7 +162,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     } else {
       due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
     }
-    // COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the rows inside the horizon lead the batch in expiry order, soonest
+    // COMPANY-seo-expiring-soon: the rows inside the horizon lead the batch in expiry order, soonest
     // first, deduplicated against the demand-ranked candidates, which fill the remaining slots; uninventoried listed
     // companies fill any last slots. Expiry is not a tiebreak here: a copy about to lapse outranks a high-demand copy
     // refreshed ten minutes ago, because only the first one is about to disappear from the sitemap.

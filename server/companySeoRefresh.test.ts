@@ -250,7 +250,7 @@ describe("expired publications first and named in notes", () => {
   });
 });
 
-// COMPANY-seo-expiring-soon (owner, 2 Jan 2027): expiry first, demand second. A copy about to lapse is the only thing
+// COMPANY-seo-expiring-soon: expiry first, demand second. A copy about to lapse is the only thing
 // that matters at that moment, because the sitemap drops an expired row the moment it expires and the page stays gone
 // until the queue reaches it again. The order is expiry, then demand, then the oldest-first arrival order.
 describe("expiry first, demand second", () => {

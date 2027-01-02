@@ -1,4 +1,4 @@
-// SEO-refresh-capacity-guard (owner, 2 Jan 2027): capacity too small does not fail, it lapses quietly - a copy drops out
+// SEO-refresh-capacity-guard: capacity too small does not fail, it lapses quietly - a copy drops out
 // of the sitemap between two runs and nothing says why. A run whose due window implies a cycle longer than the copy
 // validity reports a job-level failure so the alarm fires, and still does its work. Kept in its own file so it does not
 // share a hunk with the ordering changes in companySeoRefresh.test.ts.

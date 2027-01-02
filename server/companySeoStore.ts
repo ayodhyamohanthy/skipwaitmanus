@@ -44,7 +44,7 @@ export interface CompanySeoRowAdapter {
    */
   scanRefreshExpired?(now: Date, limit: number): Promise<CompanySeoStoreRow[]>;
   /**
-   * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): publications whose expiry is at or before the bound, earliest expiry
+   * COMPANY-seo-expiring-soon: publications whose expiry is at or before the bound, earliest expiry
    * first. The bound is a horizon - now plus the refresher's lead - so a copy is renewed while it is still current.
    * Bounded by the caller so the read never becomes a table scan.
    */
@@ -74,7 +74,7 @@ export interface CompanySeoStore {
   /** COMPANY-seo-expired-named (#7913): lapsed publications (expiresAt <= nowMs), earliest expiry first, bounded. */
   listRefreshExpired?(limit: number, nowMs: number): Promise<string[]>;
   /**
-   * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): publications expiring at or before nowMs + horizonMs, soonest expiry
+   * COMPANY-seo-expiring-soon: publications expiring at or before nowMs + horizonMs, soonest expiry
    * first, with the expiry attached so the caller ranks by it. Includes already-lapsed rows, which come first.
    */
   listRefreshExpiring?(limit: number, nowMs: number, horizonMs: number): Promise<CompanySeoRefreshExpiring[]>;
@@ -232,7 +232,7 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
       });
     },
     /**
-     * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the lapsed rows and the ones about to lapse, soonest expiry first.
+     * COMPANY-seo-expiring-soon: the lapsed rows and the ones about to lapse, soonest expiry first.
      * #7913 retried a publication only once it had already gone - too late for the sitemap, which drops an expired row
      * the moment it expires - so the refresher could only restore a page, never keep it. This read gives it the row
      * before the deadline. Corrupt rows are skipped, never repaired; the order is expiry, then domain.
@@ -348,7 +348,7 @@ export function createMysqlCompanySeoStore(getDatabase: typeof getDb): CompanySe
       return (await database()).select(selection).from(table).where(lte(table.expiresAt, now))
         .orderBy(sql`${table.expiresAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
     },
-    // COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the expired scan with a horizon bound instead of the clock, so the
+    // COMPANY-seo-expiring-soon: the expired scan with a horizon bound instead of the clock, so the
     // refresher can renew a copy before it lapses. Same selection, same index, same ordering; NULL expiresAt (a reserved
     // row) never matches the predicate.
     async scanRefreshExpiring(before, limit) {
