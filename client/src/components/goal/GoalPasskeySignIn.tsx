@@ -3,9 +3,10 @@
 import { startAuthentication, startRegistration, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { GoalButton } from "@/components/goal/GoalButton";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { toast } from "sonner";
 import { trackSignupComplete } from "@/lib/journeyEvents";
 import { recordSavedPasskey, recordSuccessfulSignIn } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 
@@ -130,21 +131,32 @@ import { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
 export { usePlatformPasskeySupport } from "./usePlatformPasskeySupport";
 
 const OFFER_SEEN_KEY = "skipwait_passkey_offer_seen";
+const OFFER_TOAST_ID = "passkey-add-offer";
+const OFFER_RESULT_TOAST_ID = "passkey-add-offer-result";
+const OFFER_TITLE = "Sign in faster next time";
+const OFFER_DETAIL = "Save this device and sign in with your face, fingerprint or screen lock. Your other sign-in options keep working.";
+const OFFER_SAVED = "Passkey saved. Next time, sign in with your face, fingerprint or screen lock.";
 function readFlag(key: string): boolean { try { return Boolean(localStorage.getItem(key)); } catch { return true; } }
 function writeFlag(key: string) { try { localStorage.setItem(key, "true"); } catch { /* storage restricted */ } }
 
 /**
  * D-437 (3): the one-time offer for a signed-in seeker who has no passkey yet, whatever way they signed in
  * (Google, Microsoft, email link or password). Shown once per device; "Not now" or saving ends it.
+ *
+ * PASSKEY-offer-out-of-flow (owner, 28 Dec 2026): this used to be a 157px section in the page flow, mounted by the
+ * app shell, so it pushed everything under it down by 173px (157 plus its 16px margin) at 11.8 s - after the policy,
+ * availability and passkey-list reads answered. A prompt that arrives late must not move the page it arrives on, so it
+ * now uses the app's existing out-of-flow surface: a toast on the single sonner Toaster mounted in App.tsx, whose
+ * position and offsets GOAL_TOASTER_PROPS deliberately leaves untouched. It is dismissible, it never blocks the page,
+ * and it takes no focus. The seen flag is written only by an explicit "Not now" or by a saved passkey, so a swipe or
+ * the close button - the accidental dismissal - leaves the offer to return on the next visit. /signin's
+ * managed-passkeys section is the second route to the same capability, and it ignores this flag.
  */
 export function PasskeyAddOffer({ seeker }: { seeker: boolean }) {
-  const [seen] = useState(() => readFlag(OFFER_SEEN_KEY));
+  const [seen, setSeen] = useState(() => readFlag(OFFER_SEEN_KEY));
   // Cheapest checks first: no network call unless this device can use a passkey and has not answered the offer.
   const supported = usePlatformPasskeySupport(seeker && !seen);
   const availability = usePasskeyAvailability(supported === true);
-  const [state, setState] = useState<"idle" | "hidden" | "saved">("idle");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const credentials = useQuery({
     queryKey: ["passkey-offer-credentials"],
     enabled: supported === true && availability.enabled,
@@ -157,24 +169,33 @@ export function PasskeyAddOffer({ seeker }: { seeker: boolean }) {
       return Array.isArray(body.credentials) ? body.credentials.length : null;
     },
   }, availabilityClient());
-  if (!seeker || seen || supported !== true || !availability.enabled || credentials.data !== 0 || state === "hidden") return null;
-  if (state === "saved") return <p role="status" className="mb-4 rounded-[10px] border border-g-hairline p-4 text-g-meta text-g-ink">Passkey saved. Next time, sign in with your face, fingerprint or screen lock.</p>;
-  return (
-    <section aria-label="Sign in faster" className="mb-4 rounded-[10px] border border-g-hairline p-4">
-      <p className="text-g-small font-semibold text-g-ink">Sign in faster next time</p>
-      <p className="mt-1 text-[13px] leading-[1.5] text-g-ink-3">Save this device and sign in with your face, fingerprint or screen lock. Your other sign-in options keep working.</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <GoalButton type="button" variant="outline" busy={busy} busyLabel="Waiting for your device…" onClick={async () => {
-          setBusy(true); setError("");
-          const result = await addPasskeyOnThisDevice();
-          setBusy(false);
-          if (result.ok) { writeFlag(OFFER_SEEN_KEY); setState("saved"); } else setError(result.error);
-        }}>Save passkey</GoalButton>
-        <GoalButton type="button" variant="ghost" onClick={() => { writeFlag(OFFER_SEEN_KEY); setState("hidden"); }}>Not now</GoalButton>
-      </div>
-      {error && <p role="alert" className="mt-2 text-[13px] leading-[1.5] text-g-ink-3">{error}</p>}
-    </section>
-  );
+  const eligible = seeker && !seen && supported === true && availability.enabled && credentials.data === 0;
+  const save: () => Promise<void> = useCallback(async () => {
+    toast.dismiss(OFFER_TOAST_ID);
+    toast.loading("Waiting for your device…", { id: OFFER_RESULT_TOAST_ID });
+    const result = await addPasskeyOnThisDevice();
+    if (result.ok) {
+      writeFlag(OFFER_SEEN_KEY);
+      setSeen(true);
+      toast.success(OFFER_SAVED, { id: OFFER_RESULT_TOAST_ID, duration: 6000 });
+      return;
+    }
+    toast.error(result.error, { id: OFFER_RESULT_TOAST_ID, duration: 10000, action: { label: "Try again", onClick: () => { void save(); } } });
+  }, []);
+  useEffect(() => {
+    if (!eligible) return;
+    toast(OFFER_TITLE, {
+      id: OFFER_TOAST_ID,
+      description: OFFER_DETAIL,
+      duration: Infinity,
+      closeButton: true,
+      action: { label: "Save passkey", onClick: () => { void save(); } },
+      // The explicit answer ends it on this device. Anything else that closes the toast leaves the flag alone.
+      cancel: { label: "Not now", onClick: () => { writeFlag(OFFER_SEEN_KEY); setSeen(true); } },
+    });
+    return () => { toast.dismiss(OFFER_TOAST_ID); };
+  }, [eligible, save]);
+  return null;
 }
 
 async function authenticateWithPasskey(returnTo: string): Promise<{ signedIn: boolean; error?: string }> {
