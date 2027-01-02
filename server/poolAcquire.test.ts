@@ -28,7 +28,7 @@ describe("pool acquire timing", () => {
     // POOL-headroom-facts (30 Dec 2026): the wait now travels with the pool's own counters and the last server-side
     // read of the ceiling and the peak, so a slow acquire says whether the queue was the pool or the database.
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toMatch(/^\[slow-pool-acquire\] 200ms local_total=unknown local_free=unknown local_queued=unknown max_connections=\S+ threads_connected=\S+ max_used_connections=\S+ facts_age_ms=\S+$/);
+    expect(String(warn.mock.calls[0][0])).toMatch(/^\[slow-pool-acquire\] 200ms pid=\S+ uptime_ms=\S+ local_total=unknown local_free=unknown local_queued=unknown max_connections=\S+ threads_connected=\S+ max_used_connections=\S+ facts_age_ms=\S+$/);
   });
 
   it("says nothing for an acquire with no queued request of its own", () => {
@@ -46,7 +46,7 @@ describe("pool acquire timing", () => {
     watchPoolAcquire(pool, 0);
     pool.emit("enqueue");
     pool.emit("acquire");
-    expect(String(warn.mock.calls[0][0])).toMatch(/^\[slow-pool-acquire\] \d+ms local_total=10 local_free=0 local_queued=3 max_connections=151 threads_connected=41 max_used_connections=44 facts_age_ms=\d+$/);
+    expect(String(warn.mock.calls[0][0])).toMatch(/^\[slow-pool-acquire\] \d+ms pid=\d+ uptime_ms=\d+ local_total=10 local_free=0 local_queued=3 max_connections=151 threads_connected=41 max_used_connections=44 facts_age_ms=\d+$/);
     resetPoolFactsForTests();
   });
 
