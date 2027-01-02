@@ -50,7 +50,7 @@ export function decideDeployTarget({
   requestedState, requestedWhy = "", liveIsAncestorOfHead = false, headIsAncestorOfLive = false,
 } = {}) {
   if (requestedState !== undefined && requestedState !== null && requestedState !== "") {
-    return decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive });
+    return decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive, liveIsAncestorOfTarget });
   }
   const blocked = reason => ({ ship: false, blocked: true, reason, target: "", decision: `blocked: ${reason}` });
   const notice = reason => ({ ship: false, blocked: false, reason, target: target ?? "", decision: "nothing owed" });
@@ -71,7 +71,7 @@ export function decideDeployTarget({
 }
 
 /** The honour-or-refuse decision about the head this run was dispatched for (DEPLOY-honour-dispatched-head). */
-function decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive }) {
+function decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive, liveIsAncestorOfTarget }) {
   const blocked = reason => ({ ship: false, blocked: true, reason, target: "", decision: `blocked: ${reason}` });
   const notice = reason => ({ ship: false, blocked: false, reason, target: headSha, decision: "nothing owed" });
   if (!live || live === "unknown" || !FULL_SHA.test(live)) {
@@ -98,7 +98,27 @@ function decideRequestedHead({ live, target, headSha, requestedState, requestedW
   const newest = target && FULL_SHA.test(target) && target !== headSha
     ? `the newest journey-tested main commit is ${target}, and it is not shipped in its place (a run ships only the commit it was dispatched for); dispatch again once the head qualifies`
     : "no journey-tested commit could be named either; production stays where it is";
-  if (requestedState === "refused") return blocked(`the requested head ${headSha} cannot ship: ${why || "it did not qualify"}; ${newest}`);
+  if (requestedState === "refused") {
+    // DEPLOY-ship-newest-green (owner, 2 Jan 2027): this REVERSES DEPLOY-honour-dispatched-head's refusal to
+    // substitute, and the reversal is the owner's, made after the morning of 2 Jan when six consecutive main tips
+    // were superseded before their CI finished and nothing deployed for over an hour. A commit that passed CI and
+    // was then buried by two more merges is still a commit that passed; deploying it is strictly better than
+    // deploying nothing, and the alternative - refusing until a tip survives - makes the site's freshness a
+    // function of merge timing rather than of test results.
+    // Guarded so it can never ship blind: the head must have reached no verdict (that is what "refused" means
+    // here), a green main commit must be nameable and different from it, and production must be an ancestor of
+    // that commit, so nothing production carries is dropped. Both commits are named in the reason, which the
+    // workflow prints and puts in the run summary, because a silent substitution is how nobody can say what is
+    // live. The substitution is refused, not attempted, when any of the three does not hold.
+    const green = target && FULL_SHA.test(target) && target !== headSha ? target : null;
+    if (green && yes(liveIsAncestorOfTarget)) {
+      return {
+        ship: true, blocked: false, target: green, decision: "ship-substitute",
+        reason: `the requested head ${headSha} cannot ship (${why || "it reached no verdict"}), so this run ships ${green} instead - the newest main commit whose own CI concluded green - and production at ${live} is an ancestor of it, so nothing production carries is dropped`,
+      };
+    }
+    return blocked(`the requested head ${headSha} cannot ship: ${why || "it did not qualify"}; ${newest}`);
+  }
   return blocked(`the requested head ${headSha} has an unknown verdict "${requestedState}"; ${newest}`);
 }
 

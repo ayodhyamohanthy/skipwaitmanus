@@ -103,6 +103,36 @@ describe("the head a run was dispatched for is honoured or refused, never swappe
     expect(decision.reason).toContain("no journey-tested commit");
   });
 
+  // DEPLOY-ship-newest-green (owner, 2 Jan 2027): the reversal of the no-substitution rule, guarded three ways.
+  describe("shipping the newest green main commit in the requested head's place", () => {
+    it("ships the newest green commit when the requested head reached no verdict and production is behind it", () => {
+      const decision = honour({ requestedState: "refused", requestedWhy: "its own CI run 74 was cancelled", liveIsAncestorOfHead: true, liveIsAncestorOfTarget: true });
+      expect(decision).toMatchObject({ ship: true, blocked: false, target: TARGET, decision: "ship-substitute" });
+      // Both commits are named, so a substitution can never be silent.
+      expect(decision.reason).toContain(REQUESTED);
+      expect(decision.reason).toContain(TARGET);
+      expect(decision.reason).toContain("cancelled");
+      expect(decision.reason).toContain("nothing production carries is dropped");
+    });
+
+    it("refuses the substitution when production is not an ancestor of the green commit", () => {
+      const decision = honour({ requestedState: "refused", requestedWhy: "its own CI run 74 was cancelled", liveIsAncestorOfHead: true, liveIsAncestorOfTarget: false });
+      expect(decision).toMatchObject({ ship: false, blocked: true, target: "" });
+      expect(decision.reason).toContain(TARGET);
+    });
+
+    it("refuses when there is no green commit to ship, and says so", () => {
+      const decision = decideDeployTarget({ live: LIVE, target: "", tip: TIP, headSha: REQUESTED, requestedState: "refused", requestedWhy: "it has no CI run of its own", liveIsAncestorOfHead: true, liveIsAncestorOfTarget: true });
+      expect(decision).toMatchObject({ ship: false, blocked: true, target: "" });
+      expect(decision.reason).toContain("no journey-tested commit");
+    });
+
+    it("never substitutes a commit for itself", () => {
+      const decision = decideDeployTarget({ live: LIVE, target: REQUESTED, tip: TIP, headSha: REQUESTED, requestedState: "refused", requestedWhy: "x", liveIsAncestorOfHead: true, liveIsAncestorOfTarget: true });
+      expect(decision).toMatchObject({ ship: false, blocked: true });
+    });
+  });
+
   it("is a quiet no-op when production already runs the requested head", () => {
     const decision = decideDeployTarget({ live: REQUESTED, target: TARGET, headSha: REQUESTED, requestedState: "refused", requestedWhy: "x" });
     expect(decision).toMatchObject({ ship: false, blocked: false, decision: "nothing owed" });
