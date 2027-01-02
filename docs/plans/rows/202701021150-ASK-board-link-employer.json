@@ -1,0 +1,20 @@
+{
+  "id": "ASK-board-link-employer",
+  "title": "A Naukri job link is bound to Naukri as the employer on /ask (\"Get referred at Naukri.\", \"Only verified Naukri employees can see it\", \"Matches Naukri's careers site\") while the preview route answers unreachable / \"Choose the company that posted it.\": Ask.tsx:103-104 matches the hosted job-board host www.naukri.com to the directory company Naukri's naukri.com domain, ignoring HOSTED_JOB_PLATFORMS (shared/referralUrl.ts:133)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-board-link-employer.md",
+  "tier": 2,
+  "lane": "ask-board-link-employer",
+  "branch": "agent/queue/ask-board-link-employer",
+  "status": "todo",
+  "syncedTo": "D-4019",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/askHostedLink.test.tsx",
+    "docs/plans/ASK-board-link-employer.md",
+    "docs/plans/rows/202701021150-ASK-board-link-employer.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main 5ce7b94c9d212338f7858bdd9693181a08d1da22; live web and API 5b2cb6eabff9c4207d8f6b41eb8bf94524052576; signed-out Chromium at 1280x800 and 390x844. Evidence: /ask?jobUrl=<https://www.naukri.com/job-listings-software-engineer-infosys-bengaluru-123456> reads 'Get referred at Naukri.', 'Only verified Naukri employees can see it', 'Request now goes to Naukri employees as they join' and 'Matches Naukri's careers site' at both widths, while POST /api/job-link/preview answers status unreachable, employerConfidence unreachable, reason 'We couldn't read this link', recoveryAction 'Choose the company that posted it.'; GET /api/companies/naukri returns domains [naukri.com]; GET /api/companies (899) has Naukri as the only company whose domain is on HOSTED_JOB_PLATFORMS; /explore and /jobs search of the link both land on the same /ask page. Code: client/src/pages/Ask.tsx:90-108 (direct match :103-104 before the safe-preview branch), client/src/pages/explore/jobLinkPrefill.ts:56-63,102, shared/referralUrl.ts:133, linkCompanyResolve.ts:17,70, useAskComposer.tsx:1153 companySlug: company.slug. Not covered by any of the 64 open rows, decisions or open PRs. Packet docs/plans/ASK-board-link-employer.md; owns Ask.tsx and askHostedLink.test.tsx for the fix and red-first tests (a hosted job-board host never matches a directory company locally; its company comes only from a safe preview)."
+}
