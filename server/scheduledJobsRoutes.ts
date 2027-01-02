@@ -137,9 +137,9 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
       capture(new Error("Scheduled jobs tick rejected: missing, invalid or stale token"), { path: JOBS_TICK_PATH });
       return res.status(401).json({ error: "Unauthorized" });
     }
-    // P0-jobs-sweeps-overdue: the Worker's :30 trigger asks for scope=sweeps (the two heavy search sweeps);
-    // the hourly trigger asks for scope=main (every other job). No scope (an older Worker during a deploy)
-    // runs every job, as before.
+    // P0-jobs-sweeps-overdue / BUG-8241: the Worker's :30 trigger asks for scope=sweeps (the two heavy search sweeps
+    // and company-seo-refresh); the hourly trigger asks for scope=main (every other job). No scope (an older Worker
+    // during a deploy) runs every job, as before.
     const rawScope = req.query[JOBS_TICK_SCOPE_QUERY];
     if (rawScope !== undefined && (typeof rawScope !== "string" || !(JOBS_TICK_SCOPES as readonly string[]).includes(rawScope))) {
       return res.status(400).json({ error: "Unknown tick scope" });

@@ -1429,6 +1429,40 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  // ASK-held-email (0199, D-060, D-047): one pending-action email per waiting request held for credit.
+  { table: "coverageHeldEmailOutbox", createSql: `CREATE TABLE IF NOT EXISTS coverageHeldEmailOutbox (
+  id INT NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  recipientUserId INT NOT NULL,
+  status ENUM('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'pending',
+  attemptCount INT UNSIGNED NOT NULL DEFAULT 0,
+  leaseOwner VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  leaseExpiresAt DATETIME(3) NULL,
+  nextAttemptAt DATETIME(3) NOT NULL,
+  sentAt DATETIME(3) NULL,
+  providerMessageId VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  failureCode VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  createdAt DATETIME(3) NOT NULL,
+  updatedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY coverage_held_email_outbox_request_uq (requestId),
+  KEY coverage_held_email_outbox_recipient_idx (recipientUserId, createdAt),
+  KEY coverage_held_email_outbox_claim_idx (status, nextAttemptAt, leaseExpiresAt),
+  CONSTRAINT coverage_held_email_outbox_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT coverage_held_email_outbox_recipient_fk FOREIGN KEY (recipientUserId)
+    REFERENCES users (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT coverage_held_email_outbox_request_ck CHECK (requestId > 0),
+  CONSTRAINT coverage_held_email_outbox_recipient_ck CHECK (recipientUserId > 0),
+  CONSTRAINT coverage_held_email_outbox_lease_ck CHECK (
+    (status = _utf8mb4'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL)
+    OR (status <> _utf8mb4'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)
+  ),
+  CONSTRAINT coverage_held_email_outbox_sent_ck CHECK (
+    (status = _utf8mb4'sent' AND sentAt IS NOT NULL)
+    OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
   // FLYWHEEL-supply-migration (0141, D-473): supply reward grants; read-only readiness metadata.
   { table: "supplyRewardGrants", createSql: `CREATE TABLE IF NOT EXISTS supplyRewardGrants (
   id INT NOT NULL AUTO_INCREMENT,
@@ -2183,6 +2217,20 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "askReconfirmEmailOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
   { table: "askReconfirmEmailOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   { table: "askReconfirmEmailOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  // ASK-held-email (0199, D-060, D-047).
+  { table: "coverageHeldEmailOutbox", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "coverageHeldEmailOutbox", column: "requestId", definition: "INT NOT NULL" },
+  { table: "coverageHeldEmailOutbox", column: "recipientUserId", definition: "INT NOT NULL" },
+  { table: "coverageHeldEmailOutbox", column: "status", definition: "ENUM('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'pending'" },
+  { table: "coverageHeldEmailOutbox", column: "attemptCount", definition: "INT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "coverageHeldEmailOutbox", column: "leaseOwner", definition: "VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "coverageHeldEmailOutbox", column: "leaseExpiresAt", definition: "DATETIME(3) NULL" },
+  { table: "coverageHeldEmailOutbox", column: "nextAttemptAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "coverageHeldEmailOutbox", column: "sentAt", definition: "DATETIME(3) NULL" },
+  { table: "coverageHeldEmailOutbox", column: "providerMessageId", definition: "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "coverageHeldEmailOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "coverageHeldEmailOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "coverageHeldEmailOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
   // FLYWHEEL-supply-migration (0141, D-473).
   { table: "supplyRewardGrants", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
   { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", definition: "INT NOT NULL" },
@@ -2526,6 +2574,11 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_request_uq", columns: "`requestId`" },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_recipient_idx", columns: "`recipientUserId`,`createdAt`", nonUnique: true },
   { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
+  // ASK-held-email (0199, D-060, D-047).
+  { table: "coverageHeldEmailOutbox", name: "PRIMARY", columns: "`id`" },
+  { table: "coverageHeldEmailOutbox", name: "coverage_held_email_outbox_request_uq", columns: "`requestId`" },
+  { table: "coverageHeldEmailOutbox", name: "coverage_held_email_outbox_recipient_idx", columns: "`recipientUserId`,`createdAt`", nonUnique: true },
+  { table: "coverageHeldEmailOutbox", name: "coverage_held_email_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
   // FLYWHEEL-supply-migration (0141, D-473).
   { table: "supplyRewardGrants", name: "PRIMARY", columns: "`id`" },
   { table: "supplyRewardGrants", name: "supply_reward_company_uq", columns: "`inviterCanonicalPersonId`,`companyKey`" },
@@ -2713,6 +2766,9 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
   { table: "askReconfirmEmailOutbox", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
   { table: "askReconfirmEmailOutbox", column: "recipientUserId", referencedTable: "users", referencedColumn: "id" },
+  // ASK-held-email (0199, D-060, D-047).
+  { table: "coverageHeldEmailOutbox", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "coverageHeldEmailOutbox", column: "recipientUserId", referencedTable: "users", referencedColumn: "id" },
   // FLYWHEEL-supply-migration (0141, D-473): cascading parent deletes match existing account/request deletion.
   { table: "supplyRewardGrants", column: "inviterCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "supplyRewardGrants", column: "inviterUserId", referencedTable: "users", referencedColumn: "id" },

@@ -35,6 +35,11 @@ WORKER_NAME=skipwaitmanus
 WRANGLER=${WRANGLER:-npx --no-install wrangler}
 # How long the new version may take to answer its own sha before we give up on it and leave the old one live.
 WARM_TIMEOUT_SECONDS=${WARM_TIMEOUT_SECONDS:-1800}
+# DEPLOY-incident-8218 (incident #8218): wrangler's container roll-out on the full-deploy path can answer
+# APPLICATION_NOT_FOUND right after the partial config edit (an API error while the deployment is updated).
+# That exact failure is retried a bounded number of times; any other wrangler failure fails the run once.
+DEPLOY_ROLLOUT_ATTEMPTS=${DEPLOY_ROLLOUT_ATTEMPTS:-3}
+DEPLOY_ROLLOUT_RETRY_SECONDS=${DEPLOY_ROLLOUT_RETRY_SECONDS:-15}
 
 . "$(dirname "$0")/poll-cloudflare-readiness.sh"
 
@@ -277,7 +282,33 @@ deploy_full_path(){
   # --containers-rollout immediate: the gate below checks the new container's own sha, so the container has to be the
   # one answering when the poll runs. `deploy` also applies the routes and crons that a version rollout leaves alone,
   # which is why no separate triggers step runs on this path.
-  $WRANGLER deploy --secrets-file "$secrets_file" --containers-rollout immediate
+  #
+  # DEPLOY-incident-8218 (incident #8218, run 53263914351): after the config edit wrangler's roll-out call can throw
+  # APPLICATION_NOT_FOUND for `skipwaitmanus-api` while the deployment is still being updated - a transient API
+  # answer, not a bad image. Retry that exact failure a bounded number of times. Every other wrangler failure is
+  # the run's own and exits once with wrangler's status; when the attempts are spent, say what failed and what
+  # production still answers, and claim no rollback (a versions rollout cannot move a container image).
+  local attempt=1 log status
+  while :; do
+    log="$secrets_dir/full-deploy-attempt${attempt}.log"
+    set +e
+    $WRANGLER deploy --secrets-file "$secrets_file" --containers-rollout immediate 2>&1 | tee "$log"
+    status=${PIPESTATUS[0]}
+    set -e
+    if (( status == 0 )); then break; fi
+    if ! grep -q 'Error rolling out application "skipwaitmanus-api":' "$log" || ! grep -q 'APPLICATION_NOT_FOUND' "$log"; then
+      exit "$status"
+    fi
+    if (( attempt < DEPLOY_ROLLOUT_ATTEMPTS )); then
+      echo "::warning::wrangler deploy attempt ${attempt} of ${DEPLOY_ROLLOUT_ATTEMPTS} failed rolling out skipwaitmanus-api (APPLICATION_NOT_FOUND); retrying in ${DEPLOY_ROLLOUT_RETRY_SECONDS}s"
+      attempt=$(( attempt + 1 ))
+      sleep "$DEPLOY_ROLLOUT_RETRY_SECONDS"
+      continue
+    fi
+    read_live_readiness
+    echo "::error::wrangler deploy failed rolling out skipwaitmanus-api after ${attempt} attempt(s): Error rolling out application \"skipwaitmanus-api\": APPLICATION_NOT_FOUND; no rollback was issued because a versions rollout cannot move a container image; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}"
+    exit "$status"
+  done
   new=$(serving_version_id)
   echo "full deploy done; production now serves version ${new:-unknown}"
 }

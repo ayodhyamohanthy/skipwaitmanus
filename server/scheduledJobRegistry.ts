@@ -11,6 +11,7 @@ import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
+import { createCoverageHeldEmailJob } from "./coverageHeldEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -271,13 +272,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
-    // COMPANY_SEO_ENABLED is false.
+    // COMPANY_SEO_ENABLED is false. BUG-8241 (2 Jan 2027): runs on the :30 sweeps tick inside a 5-minute wall-clock
+    // budget, so a slow run neither sits ahead of the remaining main-tick jobs nor gets cut at the Worker's limit.
     name: "company-seo-refresh",
-    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each inside a 5-minute budget: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
-    // SEO-company-capacity (1 Jan 2027): the batch now covers the whole directory inside one validity window, so a run
-    // in which every item hits its 12 s deadline takes 180/2 x 12 s = 18 minutes. The lease has to outlast that or a
-    // slow run is declared abandoned and its work is thrown away.
+    // SEO-company-capacity (1 Jan 2027): the batch covers the whole directory inside one validity window. The lease
+    // outlasts the run's own 5-minute budget plus in-flight items, so a slow-but-bounded run is never declared
+    // abandoned and its work is never thrown away.
     leaseMs: 25 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
   },
@@ -351,6 +353,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createReferrerRequestEmailJob(),
+  },
+  {
+    // ASK-held-email (D-060, D-047): the pending-action email for a waiting request held for credit. One email
+    // per request; the D-060 one-a-day cap is shared with the ask-reconfirm and pre-accept question outboxes.
+    name: "coverage-held-email",
+    description: "Emails a seeker once when their waiting referral request is held for credit because an employee can see it now and they have no credit; one email per request, D-060 daily cap",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createCoverageHeldEmailJob(),
   },
   {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
