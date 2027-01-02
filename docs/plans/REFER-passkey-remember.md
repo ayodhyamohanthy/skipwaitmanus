@@ -52,3 +52,7 @@ On origin/main `cf56a27785`: clear storage, render the goal referrer sign-in for
 
 - `server/_core/passkeyReferrer.ts:335`; `client/src/pages/goal/sign-in/referrerPasskeyCeremony.ts:13-17,54-61`; `client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx:17-42,56-59`; `client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:41-44,56,98,102,114`; `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:42-43,58,98,103`; `client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:51-52`; `client/src/pages/goal/sign-in/GoalEmailLinkConfirm.tsx:33`; `client/src/pages/goal/sign-in/referrerWorkEmailHandoff.ts:10-19`; `client/src/lib/rememberedSignInEmail.ts:11-33`; `client/src/pages/goal/sign-in/passwordOfferPolicy.ts:30-35`; `client/src/pages/goal/referrer/GoalReferrer.tsx:49-54,462-466,548-553`.
 - D-408, D-494, D-495, D-990, D-064, D-153, D-437, D-434, D-200, D-085, D-515; sibling rows REFER-password and REFER-email-link-handoff; REFER-passkey-verify (done, PR #8011).
+
+## Status
+
+- REFER-passkey-remember: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0656 — 2027-01-02 — branch agent/queue/refer-passkey-remember.
