@@ -46,3 +46,4 @@ The released commit `1df2aea7d1…` (live web and API at 1 Jan 2027 21:30–21:3
 ## Status
 
 - REL-light2: registered by CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows) on `docs/ceo-review-rel-light2-20270102`. `todo`, no build yet.
+- REL-light2: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0eaa — 2027-01-02 — branch agent/queue/rel-light2.
