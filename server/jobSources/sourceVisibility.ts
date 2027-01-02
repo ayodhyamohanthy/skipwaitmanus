@@ -18,7 +18,10 @@
 //     A row past its own clock is `overdue`, and the job fails rather than notes it.
 import { companyJobSources } from "../../drizzle/schema";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
-import { getDb } from "../db";
+// The pool is reached lazily, for the same reason server/_core/seekerEmailCode.ts reaches its lookup that way: a
+// module-level import of ../db puts the whole connection module into the graph of every test that imports this file,
+// and passingFailureAttempt.test.ts imports this file for classifySourceVisibility alone.
+import type { getDb } from "../db";
 import { captureServerError } from "../sentry";
 import { JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { refusedSourceHost } from "./sourceAdmission";
@@ -208,6 +211,8 @@ export function describeSourceVisibility(entry: SourceVisibilityEntry, nowMs: nu
 
 export type SourceVisibilityDeps = {
   listRows?: () => Promise<SourceVisibilityRow[]>;
+  /** INJECT-db (2 Jan 2027): the pool is a parameter, so a test hands over its own getter instead of mocking ../db. */
+  getDb?: typeof getDb;
   now?: () => number;
 };
 
@@ -220,7 +225,7 @@ export type SourceVisibilityDeps = {
 export function createSourceVisibilityJob(deps: SourceVisibilityDeps = {}) {
   const nowFn = deps.now ?? (() => Date.now());
   const listRows = deps.listRows ?? (async (): Promise<SourceVisibilityRow[]> => {
-    const db = await getDb();
+    const db = await (deps.getDb ?? (async () => (await import("../db")).getDb()))();
     if (!db) throw new Error("database unavailable");
     const rows = await db.select({
       id: companyJobSources.id, companyId: companyJobSources.companyId,

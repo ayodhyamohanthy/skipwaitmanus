@@ -6,7 +6,8 @@ import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
   classifyDevicePromptSurface,
-  oneTapFitsViewport,
+  isPhoneViewport,
+  oneTapPromptAllowed,
   ONE_TAP_MIN_VIEWPORT_WIDTH,
   type DevicePromptIntent,
   type DevicePromptSurface,
@@ -259,6 +260,11 @@ type GoogleOneTapOptions = {
   notify?: (message: string) => void;
   /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
   viewportWidth?: number;
+  viewportHeight?: number;
+  /** ONE-TAP-phone-tap-first: a coarse pointer, which a sideways phone has and a short desktop window does not. */
+  coarsePointer?: boolean;
+  /** ONE-TAP-phone-tap-first: the visitor asked to sign in, so a phone may show the prompt. */
+  signInIntent?: boolean;
 };
 
 export const ONE_TAP_FAILED_FALLBACK = "Google sign-in didn't finish. Try again or use another way to sign in.";
@@ -276,10 +282,14 @@ function internalRedirect(value: unknown): string | null {
 
 async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions = {}): Promise<void> {
   // ONE-TAP-narrow-phone (23 Dec 2026): a 240px provider iframe on a 320 or 360 phone covers the hero input and
-  // the create-account link, so the prompt is not asked for where it cannot sit. Checked before the ceremony
-  // request, so a narrow phone makes no network call for a prompt that would never be usable.
+  // the create-account link, so the prompt is not asked for where it cannot sit. ONE-TAP-phone-tap-first
+  // (2 Jan 2027, owner): on a phone the prompt also waits for the visitor to tap Sign in, so the search field is
+  // never covered; desktop keeps the automatic prompt. Both are checked before the ceremony request, so a phone
+  // arrival makes no network call for a prompt that would never be usable.
   const viewportWidth = options.viewportWidth ?? (typeof window === "undefined" ? ONE_TAP_MIN_VIEWPORT_WIDTH : window.innerWidth);
-  if (!oneTapFitsViewport(viewportWidth)) return;
+  const viewportHeight = options.viewportHeight ?? (typeof window === "undefined" ? 0 : window.innerHeight);
+  const coarsePointer = options.coarsePointer ?? hasCoarsePointer();
+  if (!oneTapPromptAllowed(viewportWidth, viewportHeight, options.signInIntent === true, coarsePointer)) return;
   const clientId = (options.googleClientId ?? ((import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID as string | undefined) ?? "")).trim();
   if (!clientId) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
@@ -381,6 +391,11 @@ export type DeviceAutoPromptRunInput = {
   notify?: (message: string) => void;
   /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
   viewportWidth?: number;
+  viewportHeight?: number;
+  /** ONE-TAP-phone-tap-first: a coarse pointer, which a sideways phone has and a short desktop window does not. */
+  coarsePointer?: boolean;
+  /** ONE-TAP-phone-tap-first: the visitor asked to sign in (a tap on Sign in, or the sign-in page itself). */
+  signInIntent?: boolean;
 };
 
 /** Pure orchestration: policy, one reservation, then one provider. Returns what it did. */
@@ -395,9 +410,20 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   if (!input.authLoaded || input.signedIn || surface === "quiet") return "quiet";
   const state = storage.read(now());
   if (!canAttemptDeviceAutoPrompt({ enabled: true, authLoaded: input.authLoaded, signedIn: input.signedIn, surface, state, now: now() })) return "skipped";
+  const viewportWidth = input.viewportWidth ?? (typeof window === "undefined" ? ONE_TAP_MIN_VIEWPORT_WIDTH : window.innerWidth);
+  const viewportHeight = input.viewportHeight ?? (typeof window === "undefined" ? 0 : window.innerHeight);
+  const signInIntent = input.signInIntent === true;
+  const coarsePointer = input.coarsePointer ?? hasCoarsePointer();
+  const googleAllowed = oneTapPromptAllowed(viewportWidth, viewportHeight, signInIntent, coarsePointer);
+  const supported = (input.passkeySupported ?? browserSupportsWebAuthn)();
+  const passkeyHint = supported && (input.passkeyHint ?? hasPasskeyHint)();
+  // ONE-TAP-phone-tap-first (2 Jan 2027, owner): on a phone the Google prompt waits for a Sign in tap, so a phone
+  // arrival asks for nothing and spends nothing - the visit stays unused, and the tap later in the same visit can
+  // still start it. The browser's own saved-passkey UI is unchanged: it cannot cover the search field.
+  if (!googleAllowed && !passkeyHint) return "skipped";
   const enabled = await (input.enabled ?? availabilityEnabled)();
   if (!enabled) return "skipped";
-  if (!storage.reserveAttempt({ enabled: true, authLoaded: input.authLoaded, signedIn: input.signedIn, surface, now: now() })) return "skipped";
+  const reserve = () => storage.reserveAttempt({ enabled: true, authLoaded: input.authLoaded, signedIn: input.signedIn, surface, now: now() });
   const returnTo = devicePromptReturnTo(input.pathname, input.search, origin);
   const runPasskey = input.runPasskey ?? ((destination, store, clock) => attemptConditionalPasskey(destination, store, clock));
   if (surface === "referrer") {
@@ -405,24 +431,52 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
     // and it uses the referrer-only passkey routes.
     if (!REFERRER_PASSKEY_SIGNIN_ENABLED) return "attempted";
     const runReferrer = input.runPasskey ?? ((destination, store, clock) => attemptConditionalPasskey(destination, store, clock, "referrer"));
+    if (!reserve()) return "skipped";
     void runReferrer(returnTo, storage, now).catch(() => {});
     return "attempted";
   }
-  const supported = (input.passkeySupported ?? browserSupportsWebAuthn)();
-  if (supported && (input.passkeyHint ?? hasPasskeyHint)() && await waitForEligibleEmailField(input.emailFieldWaitMs)) {
+  if (passkeyHint && await waitForEligibleEmailField(input.emailFieldWaitMs)) {
     // The page already offers the saved passkey in its email field; a second request would race it.
     if (pageOffersPasskeyAutofill()) return "attempted";
     // Conditional UI stays open until the person picks a saved passkey; it must not block other sign-in paths.
     // A cancellation is not an explicit close of a prompt, so it never starts the 14-day quiet.
+    if (!reserve()) return "skipped";
     void runPasskey(returnTo, storage, now).catch(() => {});
     return "attempted";
   }
+  if (!googleAllowed) return "skipped";
   // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
   if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
+  if (!reserve()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
-    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify, viewportWidth: input.viewportWidth,
+    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify,
+    viewportWidth, viewportHeight, coarsePointer, signInIntent,
   });
   return "attempted";
+}
+
+/** ONE-TAP-phone-tap-first: the controls a visitor taps to ask to sign in (the landing hero's Sign in link). */
+export const SIGN_IN_ENTRY_SELECTOR = 'a[href^="/sign-in"], a[href^="/signin"], [data-sign-in-entry]';
+
+/** A page that is itself the result of asking to sign in. */
+export function isSignInPath(pathname: string): boolean {
+  return pathname === "/sign-in" || pathname === "/signin" || pathname.startsWith("/sign-in/");
+}
+
+/**
+ * ONE-TAP-phone-tap-first: a coarse pointer is what separates a sideways phone from a short desktop window. Read the
+ * same way this app already reads viewport queries (GoalSignInPage's PHONE_QUERY): matchMedia, optional, with a
+ * harmless default when the platform has no matchMedia at all.
+ */
+export const COARSE_POINTER_QUERY = "(pointer: coarse)";
+
+export function hasCoarsePointer(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(COARSE_POINTER_QUERY).matches : false;
+}
+
+function liveViewport(): { width: number; height: number } {
+  if (typeof window === "undefined") return { width: ONE_TAP_MIN_VIEWPORT_WIDTH, height: 0 };
+  return { width: window.innerWidth, height: window.innerHeight };
 }
 
 /** Mounted once inside the app's auth provider; renders nothing and never covers a signed-in person. */
@@ -430,17 +484,36 @@ export function DeviceAutoPrompt({ authLoaded, signedIn }: { authLoaded: boolean
   useEffect(() => {
     if (!authLoaded || signedIn) return;
     let cancelled = false;
+    const attempt = (signInIntent: boolean) => {
+      if (cancelled) return;
+      void maybeRunDeviceAutoPrompt({
+        authLoaded, signedIn,
+        pathname: window.location.pathname,
+        search: window.location.search,
+        activeIntent: readActiveIntent(),
+        requestInProgress: requestInProgress(),
+        origin: window.location.origin,
+        now: Date.now(),
+        signInIntent,
+      });
+    };
     // The role switch on /sign-in updates the live intent attribute first; give it a tick.
-    const timer = window.setTimeout(() => { if (!cancelled) void maybeRunDeviceAutoPrompt({
-      authLoaded, signedIn,
-      pathname: window.location.pathname,
-      search: window.location.search,
-      activeIntent: readActiveIntent(),
-      requestInProgress: requestInProgress(),
-      origin: window.location.origin,
-      now: Date.now(),
-    }); }, 200);
-    return () => { cancelled = true; clearTimeout(timer); };
+    const timer = window.setTimeout(() => attempt(isSignInPath(window.location.pathname)), 200);
+    // ONE-TAP-phone-tap-first (2 Jan 2027, owner): on a phone the prompt waits for the visitor to tap Sign in, so
+    // the tap is what arms it. The tap navigates, and the prompt is asked for once the sign-in page is the page.
+    const { width, height } = liveViewport();
+    const armed = isPhoneViewport(width, height);
+    const onTap = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(SIGN_IN_ENTRY_SELECTOR)) return;
+      window.setTimeout(() => attempt(true), 250);
+    };
+    if (armed) document.addEventListener("click", onTap, true);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (armed) document.removeEventListener("click", onTap, true);
+    };
   }, [authLoaded, signedIn]);
   return null;
 }

@@ -11,9 +11,8 @@
  * not produce itself.
  */
 import { z } from "zod";
-import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
+import { ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
-import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { COOKIE_COPY_EN } from "./cookieCopy";
 
@@ -47,9 +46,8 @@ export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
  * Facts only: no number, rival or outcome the product does not itself produce.
  */
 export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
-/** MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): the verified-card condition the /pricing category summary carries while the production mirror requires it. */
-const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
-export const PRICING_CATEGORY_SUMMARY = `skipwait.me is a job referral platform; referral requests come with a free monthly allowance${VERIFIED_CARD}, and paid plans add more.`;
+/** FIRST-REQUEST-FREE (2 Jan 2027, owner): the category summary states the free first request rather than the old carded allowance. */
+export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; your first referral request is free, no card, and paid plans add more.";
 
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
@@ -349,6 +347,38 @@ export const GLOBAL_LANDING = {
     { id: "wait", label: "Requests may wait", line: "If no verified employee at that company has joined yet, your request waits, and you can withdraw it any time." },
     { id: "noPromise", label: "Not guaranteed", line: "Employees choose whether to refer. A request is not a guaranteed referral." },
   ],
+  /**
+   * LANDING-after-you-ask (owner, 2 Jan 2027): three reviews in seven minutes asked the same three things the page
+   * never answered - how a referrer is verified, how long it takes, and what happens after a request is sent - plus
+   * which markets and roles are covered, what it costs, and where the privacy page is. Every sentence states what the
+   * product does today; none promises a reply time, an outcome or a matching process, because there is none. The
+   * verification line says what the check does not prove, which is the part a seeker cannot get anywhere else.
+   * The cost line is the existing money copy, not a new sentence.
+   */
+  afterH2: "What happens after you ask.",
+  afterSteps: [
+    "Your request goes to verified employees at that company. Nobody else can open it.",
+    "They read the role and your note. Your name and résumé stay hidden until one accepts.",
+    "An employee accepts or passes. A pass leaves it open for the other verified employees there.",
+    "An accept opens a private conversation, and they refer you through their company's own process.",
+  ],
+  afterWaiting: "If nobody at that company has verified yet, the request waits without spending anything, and it goes to one when they join. You can withdraw it any time.",
+  /** Owner, 2 Jan 2027: "Explore before signing in" is not the same as telling someone here that they can look at
+   * real openings without an account - the sentence that answers "I would not register before seeing value". */
+  afterBrowse: "Look before you commit: company pages and their open roles are open to anyone, no account needed.",
+  afterVerifyLabel: "How we verify a referrer",
+  afterVerify: "A referrer signs in with a six-digit code sent to a work address at that company's domain; personal inboxes are refused. That proves the work address, not a job title, a team or seniority.",
+  afterTimingLabel: "How long it takes",
+  afterTiming: "There is no matching queue: you pick the company and the role. A request reaches a verified employee there when one exists, and not every company has one yet.",
+  afterWhereLabel: "Where it works",
+  afterWhere: "Roles come from the companies' own career systems, so coverage is uneven: a few companies have a verified employee today and most do not. A request at the rest waits, and it goes to one when they join.",
+  afterCostLabel: "What it costs",
+  afterCost: ASK_COST_SENTENCE,
+  afterLinks: [
+    { href: "/pricing", label: "Plans and pricing" },
+    { href: "/privacy", label: "Privacy" },
+    { href: "/suggest-company", label: "Suggest a company" },
+  ],
 } as const;
 
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
@@ -447,6 +477,20 @@ export type LandingGlobalContent = {
   storyPass: string;
   rulesLabel: string;
   rules: readonly LandingRule[];
+  /** LANDING-after-you-ask: the section under the story band that answers what happens after a request is sent. */
+  afterH2: string;
+  afterSteps: readonly string[];
+  afterWaiting: string;
+  afterBrowse: string;
+  afterVerifyLabel: string;
+  afterVerify: string;
+  afterTimingLabel: string;
+  afterTiming: string;
+  afterWhereLabel: string;
+  afterWhere: string;
+  afterCostLabel: string;
+  afterCost: string;
+  afterLinks: readonly { href: string; label: string }[];
 };
 
 export type LandingContent = {

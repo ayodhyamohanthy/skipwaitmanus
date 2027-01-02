@@ -253,6 +253,8 @@ export function createGroupPlanSendDbStore(db: GroupPlanDb, options: GroupPlanSe
           selectedCompany: { name: company.name, domains: [...company.domains] },
           personalPitch: input.personalPitch, attachmentIds: [...input.attachmentIds],
           idempotencyKey: input.idempotencyKey, expectedCost: input.expectedCost,
+          // GROUP-plan send (2 Jan 2027): the buyer's prepaid seat pays, so the candidate's own card is not the funder.
+          fundedByPrepaidSeat: true,
         });
         return { ok: true, prepared };
       } catch (error) {

@@ -46,3 +46,28 @@ Create a free Google Cloud OAuth web client ID for One Tap with authorised origi
 - AUTH-device-auto-prompt-release: switched on — Claude Code agent — 2026-12-17 — D-538 (owner: turn on what is built); proved the client ID live first (the live Pages bundle `/assets/index-B-tRIUr-.js` on https://skipwait.me bakes `5631685241-pcdph6cvnbdgft7bkn8rti3fo67cruld.apps.googleusercontent.com` into the One Tap coordinator), set `DEVICE_AUTO_PROMPT_ENABLED = true` in `shared/deviceAutoPrompt.ts`, and gave the API container the same public audience as the `VITE_GOOGLE_ONE_TAP_CLIENT_ID` wrangler var (it reached the server through no other path, so `/api/auth/one-tap/ceremony` would have answered 503); "ships off" tests became "ships on" with the `enabled: false` rollback path kept, plus a config pin on the wrangler audience; 20 focused vitest files (564 passed, 3 skipped, including the login-rule pins) and `pnpm check` passed. The owner's iPhone Face ID / Android fingerprint check, live captures and the 24 h Sentry watch follow the deploy; rollback is the switch back to false.
 - AUTH-device-auto-prompt-release: done — f0417fb85 — DeepSeek V4.1 Flash · 0f24 — 2026-12-17 — takeover of Claude Code agent under D-538: merged origin/main through `7c263a314` (clean, including the e2e 0145 deploy-owned-table fix), added main's D-538 own entries, and supplied the Gauge/Agent evidence links ten-gate requires; scope-check 13/13 owned, `pnpm check`, design-token/migration-lint/deploy-trigger audits and focused suites green (194 node + 31 jsdom on Node 22); full local vitest 21002 passed with 3 pre-existing macOS env script failures; required CI on the merged head follows, live 1280/390 captures, Sentry watch and the owner's iPhone Face ID / Android fingerprint check follow the deploy (D-538); rollback is `DEVICE_AUTO_PROMPT_ENABLED = false`.
 - TECH-one-tap-sign-in-fix: done — DeepSeek V4.1 Flash · 94aa — 2026-12-17 — branch `agent/claude/one-tap-sign-in-fix` (merged head `7394bd48b`): keeps main's #2918 real WorkOS email→identities exact GoogleOAuth lookup; an existing-account conflict answers 409 with an internal `/api/auth/workos/sign-in?provider=google&login_hint=<email>&returnTo=<safe>` continuation; every client failure path now shows why (ceremony, script load, initialize, verify, network) and follows `redirectTo` conflicts; cookie-consent dialogs no longer count as a request in progress; `itp_support: true` lets Safari show the prompt; the 14-day quiet starts only on an explicit dismissed moment (never a skipped moment, a returned credential or a passkey cancel); includes TECH-one-tap-provider-code (closed Sentry `stage`/`upstream` on each 503). Focused suites 290 tests and `pnpm check` pass; required CI, 1280/390 captures, live check and owner device checks follow the merge (unverified here).
+
+## ONE-TAP-phone-tap-first (2 Jan 2027, owner): on a phone the prompt waits for the Sign in tap
+
+The owner chose the recommended option on 2 Jan 2027 at 16:21 IST, after the phone prompt was reported covering the
+search field: **on a phone the Google One Tap prompt no longer appears on its own; it waits until the visitor taps
+Sign in, so the hero search field is never covered. Desktop keeps the automatic prompt.** The decision file is
+`docs/decisions/D-PENDING-one-tap-phone-tap-first.md` (id assigned at land).
+
+What it changes in this packet's build:
+
+- **A phone** is the width this app already calls a phone, `(max-width: 640px)`, or a viewport 500px or shorter
+  (a phone turned sideways): `isPhoneViewport` in `shared/deviceAutoPrompt.ts`. `oneTapPromptAllowed` is the one
+  place the rule is applied.
+- **On a phone a signed-out arrival asks Google for nothing** - no availability call, no ceremony nonce, no script,
+  no prompt - and spends no visit, so the tap later in the same visit can still start it. The tap on a Sign in control
+  arms the prompt, and it starts on the page that tap opens; a direct load of `/sign-in` counts as the tap.
+- **Desktop (641px and wider, taller than 500px) is unchanged**, including once per visit and the 14-day quiet.
+- **The 23 Dec floor stands**: below 390px no prompt is asked for, tap or no tap.
+- **The saved-passkey path is unchanged**: conditional WebAuthn on an eligible email field is the browser's own UI and
+  cannot cover the search field.
+
+Proof in the same change: `shared/deviceAutoPrompt.test.ts` and `client/src/components/auth/deviceAutoPrompt.test.tsx`
+(the policy, the coordinator, and the mounted component starting on the tap rather than on arrival) and
+`e2e/device-auto-prompt.e2e.ts` (a 390px first paint with the search field visible and no Google script, nonce or
+prompt, then the tap and the prompt on the sign-in page). The owner's real-device check from this packet is unchanged.
