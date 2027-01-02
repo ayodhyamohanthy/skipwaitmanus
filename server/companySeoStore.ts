@@ -246,7 +246,9 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         // mapped onto the horizon shape with the clock as their expiry, so the lapsed publications still lead the batch
         // and every caller keeps one code path.
         if (!adapter.scanRefreshExpiring) {
-          if (!adapter.scanRefreshExpired) return [];
+          // With no expired scan either there is nothing this store can answer with, and an empty list would read as "no
+          // publication is expiring" when the truth is "this adapter cannot say". The caller must see the difference.
+          if (!adapter.scanRefreshExpired) throw new CompanySeoStoreUnavailableError();
           const lapsed = await adapter.scanRefreshExpired(new Date(nowMs), limit);
           if (lapsed.length > limit) throw new CompanySeoStoreUnavailableError();
           const seenLapsed = new Set<string>(), lapsedOut: CompanySeoRefreshExpiring[] = [];
