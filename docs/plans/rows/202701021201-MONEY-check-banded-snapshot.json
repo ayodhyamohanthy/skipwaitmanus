@@ -1,0 +1,22 @@
+{
+  "id": "MONEY-check-banded-snapshot",
+  "title": "Banded daily money reconciliation mixes balance and ledger snapshots: a concurrent atomic purchase produces a false mismatch; use one repeatable-read read-only snapshot and keep genuine findings",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-banded-snapshot.md",
+  "tier": 2,
+  "lane": "money-check-banded-snapshot",
+  "branch": "agent/queue/money-check-banded-snapshot",
+  "status": "todo",
+  "syncedTo": "D-3305000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "dependsOn": [
+    "MONEY-check-invite-rewards"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.banded.test.ts",
+    "docs/plans/MONEY-check-banded-snapshot.md",
+    "docs/plans/rows/202701021201-MONEY-check-banded-snapshot.json"
+  ],
+  "note": "CEO review D-085/D-515, money/funnel focus, GPT-6 · 0fb8, 2 Jan 2027; source 2cd45e47db5bce0e17fdcc94a96e6d9a82025340. Actual function transpiled in memory with deterministic mocked SELECT schedule: stable-before 0/0 gives zero findings; coherent atomic purchase immediately after balance capture leaves stored 1/1 but emits one banded_purchased_balance_mismatch from captured 0 vs ledger 1; stable-after 1/1 gives zero. --expect-clean assertion fails. No production occurrence or loss inferred. Reads server/dailyMoneyCheck.ts:1041-1131 are independent; purchase writer server/bandedGrants.ts:294-316 runs through db.ts:7481,7512-7522 transaction adapter. Employer/supply checks already use repeatable-read read-only snapshots. Complete coverage: 2168 row JSON files, 922 decisions, 1504 root packets and 189 complete open-PR file lists; only #8221 and #3588 touch module and neither repairs banded snapshot reads. Depends on MONEY-check-invite-rewards (#8221) to avoid its current ownership; compatible with distinct refund-bucket registration #8284. Build red-first per packet; preserve arithmetic, paging, limits, true mismatches, alert failure path and read-only behavior. No money movement, provider calls, balance write, schema, price, legal or identity change. Implementation needs a separate picker assignment."
+}
