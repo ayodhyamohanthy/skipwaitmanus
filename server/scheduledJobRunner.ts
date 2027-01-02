@@ -79,7 +79,14 @@ export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunn
     if (!row) throw new Error(`jobRuns reported a duplicate ${job.name} window ${windowKey} but has no row for it`);
     if (row.status === "succeeded") return skipped("already_ran");
     if (row.status === "running" && row.leaseExpiresAt.getTime() > nowMs) return skipped("leased");
-    if (row.attempt >= JOB_RUN_MAX_ATTEMPTS) return skipped("attempts_exhausted");
+    if (row.attempt >= JOB_RUN_MAX_ATTEMPTS) {
+      // OPS-jobs-exhaustion (2 Jan 2027): exhaustion used to skip silently, and a window that can never run
+      // again is work that stops arriving with nothing in the error stream to say so. Record it where a person
+      // will see it, with the attempt count and the window key, so the next reader does not have to deduce it
+      // from ageing data.
+      deps.capture?.(new Error(`Scheduled job ${job.name} exhausted ${JOB_RUN_MAX_ATTEMPTS} attempts in window ${windowKey}`), { job: job.name, windowKey, attempt: row.attempt });
+      return skipped("attempts_exhausted");
+    }
     if (!(await deps.store.takeOver(row.id, row.attempt, claim))) return skipped("leased");
     attempt = row.attempt + 1;
   }
