@@ -2133,6 +2133,29 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer continuity routes and the truthful acting sentence in both files (D-443, AGENT-ACT-referrer-continuity)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own referral continuity record and an owned continuity operation through the grant surface (any live grant; the same strict `continuityStateSchema` and `continuityOperationResponseSchema` the person's own `/api/account/referrer-continuity` routes read: personal login status, employment state, company identity and initials, employment version, whether employment can be changed and the accepted and referred history, never an email, credential or proof; read-only; linking a personal login, changing employment, recording a gap and cancelling stay in the person's own signed-in session)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-continuity"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/thank-yous`, `/referrer-continuity`, `/referrer-continuity/operations/<id>`, `/wall-link`");
+      expect(line).toContain("The referrer continuity routes cover the grant owner's own referral continuity record");
+      expect(line).toContain("`GET /api/agent/v1/referrer-continuity` returns the grant owner's own continuity state");
+      expect(line).toContain("`GET /api/agent/v1/referrer-continuity/operations/<id>` returns the grant owner's own continuity operation");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("continuityStateSchema");
+      expect(line).toContain("continuityOperationResponseSchema");
+      expect(line).toContain("404 `not_available`");
+      expect(line).toContain("404 when the agent switch or `REFERRER_CONTINUITY_ENABLED` is off");
+      expect(line).toContain("503 `continuityUnavailable`");
+      expect(line).toContain("linking a personal login, changing employment, recording a gap and cancelling stay in the person's own signed-in session");
+      expect(line).toContain("the audit log records only the outcome, never an email, company, proof or operation detail");
+    }
+  });
+
   it("documents the agent referrer thank-you wall route and the truthful acting sentence in both files (D-443, D-410000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2908,6 +2931,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The impact-card routes cover",
       "The referrer Slack webhook routes cover",
       "The referrer-record routes cover",
+      "The referrer continuity routes cover",
       "The referrer bonus-tracker routes cover",
       "The referrer thank-you wall routes cover",
       "The request evidence route covers",

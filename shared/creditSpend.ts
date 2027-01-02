@@ -69,6 +69,9 @@ export function usedInCycle(rows: readonly LedgerAmountRow[]): number {
 export function bucketOfLedgerRow(kind: string, source: string | null): CreditBucket | null {
   for (const bucket of CREDIT_BUCKETS) if (BUCKET_SOURCES[bucket] === source) return bucket;
   if (source === null && ["purchase", "admin_adjustment", "company_coverage_reward", "personal_referral_reward", "invite_reward_granted"].includes(kind)) return "purchased";
+  // MONEY-check-invite-rewards: an action-gated invite reward and an admin token-recovery grant add to
+  // wallet.balance (the purchased bucket) under their own audit source, and spend from purchased.
+  if ((kind === "invite_reward_granted" && source === "action_gated_reward") || (kind === "admin_adjustment" && source === "admin_recovery")) return "purchased";
   if (kind === "promo_grant" || kind === "promo_spend") return "promo";
   return null;
 }
