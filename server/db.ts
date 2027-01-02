@@ -5284,9 +5284,11 @@ export async function getReferralFlowHealth() {
   const [requests, funnelTransitions, referrerProfiles, instrumentationCounts, domainIntegrity, codeEvents, activationRequests, activationTransitions, activationAuthEvents, activationDraftSaves, activationRequestViews, sandboxUsers, companyDomainRows, funnelVisitRows] = await Promise.all([
     db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(...notSandbox)),
     // D-637: claimed and decided counts come from the durable transition history, not referrerId or
-    // the current status. The builder ignores ids outside the non-sandbox request list.
-    db.selectDistinct({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action })
-      .from(referralTransitionEvents).where(inArray(referralTransitionEvents.action, [...FLOW_HEALTH_TRANSITION_ACTIONS])),
+    // the current status. BUG-8387: preserve each actor's scope so excluded activity never counts
+    // as a market referrer action, including when another actor emitted the same request/action.
+    db.selectDistinct({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, actorUserId: referralTransitionEvents.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(referralTransitionEvents).leftJoin(users, eq(users.id, referralTransitionEvents.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+      .where(inArray(referralTransitionEvents.action, [...FLOW_HEALTH_TRANSITION_ACTIONS])),
     db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
     // D-1406: exact 30-day aggregate counts, not a sample of the newest 1,000 activity rows.

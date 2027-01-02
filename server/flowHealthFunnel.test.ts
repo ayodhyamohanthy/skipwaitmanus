@@ -2,7 +2,7 @@
 // decisions from the durable request history, not the row's current shape. Counts only: no
 // person, email or request text enters or leaves this module.
 import { describe, expect, it } from "vitest";
-import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS, type FlowHealthFunnelRequest } from "./flowHealthFunnel";
+import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS, type FlowHealthFunnelRequest, type FlowHealthFunnelTransition } from "./flowHealthFunnel";
 
 const request = (id: number, status: string, referrerId: number | null, waitingForCoverage = false) => ({ id, status, referrerId, waitingForCoverage });
 const transition = (referralRequestId: number, action: string) => ({ referralRequestId, action });
@@ -138,6 +138,92 @@ describe("flow health referral funnel (D-637)", () => {
 
   it("returns zeros for an empty request list", () => {
     expect(buildFlowHealthFunnel([], [transition(1, "approve")])).toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+  });
+});
+
+describe("flow health referral funnel referrer-actor scope (BUG-8387)", () => {
+  const operatorDomains = ["skipwait.me", "reviewer.skipwait.me"];
+  const actorTransition = (action: string, overrides: Partial<FlowHealthFunnelTransition> = {}): FlowHealthFunnelTransition => ({
+    referralRequestId: 1, action, actorUserId: 20, role: "user",
+    userSuspended: false, personSuspended: false, email: "employee@acme.com", ...overrides,
+  });
+  const excludedActors = [
+    { label: "an admin account", fields: { role: "admin" } },
+    { label: "a suspended user", fields: { userSuspended: true } },
+    { label: "a suspended canonical person", fields: { personSuspended: true } },
+    { label: "an operator-domain account", fields: { email: "ops@skipwait.me" } },
+    { label: "a mixed-case operator subdomain account", fields: { email: "qa@Careers.SkipWait.ME" } },
+  ];
+  const actions = ["claim", "approve", "review", "pass", "decline"] as const;
+
+  describe.each(excludedActors)("$label", ({ fields }) => {
+    it.each(actions)("excludes its %s transition without excluding the real request", action => {
+      expect(buildFlowHealthFunnel([request(1, "pending", null, true)], [actorTransition(action, fields)], operatorDomains))
+        .toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+    });
+
+    it.each(["approved", "declined", "intro_made", "interview", "offer"])(
+      "does not revive an excluded decision through the current %s status", status => {
+        expect(buildFlowHealthFunnel([request(1, status, 20)], [actorTransition("approve", fields)], operatorDomains))
+          .toMatchObject({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0 });
+      },
+    );
+  });
+
+  it.each(actions)("preserves an ordinary employee's %s transition", action => {
+    expect(buildFlowHealthFunnel([request(1, "pending", null)], [actorTransition(action)], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: action === "claim" ? 0 : 1 });
+  });
+
+  it.each(actions)("preserves actor-less legacy %s transitions", action => {
+    expect(buildFlowHealthFunnel([request(1, "pending", null)], [transition(1, action)], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: action === "claim" ? 0 : 1 });
+  });
+
+  it("preserves a null actor even when its left-joined scope fields are null", () => {
+    const event = actorTransition("pass", { actorUserId: null, role: null, userSuspended: null, personSuspended: null, email: null });
+    expect(buildFlowHealthFunnel([request(1, "pending", null)], [event], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+  });
+
+  it.each(["approved", "declined", "intro_made", "interview", "offer"])("preserves history-free legacy %s status", status => {
+    expect(buildFlowHealthFunnel([request(1, status, 20)], [], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+  });
+
+  it("preserves a legacy approved status when an excluded claim is the only surviving history", () => {
+    expect(buildFlowHealthFunnel([request(1, "approved", 20)], [actorTransition("claim", { role: "admin" })], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+  });
+
+  it("keeps an ordinary claim when every recorded decision is excluded", () => {
+    expect(buildFlowHealthFunnel([request(1, "approved", 20)], [actorTransition("claim"), actorTransition("approve", { role: "admin" })], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 0 });
+  });
+
+  it.each(["review", "pass", "decline"])("does not restore an excluded %s decision through legacy status after release", action => {
+    expect(buildFlowHealthFunnel([request(1, "declined", null)], [actorTransition("claim"), actorTransition(action, { role: "admin" }), transition(1, "step_back")], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 0 });
+  });
+
+  it("counts mixed ordinary and excluded duplicate decisions once", () => {
+    const events = [
+      actorTransition("claim", { role: "admin" }),
+      actorTransition("pass", { personSuspended: true }),
+      actorTransition("pass"), actorTransition("pass"),
+    ];
+    expect(buildFlowHealthFunnel([request(1, "pending", null)], events, operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+  });
+
+  it.each(["claim_lapse", "step_back", "referred_lapse"])("keeps %s closes out of legacy decision fallback even when the claim is excluded", action => {
+    expect(buildFlowHealthFunnel([request(1, "declined", null)], [actorTransition("claim", { role: "admin" }), transition(1, action)], operatorDomains))
+      .toMatchObject({ requestsClaimed: 0, decisionsRecorded: 0 });
+  });
+
+  it("does not erase a real decision after an excluded release actor", () => {
+    expect(buildFlowHealthFunnel([request(1, "declined", null)], [actorTransition("approve"), actorTransition("step_back", { role: "admin" })], operatorDomains))
+      .toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
   });
 });
 
