@@ -87,6 +87,16 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
   // ONE-TAP-phone-tap-first: a phone is a coarse pointer, not a width. setViewportSize alone leaves a desktop
   // Chromium reporting (pointer: fine), which is why this test could pass or fail without ever testing a phone.
   const context = await newContext({ hasTouch: true, isMobile: true });
+  // The app decides "phone" from matchMedia("(pointer: coarse)"), and the emulation's answer to that query is not
+  // something to rely on - the run that added hasTouch still fetched Google's script on arrival, which means the page
+  // read a fine pointer. So the context also answers the query the app actually reads.
+  await context.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) =>
+      query.includes("pointer: coarse")
+        ? ({ matches: true, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } as MediaQueryList)
+        : real(query);
+  });
   await consentToEssentialCookies(context);
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);

@@ -470,12 +470,13 @@ describe("D-510 device prompt orchestration", () => {
     await new Promise(resolve => setTimeout(resolve, 400));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(initialize).not.toHaveBeenCalled();
-    // The tap: the hero's Sign in link is a real anchor to /sign-in.
-    const link = document.createElement("a");
-    link.href = "/sign-in";
-    link.textContent = "Sign in";
-    document.body.appendChild(link);
-    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    // The tap: the hero's Sign in link is a real anchor to /sign-in, so the tap navigates and the app mounts there.
+    // Simulating it that way matters. This test used to dispatch the click and wait for prompt, and it passed for
+    // months because the ARRIVAL attempt was calling prompt, not the tap - the assertion named the tap and measured
+    // the bug. With the arrival correctly silent, the click alone calls nothing (jsdom does not navigate), so the
+    // navigation is made explicit: pushState to /sign-in and render again, which is what a real tap causes.
+    window.history.pushState({}, "", "/sign-in");
+    render(<DeviceAutoPrompt authLoaded signedIn={false} />);
     await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
   });
