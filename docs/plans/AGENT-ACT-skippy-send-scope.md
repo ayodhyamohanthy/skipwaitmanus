@@ -71,4 +71,4 @@
 
 ## Status
 
-- AGENT-ACT-skippy-send-scope: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness — D-443 Act half and D-178/D-444 grant limits), 2 Jan 2027, origin/main `0b9666526940ddbb437549da95075b457abe1fb0`, decision D-4003, row file `docs/plans/rows/202701021200-AGENT-ACT-skippy-send-scope.json`. Built: not yet.
+- AGENT-ACT-skippy-send-scope: in progress — DeepSeek V4.1 Flash · ffdf — 2027-01-02 — branch agent/queue/agent-act-skippy-send-scope. Registered by CEO review (D-085, D-515 stand-in, agent readiness — D-443 Act half and D-178/D-444 grant limits), 2 Jan 2027, origin/main `0b9666526940ddbb437549da95075b457abe1fb0`, decision D-4003, row file `docs/plans/rows/202701021200-AGENT-ACT-skippy-send-scope.json`.
