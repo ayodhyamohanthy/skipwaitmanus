@@ -160,6 +160,58 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(f.calls).toContain(`/actions/workflows/ci.yml/runs?head_sha=${HEAD}&event=pull_request&per_page=10`);
   });
 
+  it("REL-light3: a single-parent squash commit with retired refs is a clean landing, not red", async () => {
+    const f = fixture();
+    // A GitHub squash (as PR #8007's d1ae9c4a58): one parent, head/review/heartbeat refs retired.
+    f.git.set(`rev-list --parents -n 1 ${WEB}`, `${WEB} ${HEAD}`);
+    const result = await f.read();
+    expect(result.lights[2]).toMatchObject({ label: "Landed cleanly", state: "green" });
+  });
+
+  it("REL-light3: a single-parent squash with a live branch or marker ref is still a dirty landing", async () => {
+    const f = fixture();
+    f.git.set(`rev-list --parents -n 1 ${WEB}`, `${WEB} ${HEAD}`);
+    f.tryGit.mockImplementation((...args: string[]) => args[0] === "for-each-ref" ? "refs/remotes/origin/agent/queue/test" : f.git.get(args.join(" ")) ?? null);
+    const result = await f.read();
+    expect(result.lights[2]).toMatchObject({ label: "Landed cleanly", state: "red" });
+  });
+
+  it("REL-light3: an unreadable parent read stays unknown, never green", async () => {
+    const f = fixture();
+    f.git.delete(`rev-list --parents -n 1 ${WEB}`);
+    const result = await f.read();
+    expect(result.lights[2]).toMatchObject({ label: "Landed cleanly", state: "unknown" });
+  });
+
+  it("REL-light3: a squash proven outside main is a dirty landing", async () => {
+    const f = fixture();
+    f.git.set(`rev-list --parents -n 1 ${WEB}`, `${WEB} ${HEAD}`);
+    f.git.delete(`merge-base --is-ancestor ${WEB} origin/main`);
+    f.git.set(`rev-list -1 origin/main..${WEB}`, WEB);
+    const result = await f.read();
+    expect(result.lights[2]).toMatchObject({ label: "Landed cleanly", state: "red" });
+    expect(f.tryGit).toHaveBeenCalledWith("rev-list", "-1", `origin/main..${WEB}`);
+  });
+
+  it("REL-light3: unreadable ancestry and membership keep a squash landing unknown", async () => {
+    const f = fixture();
+    f.git.set(`rev-list --parents -n 1 ${WEB}`, `${WEB} ${HEAD}`);
+    f.git.delete(`merge-base --is-ancestor ${WEB} origin/main`);
+    f.git.delete(`rev-list -1 origin/main..${WEB}`);
+    const result = await f.read();
+    expect(result.lights[2]).toMatchObject({ label: "Landed cleanly", state: "unknown" });
+    expect(f.tryGit).toHaveBeenCalledWith("rev-list", "-1", `origin/main..${WEB}`);
+  });
+
+  it.each([
+    ["root", WEB],
+    ["more than two parents", `${WEB} ${HEAD} ${OLD} ${API}`],
+  ])("REL-light3: a released commit with %s parentage is a dirty landing", async (_label, parents) => {
+    const f = fixture();
+    f.git.set(`rev-list --parents -n 1 ${WEB}`, parents);
+    expect((await f.read()).lights[2]).toMatchObject({ label: "Landed cleanly", state: "red" });
+  });
+
   it("REL-web-target-verify: expectedWeb is the release/web-target status on the newest successful Deploy Web run's head, not its head_sha", async () => {
     const f = fixture();
     f.data.set("/actions/workflows/deploy-pages.yml/runs?branch=main&per_page=100", { workflow_runs: [workflow(HEAD)] });
