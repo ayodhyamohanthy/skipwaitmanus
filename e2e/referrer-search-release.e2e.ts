@@ -359,7 +359,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       while (Date.now() < countDeadline) {
         entryText = await entry.innerText();
         if (entryText.includes(expectedCount)) break;
-        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed (aggregate: ${aggregateAnswers.join(", ") || "no response seen"}): ${entryText.replace(/\s+/g, " ").trim()}\nserver log tail:\n${server.output().split("\n").slice(-8).join("\n")}`);
+        if (entryText.includes(COUNT_UNAVAILABLE_COPY)) throw new Error(`the candidate count read failed (aggregate: ${aggregateAnswers.join(", ") || "no response seen"}): ${entryText.replace(/\s+/g, " ").trim()}\nserver log tail:\n${server.output().split("\n").slice(-60).join("\n")}`);
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       expect(entryText, "the entry prints the consented count").toContain(expectedCount);
