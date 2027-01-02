@@ -1,10 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cancelledRequestEvidence, isCancelledRequest, notePageTeardown, noteTabHidden, resetPageTeardownForTest } from "./cancelledRequest";
+import {
+  TEARDOWN_WINDOW_MS, cancelledRequestEvidence, isCancelledRequest, notePageTeardown, noteTabHidden,
+  resetPageTeardownForTest,
+} from "./cancelledRequest";
 
 const safariCancelled = () => new TypeError("Load failed");
 const chromeCancelled = () => new TypeError("Failed to fetch");
+
+/** A fixed clock, so "started before the teardown" is a number and not a race. */
+const T0 = 1_700_000_000_000;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -27,55 +33,72 @@ describe("isCancelledRequest", () => {
     expect(isCancelledRequest(new Error("timeout"))).toBe(false);
   });
 
-  it("accepts a rejection delivered in the task turn a teardown started", () => {
+  it("accepts a rejection that arrives inside the window after a teardown", () => {
     vi.useFakeTimers();
+    vi.setSystemTime(T0);
     notePageTeardown();
     expect(isCancelledRequest(safariCancelled())).toBe(true);
   });
 
-  it("accepts a rejection delivered one task turn after a teardown, which is when an unload delivers it", () => {
-    // The measured case: a document going away kills its fetches and their rejections arrive in the following
-    // turn. The same-turn rule rejected exactly this, which is why 8X and 68 kept reporting after it shipped.
+  it("accepts a rejection 60ms after a pagehide when the request started before it", () => {
+    // The measured shape: a document going away kills its in-flight fetches and their rejections arrive just after
+    // it - 2ms and 60ms in the events this rule was written for. The request had started first, so the unload is
+    // what killed it.
     vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    const requestStartedAt = T0 - 250;
     notePageTeardown();
-    vi.runOnlyPendingTimers();
-    expect(isCancelledRequest(safariCancelled())).toBe(true);
-    expect(cancelledRequestEvidence(chromeCancelled())).toBe("teardown");
+    vi.advanceTimersByTime(60);
+    expect(isCancelledRequest(safariCancelled(), requestStartedAt)).toBe(true);
+    expect(cancelledRequestEvidence(chromeCancelled(), requestStartedAt)).toBe("teardown");
   });
 
-  it("rejects a rejection delivered two task turns after a teardown: that is not the unload", () => {
+  it("reports a rejection when the request started AFTER the pagehide", () => {
+    // The hole the turn counter left: a request made after the teardown cannot have been cancelled by it, however
+    // soon it fails. It is a real failure and it must be sent.
     vi.useFakeTimers();
+    vi.setSystemTime(T0);
     notePageTeardown();
-    vi.runOnlyPendingTimers();
-    vi.runOnlyPendingTimers();
+    vi.advanceTimersByTime(60);
+    const requestStartedAt = T0 + 30;
+    expect(isCancelledRequest(safariCancelled(), requestStartedAt)).toBe(false);
+    expect(cancelledRequestEvidence(safariCancelled(), requestStartedAt)).toBe(null);
+  });
+
+  it("rejects a rejection that arrives after the window has closed", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    notePageTeardown();
+    vi.advanceTimersByTime(TEARDOWN_WINDOW_MS + 1);
+    expect(isCancelledRequest(safariCancelled(), T0 - 10)).toBe(false);
+    expect(cancelledRequestEvidence(safariCancelled(), T0 - 10)).toBe(null);
+  });
+
+  it("treats a hidden tab the same way inside its own window, and reports after it", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    noteTabHidden();
+    expect(isCancelledRequest(safariCancelled())).toBe(true);
+    vi.advanceTimersByTime(TEARDOWN_WINDOW_MS + 1);
     expect(isCancelledRequest(safariCancelled())).toBe(false);
     expect(cancelledRequestEvidence(safariCancelled())).toBe(null);
   });
 
-  it("treats a hidden tab as this turn only: a rejection one turn later still reports", () => {
-    // The hole in the unload window, pinned so it cannot come back. A hidden tab is alive and its timers are
-    // throttled, so "this turn and the next" would be minutes there and would suppress real failures. Hidden earns
-    // the same turn and nothing more.
+  it("lets a hide after an unload's window open a window of its own", () => {
     vi.useFakeTimers();
-    noteTabHidden();
-    expect(isCancelledRequest(safariCancelled())).toBe(true);
-    vi.runOnlyPendingTimers();
-    expect(isCancelledRequest(safariCancelled())).toBe(false);
-    expect(cancelledRequestEvidence(safariCancelled())).toBe(null);
-  });
-
-  it("does not let a hide shorten the window an unload already opened", () => {
-    vi.useFakeTimers();
+    vi.setSystemTime(T0);
     notePageTeardown();
+    vi.advanceTimersByTime(TEARDOWN_WINDOW_MS + 1);
+    expect(isCancelledRequest(safariCancelled())).toBe(false);
     noteTabHidden();
-    vi.runOnlyPendingTimers();
     expect(isCancelledRequest(safariCancelled())).toBe(true);
   });
 
   it("reports a rejection with no teardown and no AbortError however late it arrives", () => {
     // The test that matters most: a dead radio is not a cancellation. No teardown fired, so nothing suppresses.
     vi.useFakeTimers();
-    vi.runOnlyPendingTimers();
+    vi.setSystemTime(T0);
+    vi.advanceTimersByTime(60_000);
     expect(isCancelledRequest(chromeCancelled())).toBe(false);
     expect(cancelledRequestEvidence(chromeCancelled())).toBe(null);
   });
@@ -83,6 +106,7 @@ describe("isCancelledRequest", () => {
   it("names the branch that suppressed it, so the dashboard can count which one is doing the work", () => {
     expect(cancelledRequestEvidence(new DOMException("aborted", "AbortError"))).toBe("abort");
     vi.useFakeTimers();
+    vi.setSystemTime(T0);
     notePageTeardown();
     expect(cancelledRequestEvidence(safariCancelled())).toBe("teardown");
   });
@@ -99,19 +123,17 @@ describe("isCancelledRequest", () => {
   });
 
   it("never accepts a string or null on their own, which carry no evidence either way", () => {
-    // The rule is evidence of a cancellation, and a bare value is not evidence of one. Note the difference from the
-    // case above: WITH a teardown in this turn any rejection is cancelled, including a string, because the turn is the
-    // evidence and the value is not. This test is the without-evidence case, and it was the one failing before it was
-    // written this way - it noted a teardown first and then expected the value alone to be refused.
+    // The rule is evidence of a cancellation, and a bare value is not evidence of one.
     resetPageTeardownForTest();
     expect(isCancelledRequest(null)).toBe(false);
     expect(isCancelledRequest("Load failed")).toBe(false);
   });
 
-  it("accepts any rejection in a teardown turn, because the turn is the evidence and the value is not", () => {
+  it("accepts any rejection inside a teardown window, because the window is the evidence and the value is not", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
     notePageTeardown();
     expect(isCancelledRequest("Load failed")).toBe(true);
     expect(isCancelledRequest(null)).toBe(true);
-    // The real timer this schedules is cleared by afterEach's reset; no fake timers are needed here.
   });
 });

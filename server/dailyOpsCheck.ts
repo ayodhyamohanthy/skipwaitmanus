@@ -8,6 +8,7 @@ import type { FlowBaseline } from "../shared/flowBaseline";
 import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
 import { getReferralFlowBaseline, operatorDomains } from "./flowBaseline";
 import { formatSupplyReadingEmail } from "./flowBaselineEmail";
+import { formatWishDemandEmail, readWishDemandRanking, WISH_DEMAND_EMAIL_LIMIT } from "./wishDemandEmail";
 import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
@@ -39,6 +40,8 @@ export type DailyOpsCheckDeps = {
   jobsCoverage: (now: Date, weekAnchor: Date) => Promise<JobsCoverageReport>;
   /** D-064: the Monday supply reading, the same aggregate baseline /admin/flow-health shows. */
   flowBaseline: (now: Date) => Promise<FlowBaseline>;
+  /** D-064: the Monday wish-demand ranking, the same top-50 store /admin/flow-health shows. */
+  wishDemand: (limit: number) => Promise<unknown>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
 };
 
@@ -160,6 +163,7 @@ const defaultDeps: DailyOpsCheckDeps = {
   purgeCounts: readPurgeCounts,
   jobsCoverage: readJobsCoverage,
   flowBaseline: now => getReferralFlowBaseline(now.getTime()),
+  wishDemand: limit => readWishDemandRanking(limit),
   sendEmail: sendOpsEmail,
 };
 
@@ -194,6 +198,9 @@ export function createDailyOpsCheck(overrides: Partial<DailyOpsCheckDeps> = {}) 
       let baseline: FlowBaseline | undefined;
       try { baseline = await deps.flowBaseline(now); } catch { /* The email reports unavailable, never the underlying records/error. */ }
       text += `\n\n${formatSupplyReadingEmail(baseline)}`;
+      let wish: unknown;
+      try { wish = await deps.wishDemand(WISH_DEMAND_EMAIL_LIMIT); } catch { /* The email reports unavailable, never the underlying records/error. */ }
+      text += `\n\n${formatWishDemandEmail(wish)}`;
     }
     try {
       if (await deps.sendEmail({ ...email, text })) return { processed: 4, failed: 0 };

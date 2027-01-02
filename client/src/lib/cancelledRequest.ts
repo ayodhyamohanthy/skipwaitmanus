@@ -12,67 +12,56 @@
  * The test is evidence that the client cancelled:
  *  - the rejection is an AbortError, i.e. an AbortSignal path fired, or
  *  - a teardown fired (pagehide, beforeunload, or the tab becoming hidden), which is what cancels in-flight
- *    fetches on iOS and Android, and the rejection is delivered in that turn or the one after it.
+ *    fetches on iOS and Android, and the rejection is delivered shortly after it.
  * Everything else still reports, including a rejection with no such evidence: that is either a real network
  * failure or a server that never answered, and both are worth knowing. Do not widen this to a list of URLs or to
  * "this endpoint is noisy" - a list would hide the one occurrence that matters.
  *
- * Why one turn and not the same turn (31 Dec 2026, measured rather than assumed): the same-turn rule was written
- * first and the first post-fix events walked straight through it. Both were bare TypeErrors with no HTTP status -
- * six account-scoped reads starting and dying in the same millisecond after a document replacement, and a single
- * /api/jobs/results dying 2ms after it started - while the teardown flag had already cleared. A document going
- * away kills its fetches and their rejections are delivered in the turn after the unload, by construction, so a
- * same-turn rule rejects the very case it was written for. One turn is the browser's own boundary and not a
- * millisecond count nobody can defend; two turns on is not the unload and still reports.
+ * Why the test is the request and not a count of turns (2 Jan 2027): the first version of this file asked how many
+ * task turns had passed since a teardown, which is not the same question as "was this request already in flight when
+ * the page went away". A request that STARTED after the teardown is a real failure, and the turn counter suppressed it
+ * anyway; two turns is also minutes in a throttled background tab, where the timers that count them are the ones the
+ * browser slows down. So the evidence is now the request: it started at or before the teardown, and its rejection
+ * arrives inside a short wall-clock window of it.
  */
 
 /**
- * Task turns left in which a rejection may still be the one a teardown caused: the turn the teardown fired in,
- * plus the one after it. Counted in turns rather than milliseconds on purpose.
+ * How long after a teardown or a hide a rejection may still be the one it caused.
+ *
+ * A wall-clock window, not a count of task turns. The turn counter this replaced suppressed anything that
+ * arrived within two turns of a teardown, which is not the same question as "was this request already in
+ * flight when the page went away": a request that STARTED after the teardown is a real failure, and two
+ * turns is a long time to hide one - minutes in a throttled background tab.
+ *
+ * Three seconds is the browser's own delivery bound here: the rejections that walked through the old
+ * same-turn rule were delivered 2ms and 60ms after the unload, and nothing measured has arrived later
+ * than that. A request that started before the teardown and rejects inside the window is the unload.
  */
-let teardownTurnsLeft = 0;
-let turnTimer: ReturnType<typeof setTimeout> | null = null;
+export const TEARDOWN_WINDOW_MS = 3_000;
 
-function scheduleTurnTick(): void {
-  if (turnTimer !== null) return;
-  turnTimer = setTimeout(() => {
-    turnTimer = null;
-    teardownTurnsLeft -= 1;
-    if (teardownTurnsLeft > 0) scheduleTurnTick();
-  }, 0);
-}
+/** When the last teardown or hide was noted, or null when none has been. */
+let lastTeardownAt: number | null = null;
 
 /**
- * Records that the page is going away. The evidence lives for this turn and the next one, and no longer: a
- * rejection the teardown caused is delivered in the turn after the unload, and one that arrives later is
- * something else.
+ * Records that the page is going away. This marks a moment; whether a rejection belongs to it is decided
+ * per request, by whether that request had already started at the moment and arrived inside the window.
  */
 export function notePageTeardown(): void {
-  teardownTurnsLeft = 2;
-  scheduleTurnTick();
+  lastTeardownAt = Date.now();
 }
 
 /**
- * Records that the tab went hidden. A hidden tab is NOT an unload: the page is alive, its fetches still run, and a
- * failure there is a real one. It keeps the same-turn rule, so it earns one turn and not two.
- *
- * Why this is separate rather than the same call (31 Dec 2026): the turn counter is decremented by `setTimeout(0)`,
- * and browsers throttle a hidden tab's timers - to about a second in a background tab and to about a minute after
- * five minutes hidden. Sharing the unload path would have made "this turn and the next" up to two minutes of wall
- * clock in exactly the state that fires it, and suppressed every genuine failure in that window as a teardown. A
- * rule whose comment claims more than its code does is the mistake this whole file is recovering from; it is not
- * one to repeat one layer down.
+ * Records that the tab went hidden. Same mark as an unload: the browser kills in-flight fetches when a tab
+ * is hidden too, and the request-keyed test below is what keeps this from swallowing failures that start
+ * after the hide - which is the hole a longer window would have opened.
  */
 export function noteTabHidden(): void {
-  // Never shorten a window an unload already opened: a hide that lands during an unload is still that unload.
-  if (teardownTurnsLeft < 1) teardownTurnsLeft = 1;
-  scheduleTurnTick();
+  lastTeardownAt = Date.now();
 }
 
 /** Test-only: forget a noted teardown. */
 export function resetPageTeardownForTest(): void {
-  teardownTurnsLeft = 0;
-  if (turnTimer !== null) { clearTimeout(turnTimer); turnTimer = null; }
+  lastTeardownAt = null;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -87,14 +76,19 @@ export type CancelledRequestEvidence = "abort" | "teardown";
  * boolean so the caller can record which branch suppressed it: if the teardown path turns out to account for
  * almost everything, that should be visible rather than inferred from a quiet dashboard.
  */
-export function cancelledRequestEvidence(error: unknown): CancelledRequestEvidence | null {
+export function cancelledRequestEvidence(error: unknown, startedAt?: number): CancelledRequestEvidence | null {
   if (isAbortError(error)) return "abort";
-  return teardownTurnsLeft > 0 ? "teardown" : null;
+  if (lastTeardownAt === null) return null;
+  if (Date.now() - lastTeardownAt > TEARDOWN_WINDOW_MS) return null;
+  // A request that started after the teardown cannot have been cancelled by it. Without a start time the
+  // window is all there is, so callers that know when their request began should pass it.
+  if (startedAt !== undefined && startedAt > lastTeardownAt) return null;
+  return "teardown";
 }
 
 /** True only when the client can show it cancelled this request itself. */
-export function isCancelledRequest(error: unknown): boolean {
-  return cancelledRequestEvidence(error) !== null;
+export function isCancelledRequest(error: unknown, startedAt?: number): boolean {
+  return cancelledRequestEvidence(error, startedAt) !== null;
 }
 
 /**

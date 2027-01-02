@@ -34,6 +34,10 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
+    // e2e/devices/**/*.test.ts is NOT collected here (#8350 added it and left main red): a device-matrix test needs a
+    // BrowserStack slot and belongs to the device workflow, and collecting it put a file in the unit shards that the
+    // changed-test selector (scripts/ciChangedScriptTests.mjs, isVitestTestFile) has no pattern for - so the coverage
+    // guard saw a collected test nothing would ever select, and the pin on this list saw a string it did not expect.
     include: ["scripts/**/*.test.ts", "server/**/*.test.ts", "server/**/*.spec.ts", "shared/**/*.test.ts", "client/src/**/*.test.ts", "client/src/**/*.test.tsx"],
     // The suite runs in parallel and the client tests render whole pages with
     // several sequential awaits before first paint. The 5s default was tight
