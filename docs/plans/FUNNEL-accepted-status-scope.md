@@ -1,6 +1,6 @@
 # FUNNEL-accepted-status-scope
 
-Registration only, 2 January 2027. Tier 2, ROADMAP. [Decision](../decisions/D-PENDING-funnel-accepted-status-scope.md). Branch `agent/queue/funnel-accepted-status-scope`; no unfinished dependency. FUNNEL-ref-scope (#8146, `95ea793a9`) is already done.
+Registration only, 2 January 2027. Tier 2, ROADMAP. The matching decision is registered alongside this packet; its id is assigned at landing. Branch `agent/queue/funnel-accepted-status-scope`; no unfinished dependency. FUNNEL-ref-scope (#8146, `95ea793a9`) is already done.
 
 The owner reads Accepted in the D-054 activation funnel to judge how many real requests progress. An approval by an excluded actor must not reappear through the request's current status.
 

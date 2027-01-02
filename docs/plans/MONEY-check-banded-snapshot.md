@@ -1,6 +1,6 @@
 # MONEY-check-banded-snapshot
 
-Registration only, 2 January 2027. Tier 2, ROADMAP. [Decision](../decisions/D-PENDING-money-check-banded-snapshot.md). Branch `agent/queue/money-check-banded-snapshot`. Depends on `MONEY-check-invite-rewards` (#8221), which currently owns the same module.
+Registration only, 2 January 2027. Tier 2, ROADMAP. The matching decision is registered alongside this packet; its id is assigned at landing. Branch `agent/queue/money-check-banded-snapshot`. Depends on `MONEY-check-invite-rewards` (#8221), which currently owns the same module.
 
 The daily money check must compare one committed state. An atomic purchase between its balance and ledger reads must not look like lost referrals.
 
