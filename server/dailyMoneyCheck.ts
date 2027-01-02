@@ -2047,7 +2047,24 @@ export async function listInviteRewardFindings(_nowMs: number, limit: number): P
     grantsByPending.set(id, [...(grantsByPending.get(id) ?? []), grant]);
   }
   const pendingKey = (userId: number, role: string, tokenCount: number) => `${userId}|${role}|${tokenCount}`;
-  const pendingKeys = new Set(pending.map(row => pendingKey(row.userId, row.role, row.tokenCount)));
+  // One ledger row backs one promise, including when an inviter earns rewards from both tables.
+  const pendingByKey = new Map<string, { rows: typeof pending; used: number }>();
+  for (const row of pending) {
+    const key = pendingKey(row.userId, row.role, row.tokenCount);
+    const group = pendingByKey.get(key);
+    if (group) group.rows.push(row);
+    else pendingByKey.set(key, { rows: [row], used: 0 });
+  }
+  const matchedPendingIds = new Set<number>();
+  const consumePending = (userId: number, role: string, tokenCount: number) => {
+    const group = pendingByKey.get(pendingKey(userId, role, tokenCount));
+    if (!group || group.used >= group.rows.length) return false;
+    matchedPendingIds.add(group.rows[group.used]!.id);
+    group.used += 1;
+    return true;
+  };
+  // D-055 stopped promising the coverage joiner's referrer reward; historical rows stay optional.
+  const legacyReferrerKeys = new Set(coverageRewards.map(reward => pendingKey(reward.joinerUserId, "referrer", reward.tokenCount)));
 
   const duplicated = new Set<number>();
   for (const grant of grants) {
@@ -2103,10 +2120,10 @@ export async function listInviteRewardFindings(_nowMs: number, limit: number): P
     if (reward.tokenCount !== PERSONAL_REFERRAL_REWARD_TOKENS) {
       items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (inviter user #${reward.inviterUserId}, joiner user #${reward.joinerUserId}) has tokenCount ${reward.tokenCount}, expected ${PERSONAL_REFERRAL_REWARD_TOKENS}` });
     }
-    if (!pendingKeys.has(pendingKey(reward.inviterUserId, "job_seeker", reward.tokenCount))) {
+    if (!consumePending(reward.inviterUserId, "job_seeker", reward.tokenCount)) {
       items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (inviter user #${reward.inviterUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
     }
-    if (!pendingKeys.has(pendingKey(reward.joinerUserId, "job_seeker", reward.tokenCount))) {
+    if (!consumePending(reward.joinerUserId, "job_seeker", reward.tokenCount)) {
       items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (joiner user #${reward.joinerUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
     }
   }
@@ -2115,15 +2132,13 @@ export async function listInviteRewardFindings(_nowMs: number, limit: number): P
     if (reward.tokenCount !== COMPANY_COVERAGE_REWARD_TOKENS) {
       items.push({ at, text: `invite_reward_reward_unbacked: company coverage reward #${reward.id} (inviter user #${reward.inviterUserId}, joiner user #${reward.joinerUserId}) has tokenCount ${reward.tokenCount}, expected ${COMPANY_COVERAGE_REWARD_TOKENS}` });
     }
-    if (!pendingKeys.has(pendingKey(reward.inviterUserId, "job_seeker", reward.tokenCount))) {
+    if (!consumePending(reward.inviterUserId, "job_seeker", reward.tokenCount)) {
       items.push({ at, text: `invite_reward_reward_unbacked: company coverage reward #${reward.id} (inviter user #${reward.inviterUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
     }
   }
   for (const row of pending) {
-    const matched = personalRewards.some(reward => reward.tokenCount === row.tokenCount
-      && row.role === "job_seeker" && (reward.inviterUserId === row.userId || reward.joinerUserId === row.userId))
-      || coverageRewards.some(reward => reward.tokenCount === row.tokenCount
-        && ((row.role === "job_seeker" && reward.inviterUserId === row.userId) || (row.role === "referrer" && reward.joinerUserId === row.userId)));
+    const matched = matchedPendingIds.has(row.id)
+      || legacyReferrerKeys.has(pendingKey(row.userId, row.role, row.tokenCount));
     if (!matched) {
       items.push({ at: atOf(row.createdAt), text: `invite_reward_reward_unbacked: pending row #${row.id} (user #${row.userId}, ${row.role}, ${row.tokenCount} credit(s)) matches no reward row` });
     }
