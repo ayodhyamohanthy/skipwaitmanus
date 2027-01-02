@@ -290,6 +290,14 @@ jobs:
       # files stay out of it.
       - name: Typecheck the Worker entry
         run: pnpm check:worker
+      # TEST-typecheck (3 Jan 2027): no test file had ever been typechecked. tsconfig.json excludes **/*.test.ts, and a
+      # child config inherits exclude even when it sets its own include, so `pnpm check` above never put a test file in
+      # the program - proved with --listFiles, where a six-file project listed no test entry and exited 0. Test-file
+      # type errors were therefore invisible to CI, not just to a lane running a scoped check. tsconfig.tests.json
+      # overrides exclude and names the test globs; this is the read that makes "every test file is typechecked
+      # somewhere" true rather than assumed.
+      - name: Typecheck the test files
+        run: NODE_OPTIONS=--max-old-space-size=6144 pnpm check:tests
       # scripts/design-token-audit.mjs already existed and already failed, but no
       # workflow ever ran it: design-gate.yml only invokes `impeccable detect`
       # behind `|| true`. So three off-brand hexes sat in the client surface

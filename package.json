@@ -18,7 +18,8 @@
     "quality:gate": "pnpm check && pnpm vitest run --maxWorkers=1 && pnpm build",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "decisions:assign": "node scripts/decision-id-assign.mjs",
-    "decisions:check": "node scripts/decision-id-assign.mjs --check"
+    "decisions:check": "node scripts/decision-id-assign.mjs --check",
+    "check:tests": "tsc -p tsconfig.tests.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1113.0",

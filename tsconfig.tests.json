@@ -1,0 +1,28 @@
+{
+  // TEST-typecheck (3 Jan 2027): the base config excludes **/*.test.ts, and a child config inherits exclude even when
+  // it sets its own include - so `pnpm check` never put a single test file in a program, and test-file type errors
+  // were invisible to CI rather than merely to a lane running a scoped check (proved with --listFiles: a six-file
+  // project listed no test file and exited 0). This config overrides exclude and names the test globs, so every test
+  // file is typechecked somewhere. `pnpm check:tests` is the read; the typecheck job runs it.
+  "extends": "./tsconfig.json",
+  // TEST-typecheck-target (3 Jan 2027): tsconfig.json sets no target, so it compiles at the ES5 default, and the first
+  // run of `pnpm check:tests` reported 2,950 errors, of which 355 were TS2802 - a Set, Map, generator or regex
+  // iterator used in a test file. The tests do not run at ES5: vitest transpiles them with esbuild for the Node
+  // runtime the job runs on (Node 20), so the target here is ES2022, the version that runtime implements. This is a
+  // test-only program and the app's compile settings are untouched. The number is in this comment on purpose: without
+  // it, someone simplifies the config later and those 355 come back as a mystery.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "client/src/**/*.test.ts",
+    "client/src/**/*.test.tsx",
+    "shared/**/*.test.ts",
+    "server/**/*.test.ts",
+    "server/**/*.spec.ts",
+    "scripts/**/*.test.ts",
+    "e2e/devices/**/*.test.ts"
+  ],
+  "exclude": ["node_modules", "build", "dist"]
+}
