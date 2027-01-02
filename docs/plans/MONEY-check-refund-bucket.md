@@ -52,4 +52,4 @@ In `server/db.creditLedger.test.ts` a wallet with one `+10` `purchase`/`purchase
 
 ## Status
 
-- MONEY-check-refund-bucket: in progress — DeepSeek V4.1 Flash 1214 · 2d71 — 2027-01-02 — branch agent/queue/money-check-refund-bucket.
+- MONEY-check-refund-bucket: built — DeepSeek V4.1 Flash 1214 · 2d71 — 2027-01-02 — branch agent/queue/money-check-refund-bucket — auditLedgerWallets counts negative admin_adjustment payment_refund/payment_credit_revocation rows in the purchased bucket and bucketOfLedgerRow maps both to purchased; red-first server/db.creditLedger.test.ts 3 fail before and 25/25 pass after, adjacent money-check/credit-ledger suites 176/176, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; full vitest 39209 passed with only the known environment failures (macOS loopback bind, git hook/PATH script tests); required CI and live readback pending.
