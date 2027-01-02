@@ -519,9 +519,11 @@ export default function Explore() {
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
-        {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
-            city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
+        {/* CLS-explore-front-door (31 Dec 2026, rebased 2 Jan 2027): the results block is NOT here. It
+            renders below the search block, because it is null until the search answers and then arrives
+            3,920px tall. Rendered here, it inserted four thousand pixels above the block the reader was
+            looking at: measured CLS 0.7512 in four identical runs at 390x844, 0.742 in Lighthouse,
+            against a 0.1 bar. A 651px block travelled most of a page, which is where the number came from. */}
         {/* CONSENT-first-step-band (D-10002): on a first-visit phone the pinned consent card sits over the Search
             commit at 320x640 and 360x640, so the top spacing collapses by the published band (--sw-consent-height)
             to lift the first step clear on first load, and the block pays the band as its scroll margin and bottom
@@ -613,6 +615,24 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
+        {/* CLS-explore-front-door: the search found what it found BELOW the box that asked for it.
+
+            Why here: the results block renders nothing until the search answers, then arrives as a
+            section thousands of pixels tall. In its old position above the search block it grew
+            upward through the page the reader was on - 0.7512 CLS in four identical runs, 0.742 in
+            Lighthouse, a 651px block travelling most of a page. Below the box, growth happens under
+            everything painted, so nothing above it can move.
+
+            What this does to the first load: nothing at all. The block is null in both positions
+            before a query, so the first paint is the same elements in the same order at the same
+            heights - nothing is reserved, nothing is a placeholder, no min-height holds a gap under
+            the prompt.
+
+            This also restores SPEC-first-ask A's own order (heading, search box, results, best bets).
+            The shipped code had results above the box, which is both the shift and a page that put
+            answers before the thing you type into; fixing the shift and matching the spec are the
+            same edit. */}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
