@@ -49,6 +49,7 @@ import {
 } from "../drizzle/schema";
 import { issueModerationDecision } from "../server/appeals";
 import { getDb, setUserSuspended } from "../server/db";
+import { provisionReviewerAccount } from "../server/_core/reviewerLogin";
 import { NO_SHOW_REASON } from "../shared/noShowPolicy";
 
 export const SUSPENDED_REVIEWER_EMAIL = "suspended@reviewer.skipwait.me";
@@ -191,6 +192,12 @@ async function main(): Promise<void> {
   if (!db) throw new Error("Database unavailable");
   const log = (line: string) => process.stdout.write(`${line}\n`);
   if (args.has("--undo")) { await undoSeed(db, { log }); return; }
+  // The e2e server runs this against a throwaway container before any sign-in has happened, so the demo identity may not
+  // exist yet. Created through the route's own provisioning, which is the only way a suspended demo account is born.
+  if (args.has("--provision")) {
+    await provisionReviewerAccount("suspended", SUSPENDED_REVIEWER_EMAIL);
+    log(`Provisioned ${SUSPENDED_REVIEWER_EMAIL} through the reviewer sign-in path.`);
+  }
   if (!args.has("--apply")) {
     const plan = await resolveSeedPlan(db, new Date());
     log(`Dry run. Would seed against user ${plan.suspendedUserId} on request ${plan.requestId} (job ${plan.jobId}) with a call at ${plan.startsAt.toISOString()}.${plan.alreadySeeded ? " Already seeded." : ""}`);
