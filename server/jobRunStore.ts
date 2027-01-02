@@ -49,7 +49,13 @@ export type JobRunCompletion = {
 };
 
 export interface JobRunStore {
-  /** Inserts the window's row as running at attempt 1, or reports that the window already has a row. */
+  /**
+   * Inserts the window's row as running at attempt 1, or reports that the window already has a row.
+   *
+   * JOBS-tick-budget (2 Jan 2027): a first insert always records position null. A claim starts with nothing recorded;
+   * only complete() writes the position, from the cursor the job returned, so a resumable job resumes from the last
+   * position a run actually recorded and never from one a claim inherited.
+   */
   insertRunning(claim: JobRunClaim): Promise<"inserted" | "duplicate">;
   find(jobName: string, windowKey: string): Promise<JobRunRecord | undefined>;
   /** Takes over a failed or lease-expired row only if it is still at `fromAttempt`. */
