@@ -189,6 +189,12 @@ export function phenomHostAdmitted(host: string): boolean {
 // 200, so a throttled sweep on it is the site's answer to us and not a reader fault: the lane leaves it alone and
 // writes nothing, exactly as D-1099 records. Nvidia carries the same 429 history, so it is admitted to be read and not
 // promised to publish: a challenged sweep writes nothing.
+// browserstack measured again, 3 Jan 2027: it answered 200 with 20 postings at 00:40:19Z on 2 Jan - the read the company
+// page still serves, boardCoverage published 20 / resumesAt 20 - and then answered 429 `cf-mitigated: challenge` on the
+// very first request at 00:22 IST on 3 Jan, 332 ms, no retry and no second attempt. That is accenture's shape, not a
+// permanently refused host: it answers on some days and refuses on others. So it stays admitted and is left to the
+// 20-hour failing retry (JOB_CATALOG_FAILING_RETRY_MS), which is what recovered it on 2 Jan, and it is not moved to a
+// refusal list, where nothing would ever ask it again.
 // JOBS-workday-nvidia (owner, 25 Dec 2026): the fourth of the three lands with the walk fix, read the same way on 25 Dec
 //   nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite   total 2000 (its cap, so a floor, never a size), first
 //                                                          "Senior Data Engineer, Operational Excellence - EDA
