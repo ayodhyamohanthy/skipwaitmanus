@@ -60,25 +60,31 @@ concurrency:
 jobs:
   # BUG-8179: one BrowserStack parallel session is shared with the post-deploy journeys (live-qa-devices-live.yml) and
   # the manual lane (live-qa-devices.yml). The matrix yields to the journeys: it asks for the shared device-slot lease
-  # only when no journey run is using or about to use the slot, and a busy slot defers this matrix run (`deferred
-  # (slot busy)`, acquired=false, job success), never a device failure. A deferred run records no device/matrix status,
-  # so the next deploy evaluates the build again. See scripts/deviceSlotLease.mjs.
+  # and waits (bounded) while a journey run is using or about to use the slot.
+  #
+  # MATRIX-WAITS (2 Jan 2027, owner): it used to defer instead, ending as `deferred (slot busy)` with acquired=false and
+  # a successful lease job, which skipped the matrix job and left the whole run green. On 2 Jan 2027 nine matrix runs in
+  # a row were skipped that way, each indistinguishable from a matrix that ran and passed - nine false greens on the one
+  # job that would catch a device regression. Now the matrix waits up to 30 minutes for the slot and, if it never gets
+  # it, fails this job with the reason: a visible red is worth more than a silent green.
   device-slot-lease:
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
-    timeout-minutes: 10
+    # 30-minute wait plus the lease's own reads and writes, with room for a slow runner before its own bound bites.
+    timeout-minutes: 35
     outputs:
       acquired: ${{ steps.slot.outputs.acquired }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Try the shared BrowserStack device-slot lease (defer to the journeys)
+      - name: Wait for the shared BrowserStack device-slot lease, then fail if it never comes
         id: slot
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          DEVICE_SLOT_MATRIX_WAIT_MS: "1800000"
         run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority matrix
 
   matrix:
@@ -87,13 +93,14 @@ jobs:
     if: needs.device-slot-lease.outputs.acquired == 'true'
     # One session walks every route in the list, per device, and the long tail is sharded rather than lengthened.
     #
-    # MATRIX-BOUND (2 Jan 2027): this was 180, and on 2 Jan a matrix run hung and held the account's only parallel
-    # session for 45 minutes - which is every other device lane's iOS half, lost at connect with the provider's
-    # "HTTP 404 Invalid Command" rather than waiting. The plan allows one session (parallel_sessions_max_allowed=1)
-    # and refuses a second rather than queueing it, so a hung matrix is not a slow run, it is the whole device lane.
-    # A full matrix reads its route list in about fifteen minutes; 25 leaves room for a slow device and still ends
-    # long before the session's own tolerance, so a hang kills itself instead of owning the slot.
-    timeout-minutes: 25
+    # MATRIX-BOUND (2 Jan 2027, corrected 2 Jan 21:00 IST): this was 180, then 25, and 25 was wrong. Run 53311492088's
+    # matrix job (165100680513) started 14:39:19Z; the iOS half alone ran 14:40:45-15:04:32 - 23m47s - and had not
+    # finished when the 25-minute bound cancelled it at 15:04:19, and the Android step (always()) then ran into the
+    # runner's five-minute cancellation grace, ending the job at exactly 30:00. So the 25-minute bound from #8246 was
+    # killing runs that were still measuring, not runs that had hung. 60 is above the measured iOS half with room for a
+    # slow device, and still bounded: the plan allows one session (parallel_sessions_max_allowed=1), so a hang must kill
+    # itself instead of owning the slot.
+    timeout-minutes: 60
     env:
       MATRIX_SCOPE: ${{ inputs.scope || 'routes' }}
       MATRIX_SHARD: ${{ inputs.shard || '1/1' }}
