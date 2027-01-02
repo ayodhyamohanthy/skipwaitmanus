@@ -12,6 +12,7 @@ import {
   type ReferrerSearchFilters,
 } from "../shared/referrerSearch";
 import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { AGENT_ERROR } from "../shared/seekerAgents";
 import { AGENT_BEARER_RE } from "./agentGrantAuth";
 import { ENV } from "./_core/env";
 import { getDb, getVerifiedWorkEmailAccess } from "./db";
@@ -40,7 +41,7 @@ export const REFERRER_SEARCH_PATHS = {
 } as const;
 
 export type ReferrerSearchAgentAuth =
-  | { ok: true; userId: number; grant: { grantId: number; canDraft: boolean } }
+  | { ok: true; userId: number; grant: { grantId: number; canDraft: boolean; canSend: boolean } }
   | { ok: false; status: number; error: string };
 
 export type ReferrerSearchRouteDeps = {
@@ -184,15 +185,15 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
   }
 
   /** Seeker session or a D-141 agent grant (same grant, same quote and spend path; D-443). */
-  async function authorizeSeeker(req: Request, res: Response): Promise<{ userId: number; via: "session" | "agent" } | null> {
+  async function authorizeSeeker(req: Request, res: Response): Promise<{ userId: number; via: "session" | "agent"; canSend: boolean } | null> {
     const agent = deps.resolveAgentBearer ? await deps.resolveAgentBearer(req).catch(() => undefined) : undefined;
     if (agent) {
       if (!agent.ok) { res.status(agent.status).json({ error: agent.error }); return null; }
-      return { userId: agent.userId, via: "agent" };
+      return { userId: agent.userId, via: "agent", canSend: agent.grant.canSend };
     }
     const identity = await deps.resolveIdentity(req);
     if (!identity) { res.status(401).json({ error: "Sign in to continue" }); return null; }
-    return { userId: identity.account.id, via: "session" };
+    return { userId: identity.account.id, via: "session", canSend: true };
   }
 
   app.get(REFERRER_SEARCH_PATHS.referrerSearch, offSwitch, async (req, res) => {
@@ -335,6 +336,9 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
     try {
       const actor = await authorizeSeeker(req, res);
       if (!actor) return;
+      // Answering an interest creates a referral request and spends the seeker's referral; an agent bearer
+      // (grant or legacy personal token) needs the `send` scope before body parsing or store work.
+      if (actor.via === "agent" && !actor.canSend) return res.status(403).json({ error: AGENT_ERROR.interestScope });
       const interestRef = z.uuid().safeParse(req.params.interestRef);
       if (!interestRef.success) return res.status(404).json({ error: "This interest was not found." });
       const parsed = referrerSearchDecisionInputSchema.safeParse(req.body);

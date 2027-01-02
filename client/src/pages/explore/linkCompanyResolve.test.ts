@@ -59,3 +59,16 @@ describe("which worldwide answer may be sent", () => {
     expect(pickVerifiedDiscovered(null, [{ name: "Swiggy", domain: "swiggy.in" }])).toBeNull();
   });
 });
+
+// ASK-own-job-page-link (owner, 2 Jan 2027): the site's own host is not an employer.
+describe("a SkipWait job page link (ASK-own-job-page-link)", () => {
+  it("implies no company: the address names a catalog posting, not the employer", () => {
+    expect(companyQueryFromLink("https://skipwait.me/jobs/986749-la-account-executive-shipbuilding-maritime")).toBeNull();
+    expect(companyQueryFromLink("https://www.skipwait.me/jobs/986749")).toBeNull();
+  });
+
+  it("never accepts skipwait.me as the verified employer behind a link", () => {
+    expect(pickVerifiedDiscovered("skipwait", [{ name: "skipwait.me", domain: "skipwait.me" }])).toBeNull();
+    expect(pickVerifiedDiscovered("skipwait", [{ name: "skipwait.me", domain: "skipwait.me" }, { name: "Relling", domain: "relling.co" }])).toBeNull();
+  });
+});

@@ -102,6 +102,10 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.costCopy).toBe(LANDING_REFERRAL_COST);
     expect(LANDING_EN.global).toBe(GLOBAL_LANDING);
     expect(GLOBAL_LANDING.createAccountLink).toBe("New here? Create a free account");
+    // Owner review, 2 Jan 2027 (phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): his words above the field, and the account
+    // sentence that says which step needs one.
+    expect(GLOBAL_LANDING.barLead).toBe("Find a job and ask a verified employee for a referral");
+    expect(GLOBAL_LANDING.createAccountNote).toBe("No account needed to search. You sign in to send: the request opens with your job link, you add your résumé and a short note, and you follow it from your account.");
     expect(LANDING_EN.goalH1).toBe(GOAL_LANDING_H1);
   });
 
@@ -118,12 +122,12 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
 describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-400000)", () => {
   it("carries the verified-card condition while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    expect(PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance with a verified card, and paid plans add more.");
-    expect(PRICING_CATEGORY_SUMMARY).toContain("with a verified card");
+    expect(PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; your first referral request is free, no card, and paid plans add more.");
+    expect(PRICING_CATEGORY_SUMMARY).toContain("no card");
     expect(PRICING_CATEGORY_SUMMARY).not.toContain("free monthly allowance,");
   });
 
-  it("reverts byte-for-byte to the plain sentence when the mirror is off", async () => {
+  it("is the same sentence with the mirror off, because the first request needs no card either way", async () => {
     vi.resetModules();
     vi.doMock("./planFamily", async importOriginal => ({
       ...await importOriginal<typeof import("./planFamily")>(),
@@ -131,7 +135,7 @@ describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-40
     }));
     try {
       const mod = await import("./landingContent");
-      expect(mod.PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.");
+      expect(mod.PRICING_CATEGORY_SUMMARY).toBe(PRICING_CATEGORY_SUMMARY);
       expect(mod.PRICING_CATEGORY_SUMMARY).not.toContain("verified card");
     } finally {
       vi.doUnmock("./planFamily");

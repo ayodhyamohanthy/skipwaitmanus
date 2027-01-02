@@ -2,7 +2,7 @@
 // live sources as the public pages (company directory, plan catalog); drafts
 // price with the same helpers as /api/company-referrals/quote (D-137).
 import { randomBytes, randomInt } from "node:crypto";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { deleteDocumentBlob, deactivateReferrerFastTrackLink, getDb, getOrCreateReferralShareCard, getOrCreateReferrerFastTrackLink, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, resumeReferrerFastTrackLink, revokeReferralShareCard, saveReferrerSlackWebhook, getReferrerSlackWebhookStatus, deactivateReferrerSlackWebhook } from "./db";
 import { draftSmartReferralPitch } from "./ai";
@@ -62,7 +62,7 @@ import { REFERRER_SEARCH_ENABLED, type ReferrerSearchFilters, type ReferrerSearc
 import { ENV } from "./_core/env";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
-import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService, type AtsReferrerSubmitView } from "./atsEmployerSubmit";
+import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService, type AtsReferrerSubmitView, type AtsSubmissionReceiptView } from "./atsEmployerSubmit";
 import { countColleagueWaitingRequests } from "./colleagueInviteRoutes";
 import { createAtsProofService } from "./atsReferralProof";
 import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
@@ -74,6 +74,9 @@ import { createVerifiedHistoryStore } from "./verifiedHistoryRoutes";
 import { createGivingCardStore } from "./givingCardRoutes";
 import { impactCardEnabled, loadImpactCard } from "./impactCard";
 import { getReferrerRecord } from "./referrerRecordRoutes";
+import { readOwnedContinuityOperation } from "./referrerContinuityRoutes";
+import { readContinuityState } from "./referrerContinuityState";
+import { REFERRER_CONTINUITY_ENABLED } from "../shared/referrerContinuity";
 import { loadInsiderPrepNoteStore } from "./insiderPrepNote";
 import { loadReferHandoffStore } from "./referHandoffRoutes";
 import { normalizeAppealToken, resolveAppealToken, submitModerationAppeal, viewerIsDecisionPerson, type AppealResolution, type SubmitAppealResult } from "./appeals";
@@ -265,18 +268,21 @@ export function createSeekerAgentStore(): SeekerAgentStore {
       // AGENT-ACT-interests (D-443 (2), D-629): an accepted agent interest is a referral
       // request made under this grant, so it counts against the same day/week credit
       // limits as a draft (its durable record is the audit event; no schema change).
-      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
-        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
-      return Number(row?.total ?? 0) + accepted.length;
+      // AGENT-ACT-skippy-send-scope (D-443 (2), D-4003): a successful Skippy send is a
+      // referral request made under this grant too, so the same durable event counts.
+      const counted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), or(eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.action, "agent.skippie_send_request")), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + counted.length;
     },
     async countDraftsSince(grantId, since) {
       const db = await requireDb();
       const [row] = await db.select({ total: sql<number>`COUNT(*)` }).from(seekerAgentDrafts)
         .where(and(eq(seekerAgentDrafts.grantId, grantId), gte(seekerAgentDrafts.createdAt, since), eq(seekerAgentDrafts.status, "draft")));
       // AGENT-ACT-interests (D-443 (2), D-629): accepted agent interests count as requests too.
-      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
-        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
-      return Number(row?.total ?? 0) + accepted.length;
+      // AGENT-ACT-skippy-send-scope (D-443 (2), D-4003): a successful Skippy send does as well.
+      const counted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), or(eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.action, "agent.skippie_send_request")), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + counted.length;
     },
     async listEvents(userId, grantId, limit) {
       const db = await requireDb();
@@ -464,7 +470,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "askClarification" | "clarificationAccess" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerColleagueInvite" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "wallCareersPicks" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "cardValidation" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "askClarification" | "clarificationAccess" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerColleagueInvite" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerContinuity" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "wallCareersPicks" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "cardValidation" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -1450,17 +1456,19 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       upload: async (userId, requestId, bytes) => atsProofService.upload(userId, requestId, bytes),
     },
     /**
-     * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS
-     * referral submit status on an accepted referral through the same ATS employer
-     * submit service and `getReferrerSubmitState` the person's
-     * GET /api/company-referrals/:requestId/ats-submit route calls, always on the
-     * grant owner's own user id; owning-referrer scope, suspended account, block
-     * pair, verified work-email match and the closed truth label stay single-sourced.
+     * D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS
+     * referral submit status and send on an accepted referral through the same ATS
+     * employer submit service, `getReferrerSubmitState` and `sendReferral` the
+     * person's GET/POST /api/company-referrals/:requestId/ats-submit routes call,
+     * always on the grant owner's own user id; owning-referrer scope, suspended
+     * account, block pair, verified work-email match, the closed truth label, the
+     * send rules, lease and replay stay single-sourced.
      */
     referrerAtsSubmit: {
       enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
       access: (userId: number) => getVerifiedWorkEmailAccess(userId),
       get: (userId: number, requestId: number): Promise<AtsReferrerSubmitView> => requireAtsService().getReferrerSubmitState(atsActor(userId), requestId),
+      send: (userId: number, requestId: number): Promise<AtsSubmissionReceiptView> => requireAtsService().sendReferral(atsActor(userId), requestId),
     },
     /**
      * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
@@ -1568,6 +1576,17 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      */
     referrerRecord: {
       load: userId => getReferrerRecord(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-referrer-continuity: the grant owner's own D-057 referral continuity record
+     * and one owned continuity operation through the same `readContinuityState` and the account-scoped
+     * `readOwnedContinuityOperation` helper the person's `/api/account/referrer-continuity` routes use,
+     * always on the grant owner's own user id.
+     */
+    referrerContinuity: {
+      enabled: () => REFERRER_CONTINUITY_ENABLED,
+      readState: userId => readContinuityState(userId),
+      readOperation: (userId, operationId) => readOwnedContinuityOperation(userId, operationId),
     },
     /**
      * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack

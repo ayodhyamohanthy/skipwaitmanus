@@ -138,7 +138,7 @@ describe("agent ATS consent routes: switches and grant checks (D-443 (2), D-863)
     const h = makeApp({ enabled: false });
     for (const res of [await getConsent(h.app), await postConsent(h.app), await postWithdraw(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -151,7 +151,7 @@ describe("agent ATS consent routes: switches and grant checks (D-443 (2), D-863)
     const h = makeApp({ atsEnabled: false });
     for (const res of [await getConsent(h.app), await postConsent(h.app), await postWithdraw(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -183,7 +183,7 @@ describe("agent ATS consent routes: switches and grant checks (D-443 (2), D-863)
     const h = makeApp({ atsConsentDep: false });
     const res = await getConsent(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "unavailable"});
     expect((await postConsent(h.app)).status).toBe(503);
     expect((await postWithdraw(h.app)).status).toBe(503);
   });
@@ -195,7 +195,7 @@ describe("agent ATS consent routes: switches and grant checks (D-443 (2), D-863)
     for (let i = 0; i < 30; i += 1) expect((await getConsent(h.app)).status).toBe(200);
     const over = await getConsent(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -240,7 +240,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-consent (D-443 (2), D-863)",
     const h = makeApp({ getError: new Error("driver failed at secret-provider-token") });
     const res = await getConsent(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "unavailable"});
     expect(JSON.stringify(res.body)).not.toContain("secret-provider-token");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("secret-provider-token");
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_consent_read", outcome: "failure" }));
@@ -252,7 +252,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-consent (D-443 (2), D-863)"
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postConsent(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.atsConsentScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.atsConsentScope, code: "ats_consent_scope"});
     expect(h.approve).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_consent_approve", outcome: "denied" }));
   });
@@ -315,7 +315,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-consent (D-443 (2), D-863)"
     const h = makeApp({ approveError: new Error("driver failed") });
     const res = await postConsent(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_consent_approve", outcome: "failure" }));
   });
 });
@@ -325,7 +325,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-consent/withdraw (D-443 (2)
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postWithdraw(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.atsConsentScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.atsConsentScope, code: "ats_consent_scope"});
     expect(h.withdraw).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_consent_withdraw", outcome: "denied" }));
   });
@@ -361,7 +361,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-consent/withdraw (D-443 (2)
     const h = makeApp({ withdrawError: new Error("driver failed") });
     const res = await postWithdraw(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_consent_withdraw", outcome: "failure" }));
   });
 });

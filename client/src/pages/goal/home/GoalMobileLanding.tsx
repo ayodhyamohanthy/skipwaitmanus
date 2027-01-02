@@ -6,6 +6,7 @@
 import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
+import { LandingAfterAsk } from "./LandingAfterAsk";
 import { HomeWallStrip } from "./HomeWallStrip";
 import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
@@ -23,6 +24,7 @@ export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?:
       <span id="landing-top" aria-hidden="true" />
         {heroIsland ? null : <LandingHero />}
         <GlobalLandingTrust />
+        <LandingAfterAsk />
         <HomeWallStrip />
         <div className="sw-width py-4"><GoalClaimOfferButton variant="landing" /></div>
       </main>

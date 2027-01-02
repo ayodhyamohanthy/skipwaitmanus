@@ -1,0 +1,22 @@
+{
+  "id": "DEVICE-MATRIX-dark-group-routes",
+  "title": "Device matrix enumerates the four dark Group Plan routes (/groups, /groups/claim, /groups/claim/:token, /groups/permissions) while GROUP_PLAN_PAGES_ENABLED is false, so every route-scope run fails 4/146 on all five devices on those 404s (#8191) - enumerate only pages the product serves while the switch is off, red-first (D-482, D-430, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEVICE-MATRIX-dark-group-routes.md",
+  "tier": 2,
+  "lane": "device-matrix-dark-group-routes",
+  "branch": "agent/queue/device-matrix-dark-group-routes-20270102",
+  "status": "todo",
+  "syncedTo": "D-4021",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/deviceMatrixRoutes.mjs",
+    "scripts/deviceMatrixRoutes.test.ts",
+    "e2e/devices/matrixExpectations.json",
+    "shared/groupPlanPages.ts",
+    "docs/plans/DEVICE-MATRIX-dark-group-routes.md",
+    "docs/plans/rows/202701020748-DEVICE-MATRIX-dark-group-routes.json"
+  ],
+  "note": "Refs #8191\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main f696bca15665723f130539a15968bc864775b9de. Evidence: open --label incident none; open --label bug 12 all carried (BUG-8211, BUG-8208, BUG-8179, BUG-8113, BUG-8058, BUG-8057, BUG-7876, BUG-7875, BUG-7847 live virtual rows/open PRs; #5774 rows DEPLOY-web-own-target done/DEPLOY-web-cache-headers done/DEPLOY-sw-cache-header-middleware owner; #2935/#2914 owner row QA-verify-fixed-bug-issues). Issue #8191 (device-matrix, opened 2027-01-02T05:57:18Z) carries two failed route-scope device-matrix runs on build 291263d7ac70de72e727ffea19f67186ce4f543d with no row, packet, decision, branch or open PR: run 53249207161 (head cf56a27785) read 142/146 on every device and failed on /groups/claim, /groups/claim/matrix-unknown-token, /groups/permissions and /groups HTTP 404 (ios-small, ios-large, tablet, Samsung Galaxy S23 and S23 Ultra); run 53254875273 (head f6b5800923) failed at device start (Invalid Command/timeout) which is the slot contention carried by BUG-8179 and PR #8194 (merged 59aa7c39cb). Cause: client/src/App.tsx:335-346 declares the four /groups routes unconditionally while VITE_GROUP_PLAN is false (deploy-pages.yml:180, ci.yml:675) and functions/_middleware.ts:203 answers 404 while GROUP_PLAN_PAGES_ENABLED is false (shared/groupPlanPages.ts:12); scripts/deviceMatrixRoutes.mjs:39-52,105-106,124 enumerates all 146 router paths, and e2e/devices/matrixExpectations.json deliberately keeps expected404 empty ('stays red until the router stops declaring it'). Fix per packet docs/plans/DEVICE-MATRIX-dark-group-routes.md: skip the Group Plan page paths (isGroupPlanPagePath / GROUP_PLAN_PAGE_ROUTES, shared/groupPlanPages.ts:15-23) while GROUP_PLAN_PAGES_ENABLED is false so buildMatrixRoutes routes scope returns 142 today and restores the four paths when the switch is on; red-first scripts/deviceMatrixRoutes.test.ts pins switch-off (142, no /groups* path) and switch-on (the four expanded paths), pin expected404 stays empty; after merge a route-scope device-matrix run on a commit containing the merge enumerates 142 and records device/matrix success, then close #8191 with the run id/head in packet Status. No workflow, expected404, router, switch or product change. Packet docs/plans/DEVICE-MATRIX-dark-group-routes.md."
+}

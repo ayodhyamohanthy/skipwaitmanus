@@ -141,7 +141,7 @@ describe("GET /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
     const h = makeApp({ enabled: false });
     const res = await getReports(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.list).not.toHaveBeenCalled();
   });
@@ -164,13 +164,13 @@ describe("GET /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
     const failing = makeApp({ listError: new Error("Database unavailable") });
     const first = await getReports(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "safety_reports_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.safety_reports_read", outcome: "failure" }));
 
     const unwired = makeApp({ safetyReportsDep: false });
     const second = await getReports(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "safety_reports_unavailable"});
     expect(unwired.list).not.toHaveBeenCalled();
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.safety_reports_read", outcome: "failure" }));
   });
@@ -195,7 +195,7 @@ describe("GET /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
     }
     const over = await getReports(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(h.list).toHaveBeenCalledTimes(60);
   });
 });
@@ -259,7 +259,7 @@ describe("POST /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
       const h = makeApp({ grant: grantFor({ id: index + 1, ...overrides }) });
       const res = await postReport(h.app, { reason: "Fake job or scam" });
       expect(res.status, JSON.stringify(overrides)).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "safety_reports_scope"});
       expect(h.create).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.safety_report_create", outcome: "denied", detail: SCOPE,
@@ -296,7 +296,7 @@ describe("POST /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
       const h = makeApp({ grant: grantFor({ id: index + 1 }) });
       const res = await postReport(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "safety_reports_invalid"});
       expect(h.create).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.safety_report_create", outcome: "denied", detail: "invalid body",
@@ -319,7 +319,7 @@ describe("POST /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
       const h = makeApp({ grant: grantFor({ id: index + 1 }), createError: new Error(message) });
       const res = await postReport(h.app, { reason });
       expect(res.status, message).toBe(400);
-      expect(res.body).toEqual({ error: message });
+      expect(res.body).toEqual({ error: message, code: "invalid_safety_report"});
       expect(h.create).toHaveBeenCalledTimes(1);
       expect(h.create).toHaveBeenCalledWith(7, { reason });
       expect(h.events).toContainEqual(expect.objectContaining({
@@ -335,13 +335,13 @@ describe("POST /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
     const failing = makeApp({ createError: new Error("Database unavailable") });
     const first = await postReport(failing.app, { reason: "Fake job or scam" });
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "safety_reports_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.safety_report_create", outcome: "failure" }));
 
     const unwired = makeApp({ safetyReportsDep: false });
     const second = await postReport(unwired.app, { reason: "Fake job or scam" });
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "safety_reports_unavailable"});
     expect(unwired.create).not.toHaveBeenCalled();
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.safety_report_create", outcome: "failure" }));
   });
@@ -350,7 +350,7 @@ describe("POST /api/agent/v1/safety-reports (D-443 (2), D-1058)", () => {
     const off = makeApp({ enabled: false });
     const offRes = await postReport(off.app, { reason: "Fake job or scam" });
     expect(offRes.status).toBe(404);
-    expect(offRes.body).toEqual({ error: "Not found" });
+    expect(offRes.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.create).not.toHaveBeenCalled();
 

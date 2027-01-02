@@ -8,6 +8,7 @@
 // rather than a template. Token-shaped parameters get a well-formed unknown sentinel: a real invite or share token is a
 // one-time secret, and a screenshot run must never mint one.
 import { readFileSync, writeFileSync } from "node:fs";
+import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages.ts";
 
 export const ORIGIN = "https://skipwait.me";
 
@@ -101,18 +102,50 @@ export function parseShard(text) {
   return { index, count };
 }
 
-/** Every route with a path to request: static paths as they are, parameterised ones expanded. */
-export function routerRoutes(appSource) {
-  return routerRoutePaths(appSource).map(route => ({ route, path: expandRoutePath(route) }));
+/**
+ * Every route with a path to request: static paths as they are, parameterised ones expanded. A page the product
+ * refuses at the edge because its page switch is off is not a page the matrix should ask for; the switch is read
+ * from the same shared source the edge reads, so the day it turns on the route returns with no second edit.
+ */
+export function routerRoutes(appSource, { groupPlanPagesEnabled = GROUP_PLAN_PAGES_ENABLED } = {}) {
+  return routerRoutePaths(appSource)
+    .map(route => ({ route, path: expandRoutePath(route) }))
+    .filter(entry => groupPlanPagesEnabled || !isGroupPlanPagePath(entry.path));
 }
 
 /**
- * The matrix list for one run. `scope` picks the source: `routes` is the router (fast, runs after every deploy),
- * `pages` is the sitemap (the long tail, run in shards), `all` is both de-duplicated by path.
+ * MATRIX-FOCUS (2 Jan 2027, owner): the per-commit run cannot walk the whole list on every device. On 2 Jan 2027 the
+ * iPhone/iPad half alone took 56m04s over 142 routes (run 53320122917, step 11, 15:51:32Z-16:47:36Z) while deploys land
+ * every twenty to seventy minutes, so a full sweep finishes after the build it was testing has been replaced. The
+ * per-commit run walks this set instead - one route per surface where a device regression would be visible - and the
+ * full list runs on the nightly schedule.
+ *
+ * Every path here is looked up in the router's own list rather than requested blindly, so a route that is deleted or
+ * switched off drops out of the focus set instead of being asked for as a 404. The account menu is an overlay rather
+ * than a route, so it is covered by the two pages it is opened on and lands on: / and /settings.
  */
-export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN, scope = "routes", shard = "1/1" }) {
+export const FOCUS_ROUTE_PATHS = Object.freeze([
+  "/", // the landing page: the first paint on every device
+  "/sign-in", // the sign-in form
+  "/start", // the seeker start flow
+  "/explore", // search with results
+  "/explore/stripe", // the same surface scoped to a company, which renders a different header
+  "/companies/stripe.com", // a company page: the densest layout in the product
+  "/jobs", // jobs with results, the list the product exists for
+  "/jobs/959887-product-manager", // a job detail, where a seeker acts
+  "/ask", // the ask sheet, the one modal flow rather than a page
+  "/p/demo", // a public profile, the page a referrer shares
+  "/referrer-home", // the referrer home, the other half of the product
+  "/settings", // where the account menu's items land
+]);
+
+/**
+ * The matrix list for one run. `scope` picks the source: `routes` is the router (the full sweep), `pages` is the
+ * sitemap (the long tail, run in shards), `all` is both de-duplicated by path, `focus` is the per-commit subset above.
+ */
+export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN, scope = "routes", shard = "1/1", groupPlanPagesEnabled = GROUP_PLAN_PAGES_ENABLED }) {
   const wanted = String(scope);
-  if (!["routes", "pages", "all"].includes(wanted)) throw new Error(`device matrix: unknown scope "${scope}"`);
+  if (!["routes", "pages", "all", "focus"].includes(wanted)) throw new Error(`device matrix: unknown scope "${scope}"`);
   const entries = [];
   const seen = new Set();
   const push = (path, route, source) => {
@@ -120,8 +153,18 @@ export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN
     seen.add(path);
     entries.push({ route, path, source });
   };
-  if (wanted === "routes" || wanted === "all") {
-    for (const entry of routerRoutes(appSource)) push(entry.path, entry.route, "router");
+  if (wanted === "routes" || wanted === "all" || wanted === "focus") {
+    for (const entry of routerRoutes(appSource, { groupPlanPagesEnabled })) push(entry.path, entry.route, "router");
+  }
+  if (wanted === "focus") {
+    // Keep the declared order, and keep only what the router still serves.
+    const byPath = new Map(entries.map(entry => [entry.path, entry]));
+    entries.length = 0;
+    seen.clear();
+    for (const path of FOCUS_ROUTE_PATHS) {
+      const entry = byPath.get(path);
+      if (entry) push(entry.path, entry.route, "router");
+    }
   }
   if (wanted === "pages" || wanted === "all") {
     for (const path of sitemapPaths(sitemapUrls, origin)) push(path, path, "sitemap");
@@ -142,6 +185,8 @@ export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN
       sitemap: entries.filter(entry => entry.source === "sitemap").length,
       sitemapUrls: sitemapPaths(sitemapUrls, origin).length,
       sitemapLines: sitemapUrls.length,
+      // How many focus paths were declared, so a route that dropped out of the router is visible next to the count.
+      ...(wanted === "focus" ? { focusDeclared: FOCUS_ROUTE_PATHS.length } : {}),
     },
     routes: sharded,
   };

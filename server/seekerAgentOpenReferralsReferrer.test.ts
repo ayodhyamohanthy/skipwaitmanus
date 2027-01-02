@@ -139,7 +139,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
       const req = method === "get" ? request(h.app).get(path) : request(h.app).post(path).send(INTEREST);
       const res = await auth(req);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
       expect(h.cards).not.toHaveBeenCalled();
@@ -184,14 +184,14 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     const invalid = makeApp();
     const badQuery = await auth(request(invalid.app).get(`${CARDS_PATH}?userId=9`));
     expect(badQuery.status).toBe(400);
-    expect(badQuery.body).toEqual({ error: "Use the card list link from this page." });
+    expect(badQuery.body).toEqual({ error: "Use the card list link from this page.", code: "card_list_link_required"});
     expect(invalid.cards).not.toHaveBeenCalled();
     expect(badQuery.headers["cache-control"]).toBe("private, no-store");
 
     const cursor = makeApp({ cardsResult: { state: "invalid_cursor" } });
     const cursorRes = await auth(request(cursor.app).get(CARDS_PATH));
     expect(cursorRes.status).toBe(400);
-    expect(cursorRes.body).toEqual({ error: "This list changed. Refresh it to see candidates." });
+    expect(cursorRes.body).toEqual({ error: "This list changed. Refresh it to see candidates.", code: "candidate_list_changed"});
     expect(cursor.events).toContainEqual(expect.objectContaining({
       action: "agent.open_referrals_referrer_cards", outcome: "denied", detail: "invalid_cursor",
     }));
@@ -199,7 +199,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     const denied = makeApp({ cardsResult: { state: "denied" } });
     const deniedRes = await auth(request(denied.app).get(CARDS_PATH));
     expect(deniedRes.status).toBe(403);
-    expect(deniedRes.body).toEqual({ error: VERIFY_SENTENCE });
+    expect(deniedRes.body).toEqual({ error: VERIFY_SENTENCE, code: "open_referrals_referrer_verify"});
   });
 
   it("returns the grant owner's own company roles to any live grant and reverts an invalid roles query to 400", async () => {
@@ -217,13 +217,13 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     const invalid = makeApp();
     const tooLong = await auth(request(invalid.app).get(`${ROLES_PATH}?q=${"a".repeat(101)}`));
     expect(tooLong.status).toBe(400);
-    expect(tooLong.body).toEqual({ error: "Search open roles with a shorter term." });
+    expect(tooLong.body).toEqual({ error: "Search open roles with a shorter term.", code: "search_term_too_long"});
     expect(invalid.roles).not.toHaveBeenCalled();
 
     const denied = makeApp({ rolesResult: { state: "denied" } });
     const deniedRes = await auth(request(denied.app).get(ROLES_PATH));
     expect(deniedRes.status).toBe(403);
-    expect(deniedRes.body).toEqual({ error: VERIFY_SENTENCE });
+    expect(deniedRes.body).toEqual({ error: VERIFY_SENTENCE, code: "open_referrals_referrer_verify"});
   });
 
   it("requires the grant owner's verified work email on all three routes before any service call", async () => {
@@ -236,7 +236,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
       const req = method === "get" ? request(h.app).get(path) : request(h.app).post(path).send(body);
       const res = await auth(req);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: VERIFY_SENTENCE });
+      expect(res.body).toEqual({ error: VERIFY_SENTENCE, code: "open_referrals_referrer_verify"});
       expect(h.cards).not.toHaveBeenCalled();
       expect(h.roles).not.toHaveBeenCalled();
       expect(h.createInterest).not.toHaveBeenCalled();
@@ -249,7 +249,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
       const h = makeApp({ grant });
       const res = await auth(request(h.app).post(INTERESTS_PATH).send(INTEREST));
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.openReferralsReferrerScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.openReferralsReferrerScope, code: "open_referrals_referrer_scope"});
       expect(h.createInterest).not.toHaveBeenCalled();
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(h.events).toContainEqual(expect.objectContaining({
@@ -286,7 +286,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     for (const body of [{}, { ...INTEREST, catalogJobId: "42" }, { ...INTEREST, userId: 9 }]) {
       const res = await auth(request(h.app).post(INTERESTS_PATH).send(body));
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Choose one open role and try again." });
+      expect(res.body).toEqual({ error: "Choose one open role and try again.", code: "role_required"});
       expect(h.createInterest).not.toHaveBeenCalled();
     }
   });
@@ -308,7 +308,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
       const h = makeApp({ interestResult: result });
       const res = await auth(request(h.app).post(INTERESTS_PATH).send(INTEREST));
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error });
+      expect(res.body).toEqual({ error, code: state === "denied" ? "card_not_available" : state === "idempotency_conflict" ? "action_conflict" : state === "quota_exhausted" ? "open_referrals_weekly_limit" : state === "pair_exists" ? "interest_already_open" : "role_not_open" });
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.open_referrals_referrer_interest", outcome: "denied", detail: state,
@@ -317,7 +317,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
   });
 
   it("answers 503 typed and scrubbed when the dep is unwired, or the access or service throws", async () => {
-    const unavailable = { error: AGENT_ERROR.openReferralsReferrerUnavailable };
+    const unavailable = { error: AGENT_ERROR.openReferralsReferrerUnavailable, code: "open_referrals_referrer_unavailable" };
     for (const [options, path, method] of [
       [{ dep: false }, CARDS_PATH, "get"],
       [{ dep: false }, ROLES_PATH, "get"],
@@ -345,7 +345,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     for (let i = 0; i < 60; i += 1) expect((await auth(request(h.app).get(CARDS_PATH))).status).toBe(200);
     const over = await auth(request(h.app).get(CARDS_PATH));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

@@ -159,7 +159,7 @@ describe(`GET ${READ} (D-443 (2), D-121000)`, () => {
     const harness = makeApp({ enabled: false });
     const res = await auth(request(harness.app).get(READ));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(harness.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(harness.read).not.toHaveBeenCalled();
     expect(harness.store.personUserIds).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe(`GET ${READ} (D-443 (2), D-121000)`, () => {
     const harness = makeApp({ warmEnabled: false });
     const res = await auth(request(harness.app).get(READ));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(harness.read).not.toHaveBeenCalled();
     expect(harness.store.personUserIds).not.toHaveBeenCalled();
   });
@@ -203,14 +203,14 @@ describe(`GET ${READ} (D-443 (2), D-121000)`, () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await auth(request(harness.app).get(READ))).status).toBe(200);
     const over = await auth(request(harness.app).get(READ));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 503 ownEmployerDomainsUnavailable when the dep is missing and records a failure", async () => {
     const harness = makeApp({ noDep: true });
     const res = await auth(request(harness.app).get(READ));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "own_employer_domains_unavailable"});
     expect(UNAVAILABLE).toBe("We could not check your employer right now. Try again.");
     expect(harness.events.at(-1)).toMatchObject({ action: "agent.own_employer_domains_read", outcome: "failure" });
   });
@@ -219,14 +219,14 @@ describe(`GET ${READ} (D-443 (2), D-121000)`, () => {
     const down = makeApp({ readResult: null });
     const downRes = await auth(request(down.app).get(READ));
     expect(downRes.status).toBe(503);
-    expect(downRes.body).toEqual({ error: UNAVAILABLE });
+    expect(downRes.body).toEqual({ error: UNAVAILABLE, code: "own_employer_domains_unavailable"});
     expect(down.events.at(-1)).toMatchObject({ action: "agent.own_employer_domains_read", outcome: "failure" });
 
     resetAgentCallWindowsForTest();
     const failing = makeApp({ readError: new Error("db down") });
     const failedRes = await auth(request(failing.app).get(READ));
     expect(failedRes.status).toBe(503);
-    expect(failedRes.body).toEqual({ error: UNAVAILABLE });
+    expect(failedRes.body).toEqual({ error: UNAVAILABLE, code: "own_employer_domains_unavailable"});
     expect(failing.events.at(-1)).toMatchObject({ action: "agent.own_employer_domains_read", outcome: "failure" });
   });
 

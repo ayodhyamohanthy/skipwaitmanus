@@ -89,7 +89,7 @@ describe("agent moderation appeal routes: switches and grant checks (D-443 (2), 
     const h = makeApp({ enabled: false });
     for (const res of [await submitAppeal(h.app), await previewAppeal(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe("agent moderation appeal routes: switches and grant checks (D-443 (2), 
     const h = makeApp();
     const missing = await request(h.app).post("/api/agent/v1/appeals").send(submission);
     expect(missing.status).toBe(401);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect((await submitAppeal(h.app, submission, "not-a-key")).status).toBe(401);
 
     const unknown = makeApp({ grant: undefined });
@@ -110,17 +110,17 @@ describe("agent moderation appeal routes: switches and grant checks (D-443 (2), 
     const revoked = makeApp({ grant: grantFor({ revokedAt: new Date(NOW.getTime() - 1000) }) });
     const revokedRes = await submitAppeal(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1000) }) });
     expect((await previewAppeal(expired.app)).status).toBe(401);
     const paused = makeApp({ paused: true });
     const pausedRes = await previewAppeal(paused.app);
     expect(pausedRes.status).toBe(403);
-    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     const disallowed = makeApp({ allowed: false });
     const disallowedRes = await submitAppeal(disallowed.app);
     expect(disallowedRes.status).toBe(404);
-    expect(disallowedRes.body).toEqual({ error: "Not found" });
+    expect(disallowedRes.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.submit).not.toHaveBeenCalled();
     expect(paused.preview).not.toHaveBeenCalled();
   });
@@ -132,14 +132,14 @@ describe("agent moderation appeal routes: switches and grant checks (D-443 (2), 
     }
     const over = await previewAppeal(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("requires the send scope on both routes before touching the store", async () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     for (const res of [await submitAppeal(h.app), await previewAppeal(h.app)]) {
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.appealScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.appealScope, code: "appeal_scope"});
     }
     expect(h.submit).not.toHaveBeenCalled();
     expect(h.preview).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe("POST /api/agent/v1/appeals (D-443 (2), AGENT-ACT-moderation-appeal)", 
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await submitAppeal(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.appealScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.appealScope, code: "appeal_scope"});
     expect(h.submit).not.toHaveBeenCalled();
   });
 
@@ -185,7 +185,7 @@ describe("POST /api/agent/v1/appeals (D-443 (2), AGENT-ACT-moderation-appeal)", 
     for (const body of invalid) {
       const res = await submitAppeal(h.app, body);
       expect(res.status, JSON.stringify(body).slice(0, 60)).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.appealStatement });
+      expect(res.body).toEqual({ error: AGENT_ERROR.appealStatement, code: "appeal_statement"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(JSON.stringify(res.body)).not.toContain(TOKEN);
     }
@@ -196,22 +196,22 @@ describe("POST /api/agent/v1/appeals (D-443 (2), AGENT-ACT-moderation-appeal)", 
     const invalid = makeApp({ submitResult: { status: "invalid" } });
     const invalidRes = await submitAppeal(invalid.app);
     expect(invalidRes.status).toBe(404);
-    expect(invalidRes.body).toEqual({ error: AGENT_ERROR.appealInvalid });
+    expect(invalidRes.body).toEqual({ error: AGENT_ERROR.appealInvalid, code: "appeal_invalid"});
 
     const expired = makeApp({ submitResult: { status: "expired", deadlineAt: new Date("2026-12-30T10:00:00.000Z") } });
     const expiredRes = await submitAppeal(expired.app);
     expect(expiredRes.status).toBe(409);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.appealExpired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.appealExpired, code: "appeal_expired"});
 
     const already = makeApp({ submitResult: { status: "already_submitted", appealId: 55, submittedAt: NOW } });
     const alreadyRes = await submitAppeal(already.app);
     expect(alreadyRes.status).toBe(409);
-    expect(alreadyRes.body).toEqual({ error: AGENT_ERROR.appealSubmitted });
+    expect(alreadyRes.body).toEqual({ error: AGENT_ERROR.appealSubmitted, code: "appeal_submitted"});
 
     const thrown = makeApp({ submitError: new Error(`SELECT token_hash FROM moderation_decisions WHERE token='${TOKEN}'`) });
     const thrownRes = await submitAppeal(thrown.app);
     expect(thrownRes.status).toBe(503);
-    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable });
+    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable, code: "appeal_unavailable"});
     expect(JSON.stringify(thrownRes.body)).not.toMatch(/SELECT|token_hash|moderation_decisions/);
     expect(JSON.stringify(thrownRes.body)).not.toContain(TOKEN);
     expect(thrown.events).toContainEqual(expect.objectContaining({ action: "agent.appeal_submitted", outcome: "failure" }));
@@ -219,7 +219,7 @@ describe("POST /api/agent/v1/appeals (D-443 (2), AGENT-ACT-moderation-appeal)", 
     const missing = makeApp({ omitAppeal: true });
     const missingRes = await submitAppeal(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable, code: "appeal_unavailable"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -229,7 +229,7 @@ describe("POST /api/agent/v1/appeals (D-443 (2), AGENT-ACT-moderation-appeal)", 
     for (let call = 0; call < 30; call += 1) expect((await submitAppeal(h.app)).status, `call ${call + 1}`).toBe(201);
     const over = await submitAppeal(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -256,7 +256,7 @@ describe("POST /api/agent/v1/appeals/preview (D-443 (2), AGENT-ACT-moderation-ap
       const h = makeApp({ previewResult: result });
       const res = await previewAppeal(h.app);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: AGENT_ERROR.appealInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.appealInvalid, code: "appeal_invalid"});
       expect(JSON.stringify(res.body)).not.toContain(TOKEN);
     }
   });
@@ -276,7 +276,7 @@ describe("POST /api/agent/v1/appeals/preview (D-443 (2), AGENT-ACT-moderation-ap
     for (const body of [{}, { token: "short" }, { token: TOKEN, extra: true }]) {
       const res = await previewAppeal(badBody.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.appealStatement });
+      expect(res.body).toEqual({ error: AGENT_ERROR.appealStatement, code: "appeal_statement"});
     }
     expect(badBody.preview).not.toHaveBeenCalled();
     const thrown = makeApp({ previewError: new Error("Database unavailable") });
@@ -284,7 +284,7 @@ describe("POST /api/agent/v1/appeals/preview (D-443 (2), AGENT-ACT-moderation-ap
     const missing = makeApp({ omitAppeal: true });
     const missingRes = await previewAppeal(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.appealUnavailable, code: "appeal_unavailable"});
   });
 });
 

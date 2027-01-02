@@ -190,7 +190,7 @@ describe("GET /api/agent/v1/circles (D-443 (2), D-847)", () => {
     const h = makeApp({ summariesError: new Error(`driver failed at ${INVITE_PATH}`) });
     const res = await listCircles(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "temporarily_unavailable"});
     expect(JSON.stringify(res.body)).not.toContain(INVITE_CODE);
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain(INVITE_CODE);
     const noDep = makeApp({ circlesDep: false });
@@ -203,7 +203,7 @@ describe("POST /api/agent/v1/circles (D-443 (2), D-847)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postCircle(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.circlesScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.circlesScope, code: "circles_scope"});
     expect(h.create).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.circle_create", outcome: "denied" }));
   });

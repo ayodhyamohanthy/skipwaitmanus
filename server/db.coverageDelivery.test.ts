@@ -8,7 +8,7 @@ vi.mock("../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
 }));
-import { askInviteLinks, canonicalPeople, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { askInviteLinks, canonicalPeople, coverageHeldEmailOutbox, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { claimCompanyReferralRequest, deliverWaitingAsksToReferrer, expireStalePendingReferralRequest, oneClickReviewReferralRequest, tryDeliverWaitingAsk, withdrawCompanyReferralRequest } from "./db";
@@ -60,6 +60,7 @@ function seed(options: { asks?: readonly Row[]; referrers?: readonly Row[]; seek
     [referralRequestPasses, []],
     [referralTransitionEvents, []],
     [notifications, []],
+    [coverageHeldEmailOutbox, []],
     [operationalActivityLogs, []],
     [userBlocks, []],
   ]);
@@ -149,6 +150,36 @@ describe("D-047: no credit at first visibility holds the ask", () => {
     // The hold notice stays as the seeker's record; the delivery adds its own, without a second hold notice.
     expect(noticesFor(SEEKER).map(row => row.eventKey).sort()).toEqual([`coverage-delivered:${REQUEST_ID}`, `coverage-held:${REQUEST_ID}`]);
     expect(spends()).toHaveLength(1);
+  });
+});
+
+describe("ASK-held-email (D-060, D-047): a hold writes one pending-action email obligation", () => {
+  it("writes exactly one outbox row beside the one coverage_held notice", async () => {
+    seed({ seekerWallet: wallet(81, SEEKER, { monthlyCreditsRemaining: 0 }) });
+    expect(await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime())).toEqual({ delivered: 0, held: 1, skipped: 0 });
+
+    expect(store.rows(coverageHeldEmailOutbox)).toEqual([expect.objectContaining({
+      requestId: REQUEST_ID, recipientUserId: SEEKER, status: "pending", attemptCount: 0,
+      leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: NOW, sentAt: null, providerMessageId: null, failureCode: null,
+    })]);
+    expect(noticesFor(SEEKER)).toHaveLength(1);
+    expect(store.rows(coverageHeldEmailOutbox)).toHaveLength(1);
+  });
+
+  it("writes no second row on a repeated hand-off or replay", async () => {
+    seed({ seekerWallet: wallet(81, SEEKER, { monthlyCreditsRemaining: 0 }) });
+    await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime());
+    expect(await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime() + 60_000)).toEqual({ delivered: 0, held: 1, skipped: 0 });
+
+    expect(store.rows(coverageHeldEmailOutbox)).toHaveLength(1);
+    expect(store.rows(coverageHeldEmailOutbox)[0]).toMatchObject({ requestId: REQUEST_ID, status: "pending", nextAttemptAt: NOW });
+  });
+
+  it("writes no outbox row when the ask is delivered", async () => {
+    seed();
+    expect(await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime())).toEqual({ delivered: 1, held: 0, skipped: 0 });
+
+    expect(store.rows(coverageHeldEmailOutbox)).toEqual([]);
   });
 });
 

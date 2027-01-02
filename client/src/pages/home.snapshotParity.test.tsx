@@ -32,6 +32,16 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     for (const copy of [
       GLOBAL_LANDING.barPlaceholder,
+      GLOBAL_LANDING.barLead,
+      GLOBAL_LANDING.createAccountNote,
+      GLOBAL_LANDING.afterH2,
+      ...GLOBAL_LANDING.afterSteps,
+      GLOBAL_LANDING.afterWaiting,
+      GLOBAL_LANDING.afterBrowse,
+      GLOBAL_LANDING.afterVerify,
+      GLOBAL_LANDING.afterTiming,
+      GLOBAL_LANDING.afterWhere,
+      GLOBAL_LANDING.afterCost,
       GLOBAL_LANDING.seekerSubmit,
       GLOBAL_LANDING.referrerLink,
       ...GLOBAL_LANDING.qualifier,

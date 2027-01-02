@@ -1,0 +1,23 @@
+{
+  "id": "MONEY-check-invite-rewards",
+  "title": "The daily money check has no line for the action-gated invite-reward slice and its wallet audit mis-buckets the granted reward as a false purchased-balance mismatch: grantPendingActionRewardsTx (server/db.ts:7288-7303) adds the unlocked reward to tokenBalances.balance (:7298) and writes invite_reward_granted with source action_gated_reward (:7300), and grantAdminTokenAdjustment (:7084-7103) adds to balance (:7099) with admin_adjustment/admin_recovery (:7102), while auditLedgerWallets (server/db.ts:5274) excludes both sources from the purchased bucket and bucketOfLedgerRow (shared/creditSpend.ts:69-74) returns null, so the D-065 daily check reports a false purchased_balance mismatch for any wallet that received one and listCreditLedger shows no bucket; add listInviteRewardFindings for personalReferralRewards and legacy companyCoverageRewards against their invite_reward_pending/unlock rows and fix the purchased-bucket accounting for both sources",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-invite-rewards.md",
+  "tier": 2,
+  "lane": "money-check-invite-rewards",
+  "branch": "agent/queue/money-check-invite-rewards",
+  "status": "done",
+  "syncedTo": "D-3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/db.ts",
+    "shared/creditSpend.ts",
+    "server/dailyMoneyCheck.inviteRewards.test.ts",
+    "server/db.creditLedger.test.ts",
+    "docs/plans/MONEY-check-invite-rewards.md",
+    "docs/plans/rows/3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001-MONEY-check-invite-rewards.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 2 Jan 2027, origin/main cf56a27785; live API 291263d7ac; code, schema and live probes read. Evidence: claimPersonalReferralInvite (server/db.ts:6849, route POST /api/personal-invites/claim server/privateReferralRoutes.ts:1787-1796) writes personalReferralRewards (:6867) plus two invite_reward_pending rows (inviter and joiner job_seeker, tokenCount PERSONAL_REFERRAL_REWARD_TOKENS=1, :6871-6872); the legacy company-coverage path writes companyCoverageRewards (:6715-6724, :2588-2594) with one inviter pending row (referrer side off, REFERRER_ACCEPT_REWARDS_ENABLED=false :6683, D-055) while SUPPLY_REWARD_V2_ENABLED=true (:6696-6710) puts new coverage invites on the supply-reward path. grantPendingActionRewardsTx (server/db.ts:7288-7303, called at :3699 and :4962) marks pending rows granted, adds their total to tokenBalances.balance (:7298) and inserts invite_reward_granted rows source action_gated_reward, referenceType pending_reward, referenceId pendingId, idempotencyKey reward-<pendingId> (:7300). grantAdminTokenAdjustment (:7084-7103) adds tokenCount to balance (:7099) with admin_adjustment source admin_recovery (:7102, route POST /api/admin/token-recovery/grants). server/dailyMoneyCheck.ts has no reader for personalReferralRewards, companyCoverageRewards or action-gated invite_reward_granted (header :4-33, deps :146-192, run :2138-2178; invite_reward appears only in the supply-reward slice :1760,:1840 filtered to source banded:supply_reward). auditLedgerWallets (server/db.ts:5274) counts purchased as source===purchased_balance or legacy kinds with no source, so action_gated_reward and admin_recovery rows are excluded while wallet.balance includes them -> purchased!==wallet.balance (:5277) -> false purchased_balance mismatch in getFullCreditLedgerAudit (:5318-5336, auditWallets server/dailyMoneyCheck.ts:1970, finding :2009-2010) and getCreditLedgerAudit (:5297-5303); bucketOfLedgerRow (shared/creditSpend.ts:69-74) returns null for both sources so listCreditLedger (server/db.ts:7246) shows no bucket. Live probes: POST /api/personal-invites/claim signed out 401; POST /api/admin/token-recovery/grants 403. No row, decision or open PR covers it; no open PR touches server/dailyMoneyCheck.ts or shared/creditSpend.ts."
+}

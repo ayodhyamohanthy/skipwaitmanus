@@ -85,7 +85,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const account = useMemo(() => {
     if (!isLoaded || !isSignedIn) {
       return {
-        initials: "·",
+        // BUG-8242: no placeholder Avatar before auth answers. Avatar renders an enabled button named "Account
+        // menu" with no handler, so a slow auth.me let live QA click that dead control and miss the real menu.
+        // GoalAppShell already passes no initials while loading; the shell shows no account control until it knows.
+        initials: "",
         // AUTH-session-read-transient-503 (#7693): no Sign in until auth has answered, the rule GoalAppShell carries;
         // a session the API could not check (a retryable 503 the provider keeps retrying) is not "signed out".
         menu: isLoaded ? (

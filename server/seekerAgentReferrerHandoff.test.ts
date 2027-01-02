@@ -146,7 +146,7 @@ describe("agent referrer handoff switches and unavailable dep (D-443 (2), D-3100
     const res = await postHandoff(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.handoff).not.toHaveBeenCalled();
@@ -159,7 +159,7 @@ describe("agent referrer handoff switches and unavailable dep (D-443 (2), D-3100
     const res = await postHandoff(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.handoff).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe("agent referrer handoff auth refusals (D-443 (2), D-3100000)", () => {
     for (let call = 0; call < AGENT_HOURLY_CALL_CAP; call += 1) expect((await postHandoff(app.app)).status).toBe(201);
     const over = await postHandoff(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with the plain rate sentence once the route's 30-a-minute limit is spent", async () => {
@@ -235,7 +235,7 @@ describe("agent referrer handoff auth refusals (D-443 (2), D-3100000)", () => {
     for (let call = 0; call < 30; call += 1) expect((await postHandoff(app.app)).status).toBe(201);
     const over = await postHandoff(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -251,7 +251,7 @@ describe("POST /api/agent/v1/requests/:requestId/handoff (D-443 (2), D-3100000)"
       const res = await postHandoff(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffScope, code: "referrer_handoff_scope"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.handoff).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_handoff", outcome: "denied", userId: 7, grantId: 1 }));
@@ -265,7 +265,7 @@ describe("POST /api/agent/v1/requests/:requestId/handoff (D-443 (2), D-3100000)"
       const res = await postHandoff(app.app, id);
       expect(res.status, id).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffNotAvailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffNotAvailable, code: "referrer_handoff_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.handoff).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_handoff", outcome: "denied", userId: 7, grantId: 1 }));
@@ -291,7 +291,7 @@ describe("POST /api/agent/v1/requests/:requestId/handoff (D-443 (2), D-3100000)"
       const res = await postHandoff(app.app, "31", body);
       expect(res.status, label).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffInvalid, code: "referrer_handoff_invalid"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.handoff).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_handoff", outcome: "denied", userId: 7, grantId: 1 }));
@@ -303,7 +303,7 @@ describe("POST /api/agent/v1/requests/:requestId/handoff (D-443 (2), D-3100000)"
     const res = await postHandoff(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerHandoffUnverified, code: "referrer_handoff_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.handoff).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_handoff", outcome: "denied", userId: 7, grantId: 1 }));
@@ -332,7 +332,7 @@ describe("POST /api/agent/v1/requests/:requestId/handoff (D-443 (2), D-3100000)"
 
     const injected = await postHandoff(app.app, "31", { ...BODY, userId: 7, requestId: 99 });
     expect(injected.status).toBe(400);
-    expect(injected.body).toEqual({ error: AGENT_ERROR.referrerHandoffInvalid });
+    expect(injected.body).toEqual({ error: AGENT_ERROR.referrerHandoffInvalid, code: "referrer_handoff_invalid"});
     expect(app.handoff).toHaveBeenCalledTimes(1);
   });
 

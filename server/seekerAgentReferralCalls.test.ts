@@ -171,13 +171,13 @@ describe("GET /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-refe
     const unknown = makeApp({ listResult: null });
     const res = await getCalls(unknown.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: REFERRAL_NOT_FOUND });
+    expect(res.body).toEqual({ error: REFERRAL_NOT_FOUND, code: "referral_not_found"});
     expect(unknown.events).toContainEqual(expect.objectContaining({ action: "agent.referral_calls_read", outcome: "denied" }));
     for (const bad of [0, -1, "abc", "1.5"]) {
       const h = makeApp();
       const badRes = await getCalls(h.app, bad);
       expect(badRes.status, String(bad)).toBe(404);
-      expect(badRes.body).toEqual({ error: REFERRAL_NOT_FOUND });
+      expect(badRes.body).toEqual({ error: REFERRAL_NOT_FOUND, code: "referral_not_found"});
       expect(h.list).not.toHaveBeenCalled();
     }
   });
@@ -186,14 +186,14 @@ describe("GET /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-refe
     const failing = makeApp({ listError: new Error("Database unavailable") });
     const first = await getCalls(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.referral_calls_read", outcome: "failure" }));
 
     process.env.NO_SHOW_BAN_ENABLED = "true";
     const unwired = makeApp({ unwired: true });
     const second = await getCalls(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.referral_calls_read", outcome: "failure" }));
   });
 
@@ -229,7 +229,7 @@ describe("GET /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-refe
     }
     const over = await getCalls(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(h.list).toHaveBeenCalledTimes(60);
   });
@@ -279,7 +279,7 @@ describe("POST /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-ref
       const h = makeApp({ grant: grantFor({ id: index + 1 }) });
       const res = await postPropose(h.app, 500, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "referral_calls_invalid"});
       expect(h.propose).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_propose", outcome: "denied", detail: "invalid body",
@@ -300,7 +300,7 @@ describe("POST /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-ref
       const h = makeApp({ grant: grantFor({ id: index + 1 }), proposeResult: { ok: false, error: sentence } });
       const res = await postPropose(h.app);
       expect(res.status, sentence).toBe(status);
-      expect(res.body).toEqual({ error: sentence });
+      expect(res.body).toEqual({ error: sentence, code: status === 404 ? "call_not_found" : "invalid_call_request" });
       expect(h.propose).toHaveBeenCalledTimes(1);
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_propose", outcome: "denied", detail: "refused",
@@ -313,14 +313,14 @@ describe("POST /api/agent/v1/requests/:requestId/calls (D-443 (2), AGENT-ACT-ref
     const failing = makeApp({ proposeError: new Error("Database unavailable") });
     const first = await postPropose(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.referral_call_propose", outcome: "failure" }));
 
     process.env.NO_SHOW_BAN_ENABLED = "true";
     const unwired = makeApp({ unwired: true });
     const second = await postPropose(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.referral_call_propose", outcome: "failure" }));
   });
 });
@@ -345,7 +345,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/respond (D-443 (2), AGENT-AC
       const h = makeApp();
       const res = await postRespond(h.app, bad, { accept: true });
       expect(res.status, String(bad)).toBe(404);
-      expect(res.body).toEqual({ error: CALL_NOT_FOUND });
+      expect(res.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
       expect(h.respond).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_respond", outcome: "denied", detail: "invalid call id",
@@ -359,7 +359,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/respond (D-443 (2), AGENT-AC
       const h = makeApp({ grant: grantFor({ id: index + 1 }) });
       const res = await postRespond(h.app, 71, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "referral_calls_invalid"});
       expect(h.respond).not.toHaveBeenCalled();
     }
   });
@@ -375,7 +375,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/respond (D-443 (2), AGENT-AC
       const h = makeApp({ grant: grantFor({ id: index + 1 }), respondResult: { ok: false, error: sentence } });
       const res = await postRespond(h.app);
       expect(res.status, sentence).toBe(status);
-      expect(res.body).toEqual({ error: sentence });
+      expect(res.body).toEqual({ error: sentence, code: status === 404 ? "call_not_found" : "invalid_call_response" });
       expect(h.respond).toHaveBeenCalledTimes(1);
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_respond", outcome: "denied", detail: "refused",
@@ -387,7 +387,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/respond (D-443 (2), AGENT-AC
     const failing = makeApp({ respondError: new Error("Database unavailable") });
     const first = await postRespond(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.referral_call_respond", outcome: "failure" }));
 
     process.env.NO_SHOW_BAN_ENABLED = "true";
@@ -417,7 +417,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/attendance (D-443 (2), AGENT
       const h = makeApp();
       const res = await postAttendance(h.app, bad, { attended: true });
       expect(res.status, String(bad)).toBe(404);
-      expect(res.body).toEqual({ error: CALL_NOT_FOUND });
+      expect(res.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
       expect(h.attendance).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_attendance", outcome: "denied", detail: "invalid call id",
@@ -431,7 +431,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/attendance (D-443 (2), AGENT
       const h = makeApp({ grant: grantFor({ id: index + 1 }) });
       const res = await postAttendance(h.app, 71, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "referral_calls_invalid"});
       expect(h.attendance).not.toHaveBeenCalled();
     }
   });
@@ -447,7 +447,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/attendance (D-443 (2), AGENT
       const h = makeApp({ grant: grantFor({ id: index + 1 }), attendanceResult: { ok: false, error: sentence } });
       const res = await postAttendance(h.app);
       expect(res.status, sentence).toBe(status);
-      expect(res.body).toEqual({ error: sentence });
+      expect(res.body).toEqual({ error: sentence, code: status === 404 ? "call_not_found" : "invalid_call_attendance" });
       expect(h.attendance).toHaveBeenCalledTimes(1);
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referral_call_attendance", outcome: "denied", detail: "refused",
@@ -459,7 +459,7 @@ describe("POST /api/agent/v1/referral-calls/:callId/attendance (D-443 (2), AGENT
     const failing = makeApp({ attendanceError: new Error("Database unavailable") });
     const first = await postAttendance(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.referral_call_attendance", outcome: "failure" }));
 
     process.env.NO_SHOW_BAN_ENABLED = "true";
@@ -498,7 +498,7 @@ describe("POST /api/agent/v1/safety-reports/no-show (D-443 (2), AGENT-ACT-referr
     const refused = makeApp({ fileNoShowResult: { ok: false, error: sentence } });
     const second = await postNoShow(refused.app, { referralRequestId: 500, callId: 71, reporterWasThere: false });
     expect(second.status).toBe(400);
-    expect(second.body).toEqual({ error: sentence });
+    expect(second.body).toEqual({ error: sentence, code: "invalid_no_show_report"});
     expect(refused.fileNoShow).toHaveBeenCalledWith(7, { referralRequestId: 500, callId: 71, reporterWasThere: false, details: null });
   });
 
@@ -522,7 +522,7 @@ describe("POST /api/agent/v1/safety-reports/no-show (D-443 (2), AGENT-ACT-referr
       const h = makeApp({ grant: grantFor({ id: index + 1 }) });
       const res = await postNoShow(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "referral_calls_invalid"});
       expect(h.fileNoShow).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.no_show_report", outcome: "denied", detail: "invalid body",
@@ -534,7 +534,7 @@ describe("POST /api/agent/v1/safety-reports/no-show (D-443 (2), AGENT-ACT-referr
     const h = makeApp({ fileNoShowResult: { ok: false, error: "You have already reported this call." } });
     const res = await postNoShow(h.app, { referralRequestId: 500, callId: 71, reporterWasThere: true, details: "waited" });
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: ALREADY_REPORTED });
+    expect(res.body).toEqual({ error: ALREADY_REPORTED, code: "no_show_already_reported"});
     expect(h.fileNoShow).toHaveBeenCalledTimes(1);
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.no_show_report", outcome: "denied", detail: "call 71 already reported",
@@ -559,7 +559,7 @@ describe("POST /api/agent/v1/safety-reports/no-show (D-443 (2), AGENT-ACT-referr
       const h = makeApp({ grant: grantFor({ id: index + 1 }), fileNoShowResult: { ok: false, error: sentence } });
       const res = await postNoShow(h.app);
       expect(res.status, sentence).toBe(status);
-      expect(res.body).toEqual({ error: sentence });
+      expect(res.body).toEqual({ error: sentence, code: status === 404 ? "call_not_found" : "invalid_no_show_report" });
       expect(h.fileNoShow).toHaveBeenCalledTimes(1);
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.no_show_report", outcome: "denied", detail: "refused",
@@ -572,7 +572,7 @@ describe("POST /api/agent/v1/safety-reports/no-show (D-443 (2), AGENT-ACT-referr
     const failing = makeApp({ fileNoShowError: new Error("Database unavailable") });
     const first = await postNoShow(failing.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referral_calls_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.no_show_report", outcome: "failure" }));
 
     process.env.NO_SHOW_BAN_ENABLED = "true";
@@ -595,7 +595,7 @@ describe("switches and scopes shared by all five call routes (D-443 (2), AGENT-A
     for (const call of calls(makeApp({ enabled: false }).app)) {
       const res = await call();
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     const off = makeApp({ enabled: false });
     for (const call of calls(off.app)) expect((await call()).status).toBe(404);
@@ -612,7 +612,7 @@ describe("switches and scopes shared by all five call routes (D-443 (2), AGENT-A
     for (const call of calls(off.app)) {
       const res = await call();
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.list).not.toHaveBeenCalled();
@@ -654,7 +654,7 @@ describe("switches and scopes shared by all five call routes (D-443 (2), AGENT-A
       ] as const;
       for (const [name, res] of writes) {
         expect(res.status, `${name} ${JSON.stringify(overrides)}`).toBe(403);
-        expect(res.body, name).toEqual({ error: SCOPE });
+        expect(res.body, name).toEqual({ error: SCOPE, code: "referral_calls_scope"});
       }
       expect(h.propose).not.toHaveBeenCalled();
       expect(h.respond).not.toHaveBeenCalled();
@@ -714,7 +714,7 @@ describe("switches and scopes shared by all five call routes (D-443 (2), AGENT-A
       }
       const over = await call(h.app);
       expect(over.status, name).toBe(429);
-      expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+      expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
       expect(over.headers["retry-after"]).toBeDefined();
     }
   });
@@ -851,18 +851,18 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
 
     const flip = await postRespond(h.app, callId, { accept: false });
     expect(flip.status).toBe(400);
-    expect(flip.body).toEqual({ error: "That call is no longer waiting for an answer." });
+    expect(flip.body).toEqual({ error: "That call is no longer waiting for an answer.", code: "invalid_call_response"});
 
     const own = await proposeCall({ store: ctx.store, now: () => clock.now }, 11, { referralRequestId: 500, startsAt: new Date("2026-12-22T11:00:00.000Z"), minutes: 15 });
     expect(own.ok).toBe(true);
     if (!own.ok) return;
     const selfConfirm = await postRespond(h.app, own.value.callId, { accept: true });
     expect(selfConfirm.status).toBe(400);
-    expect(selfConfirm.body).toEqual({ error: "The other person proposes, you confirm. Ask them to confirm this one." });
+    expect(selfConfirm.body).toEqual({ error: "The other person proposes, you confirm. Ask them to confirm this one.", code: "invalid_call_response" });
 
     const missing = await postRespond(h.app, 999, { accept: true });
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: CALL_NOT_FOUND });
+    expect(missing.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
   });
 
   it("attendance replays the same answer without a second write and refuses a call that has not started", async () => {
@@ -877,7 +877,7 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
 
     const early = await postAttendance(h.app, callId, { attended: true });
     expect(early.status).toBe(400);
-    expect(early.body).toEqual({ error: "The call has not started yet." });
+    expect(early.body).toEqual({ error: "The call has not started yet.", code: "invalid_call_attendance"});
 
     clock.now = new Date("2026-12-22T10:05:00.000Z");
     const baseUpdates = ctx.updates();
@@ -893,7 +893,7 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
 
     const missing = await postAttendance(h.app, 999, { attended: true });
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: CALL_NOT_FOUND });
+    expect(missing.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
   });
 
   it("no-show files once with the policy's own sentence on a repeat 409 and creates nothing else", async () => {
@@ -909,7 +909,7 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
     clock.now = new Date("2026-12-22T10:01:00.000Z");
     const tooEarly = await postNoShow(h.app, { referralRequestId: 500, callId, reporterWasThere: true });
     expect(tooEarly.status).toBe(400);
-    expect(tooEarly.body).toEqual({ error: "You can report a no-show 15 minutes after the call was due to start." });
+    expect(tooEarly.body).toEqual({ error: "You can report a no-show 15 minutes after the call was due to start.", code: "invalid_no_show_report"});
 
     clock.now = new Date("2026-12-22T10:20:00.000Z");
     const filed = await postNoShow(h.app, { referralRequestId: 500, callId, reporterWasThere: true, details: "waited 20 minutes" });
@@ -920,7 +920,7 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
 
     const repeat = await postNoShow(h.app, { referralRequestId: 500, callId, reporterWasThere: true, details: "waited 20 minutes" });
     expect(repeat.status).toBe(409);
-    expect(repeat.body).toEqual({ error: ALREADY_REPORTED });
+    expect(repeat.body).toEqual({ error: ALREADY_REPORTED, code: "no_show_already_reported"});
     expect(ctx.reports).toHaveLength(1);
 
     const audit = JSON.stringify(h.events);
@@ -943,19 +943,19 @@ describe("real no-show service replay through createReferralCallsDep (D-443 (2),
 
     const list = await getCalls(h.app, 501);
     expect(list.status).toBe(404);
-    expect(list.body).toEqual({ error: REFERRAL_NOT_FOUND });
+    expect(list.body).toEqual({ error: REFERRAL_NOT_FOUND, code: "referral_not_found"});
     const propose = await postPropose(h.app, 501, { startsAt: "2026-12-23T10:00:00.000Z" });
     expect(propose.status).toBe(404);
-    expect(propose.body).toEqual({ error: REFERRAL_NOT_FOUND });
+    expect(propose.body).toEqual({ error: REFERRAL_NOT_FOUND, code: "call_not_found"});
     const respond = await postRespond(h.app, callId, { accept: false });
     expect(respond.status).toBe(404);
-    expect(respond.body).toEqual({ error: CALL_NOT_FOUND });
+    expect(respond.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
     const attendance = await postAttendance(h.app, callId, { attended: true });
     expect(attendance.status).toBe(404);
-    expect(attendance.body).toEqual({ error: CALL_NOT_FOUND });
+    expect(attendance.body).toEqual({ error: CALL_NOT_FOUND, code: "call_not_found"});
     const noShow = await postNoShow(h.app, { referralRequestId: 501, callId, reporterWasThere: true });
     expect(noShow.status).toBe(404);
-    expect(noShow.body).toEqual({ error: REFERRAL_NOT_FOUND });
+    expect(noShow.body).toEqual({ error: REFERRAL_NOT_FOUND, code: "call_not_found" });
 
     expect(ctx.updates()).toBe(updatesBefore);
     expect(ctx.reports).toHaveLength(0);

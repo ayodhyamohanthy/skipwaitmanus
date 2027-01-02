@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
+import { FIRST_REQUEST_FREE_SHORT, FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
 import { REVERIFY_DAYS } from "../shared/reverify";
 
 /**
@@ -44,7 +44,7 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
 
   it("states the current referral money and decline rules", () => {
     const text = kit();
-    expect(text).toContain("3 free referrals");
+    expect(text).toContain("First referral request free, no card.");
     expect(text).toContain("Referrers are never paid");
     expect(text).toMatch(/decline|Pass privately/i);
     expect(text).toMatch(/keeps the referral used|keeps the referral charged|stays spent|keeps the internal charge spent/i);
@@ -106,10 +106,11 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
   // states the verified-card condition production requires, tied to the shared money copy.
   it("states the verified-card condition on the free allowance in every kit money place", () => {
     const text = kit();
-    expect(FREE_ALLOWANCE_LINE).toContain("with a verified card");
+    expect(FREE_ALLOWANCE_LINE).toContain("no card");
     expect(text).toContain(FREE_ALLOWANCE_LINE);
-    expect(text).toContain(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
-    expect(text).toContain("Three referrals a month at any level with a verified card are free");
+    // FIRST-REQUEST-FREE: the chip ends with a full stop now, so the join is a space rather than a semicolon.
+    expect(text).toContain(`${FREE_ASKS_CHIP} Extra referral requests use your balance.`);
+    expect(text).toContain(FIRST_REQUEST_FREE_SHORT);
     expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
     expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
     expect(text).not.toContain("Three referrals a month at any level are free");

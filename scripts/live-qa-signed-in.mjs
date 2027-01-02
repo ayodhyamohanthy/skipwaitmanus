@@ -84,10 +84,25 @@ export async function checkAccountMenu(page, captureMenu) {
   }
 
   let failure = null;
+  const missingSignOut = `Sign out menu item did not become visible within ${ACCOUNT_MENU_TIMEOUT_MS} ms`;
   try {
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
-    failure = `Sign out menu item did not become visible within ${ACCOUNT_MENU_TIMEOUT_MS} ms`;
+    // QA-account-menu-retry: a successful click whose Sign out item misses once is often a transient menu render
+    // (seven issues in about 25 hours, each closed by the next passing run). Close any opened menu, reopen it once
+    // and wait again before recording the failure, so one miss no longer fails a page and files an issue.
+    try {
+      await page.keyboard.press("Escape");
+    } catch {
+      // Best effort; the click below can still reopen the menu when the close failed.
+    }
+    try {
+      await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
+      await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
+      await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
+    } catch {
+      failure = missingSignOut;
+    }
   }
   try {
     await captureMenu();
