@@ -344,16 +344,20 @@ describe("D-239 F1: each required job runs its own blocking commands", () => {
   }
 });
 
-// GATE-unit-shards (D-351): the suite runs in three parallel shards, and the one
+// GATE-unit-shards (D-351): the suite runs in parallel shards, and the one
 // required check over them cannot pass unless every shard passed.
-describe("D-351: three unit-test shards under the one required check", () => {
-  it("the shard job is a 3-way matrix that keeps running when one shard fails", () => {
+describe("D-351: the unit-test shards under the one required check", () => {
+  it("the shard job is a matrix that keeps running when one shard fails: four on a pull request, three on main", () => {
     const block = jobBlock(SHARD_JOB);
     expect(block).toMatch(/^test-shard:\n/);
-    // CI-main-unit-three-shards (owner, 31 Dec 2026): push and pull request both run three unit shards. The
-    // single push shard took over 24 minutes and was the job holding a tip's run open, so the commit qualified
-    // nothing and the deploy walked back eight commits. Three on both paths, which is what this pins.
-    expect(block).toContain('include: ${{ fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    // CI-main-unit-three-shards (owner, 31 Dec 2026): three unit shards, not one. The single shard took over 24
+    // minutes and was the job holding a tip's run open, so the commit qualified nothing and the deploy walked back
+    // eight commits. That decision fixed the count at three on both paths; CI-pr-unit-four-shards raises a pull
+    // request to four and leaves main at three.
+    // CI-pr-unit-four-shards (2 Jan 2027): a pull request runs four, main keeps three. The whole suite is about
+    // 1300s of work and three shards land at 498/420/390s, so the tail is the suite's size rather than an
+    // imbalance; four put the slowest near 370s. Main's tail is its single journey shard, so it keeps three.
+    expect(block).toContain('include: ${{ github.event_name == \'pull_request\' && fromJSON(\'[{"shard":1,"total":4},{"shard":2,"total":4},{"shard":3,"total":4},{"shard":4,"total":4}]\') || fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
     expect(block).not.toContain('"total":1');
     expect(SHARD_JOB).toContain(`/\${{ matrix.total }})`);
   });
@@ -388,7 +392,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // cannot see because nothing imports a YAML (scripts/ciChangedWorkflowTests.mjs). It adds files too.
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
-      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
+      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} 2>&1 | tee "$changed_log"`,
+      // CI-pr-zero-selection (2 Jan 2027): a changed run that selected no test file at all falls back to the full
+      // shard inside the same step, so the required unit check cannot be green having executed nothing.
+      `              pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${workflow_test_files[@]}"`,
       // CI-pr-boundary-audits (29 Dec 2026): the import-graph audits run on a pull request that touches pages or

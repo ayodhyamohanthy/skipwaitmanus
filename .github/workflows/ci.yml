@@ -358,7 +358,15 @@ jobs:
         # walked back eight commits and shipped c460f7d52 while the tip's journeys sat green. The long pole is the
         # unit suite, not the journeys, and splitting it is the fix; the push-path timeout is a separate change
         # that buys headroom without shortening anything.
-        include: ${{ fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
+        # CI-pr-unit-four-shards (2 Jan 2027): a pull request runs FOUR unit shards, main keeps three. Measured on
+        # pull-request run 53311681211 (head 8cb6605f) and on the main push run 53310824756: the whole unit suite is
+        # about 1300s of work, and three shards land at 498/420/390s against a perfect split of 436s - the tail is the
+        # suite's size, not an imbalance, so no reordering of files shortens it. Four shards put the slowest unit job
+        # near 370s. On a pull request that is not UI-relevant the journeys skip and the run's tail becomes the unit
+        # shard at about 6m30s (typecheck 173s and the build 110s are well inside it); on a UI-relevant pull request
+        # the journeys at 408-513s stay the tail, and this change does not touch them. Main keeps three because its
+        # tail is the single journey shard at 1110s, so a fourth unit shard would buy nothing there.
+        include: ${{ github.event_name == 'pull_request' && fromJSON('[{"shard":1,"total":4},{"shard":2,"total":4},{"shard":3,"total":4},{"shard":4,"total":4}]') || fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -463,7 +471,18 @@ jobs:
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
-            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            # CI-pr-zero-selection (2 Jan 2027): --changed with --passWithNoTests exits 0 having run nothing when the
+            # diff selects no test file at all - vitest prints "No test files found, exiting with code 0" - so a pull
+            # request could pass the required unit check having executed no test. The changed run's own output is
+            # read: when it selected nothing, this shard runs its full slice instead, and says so in the log and in an
+            # annotation. A selection that cannot be read is not treated as an empty one, and a changed run that
+            # fails still fails here under `set -o pipefail` rather than reaching the fallback.
+            changed_log=$(mktemp)
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} 2>&1 | tee "$changed_log"
+            if grep -q "No test files found" "$changed_log"; then
+              echo "::warning title=Changed tests selected nothing::the diff from $BASE_SHA selects no test file, so this shard ran nothing; running the full shard instead of passing on zero tests."
+              pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
+            fi
             spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
             if [ -n "$spawned" ]; then
               mapfile -t spawned_tests <<< "$spawned"
@@ -516,7 +535,7 @@ jobs:
         run: |
           echo "unit test shards: $SHARDS"
           if [ "$SHARDS" != "success" ]; then
-            echo "::error::The unit test shards ended '$SHARDS'. This check passes only when all three shards succeed."
+            echo "::error::The unit test shards ended '$SHARDS'. This check passes only when every planned shard succeeds."
             exit 1
           fi
 
