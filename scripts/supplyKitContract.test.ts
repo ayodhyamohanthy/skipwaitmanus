@@ -44,7 +44,7 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
 
   it("states the current referral money and decline rules", () => {
     const text = kit();
-    expect(text).toContain("3 free referrals");
+    expect(text).toContain("First referral request free, no card.");
     expect(text).toContain("Referrers are never paid");
     expect(text).toMatch(/decline|Pass privately/i);
     expect(text).toMatch(/keeps the referral used|keeps the referral charged|stays spent|keeps the internal charge spent/i);

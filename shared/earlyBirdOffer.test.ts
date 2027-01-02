@@ -95,7 +95,7 @@ describe("truthful catalog-derived early bird copy", () => {
   });
 
   it("qualifies the catalog's monthly allowance at every level", () => {
-    expect(EARLY_BIRD_OFFER_COPY.freeAllowance).toContain(`${FREE_REFERRALS_PER_MONTH} free referrals every month at any level`);
+    expect(EARLY_BIRD_OFFER_COPY.freeAllowance).toContain("First referral request free, no card.");
     expect(EARLY_BIRD_OFFER_COPY.freeAllowance.includes("Add a card when you want more")).toBe(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD);
     expect(EARLY_BIRD_OFFER_COPY.freeAllowance.includes("no carry-forward")).toBe(FREE_ALLOWANCE_NO_CARRY_FORWARD);
     expect(EARLY_BIRD_OFFER_COPY.summary).toContain(EARLY_BIRD_OFFER_COPY.freeAllowance);
@@ -123,7 +123,7 @@ describe("truthful catalog-derived early bird copy", () => {
     expect(copy.summary).toContain("Fixture Mid to Senior: 18 founding memberships");
     expect(copy.summary).toContain("Fixture Senior to Executive: 19 founding memberships");
     expect(copy.summary).not.toContain("19 founding memberships (by application)");
-    expect(copy.freeAllowance).toBe("11 free referrals every month at any level.");
+    expect(copy.freeAllowance).toBe("First referral request free, no card.");
     expect(copy.summary).toContain(copy.freeAllowance);
   });
 });

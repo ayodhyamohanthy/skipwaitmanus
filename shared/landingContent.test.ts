@@ -127,7 +127,7 @@ describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-40
     expect(PRICING_CATEGORY_SUMMARY).not.toContain("free monthly allowance,");
   });
 
-  it("reverts byte-for-byte to the plain sentence when the mirror is off", async () => {
+  it("is the same sentence with the mirror off, because the first request needs no card either way", async () => {
     vi.resetModules();
     vi.doMock("./planFamily", async importOriginal => ({
       ...await importOriginal<typeof import("./planFamily")>(),
@@ -135,7 +135,7 @@ describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-40
     }));
     try {
       const mod = await import("./landingContent");
-      expect(mod.PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.");
+      expect(mod.PRICING_CATEGORY_SUMMARY).toBe(PRICING_CATEGORY_SUMMARY);
       expect(mod.PRICING_CATEGORY_SUMMARY).not.toContain("verified card");
     } finally {
       vi.doUnmock("./planFamily");

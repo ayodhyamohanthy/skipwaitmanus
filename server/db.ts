@@ -3656,6 +3656,10 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // the count here is of rows that already existed. It decides which refusal the person gets below, not whether the
     // request is allowed: the allowance itself is granted in the wallet cycle.
     const priorAsks=Number((await tx.select({n:count()}).from(referralRequests).where(eq(referralRequests.jobSeekerId,userId)))[0]?.n??0);
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): the card gates the SECOND REQUEST, not the credit balance. A waiting request
+    // costs nothing until a referrer can see it, so a refusal keyed on credits would let a cardless account send again for
+    // free - the count of requests the account has made is the thing the rule is about, and this is where it is enforced.
+    if(!sandbox&&priorAsks>0&&lockedWallet.cardValidatedAt==null)throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
@@ -3694,10 +3698,6 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       chargedCost=banded?.chargedCost;
       const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{
         if(!(error instanceof InsufficientCreditsError))throw error;
-        // FIRST-REQUEST-FREE (2 Jan 2027, owner): a seeker who has already used the free first request and has no card is
-        // refused for the card, not for a balance, so the message names the second request and the one place to go. It
-        // never says "no credits": that would send someone to buy a pack that cannot help them.
-        if(!sandbox&&priorAsks>0&&lockedWallet.cardValidatedAt==null)throw new Error(SECOND_REQUEST_NEEDS_CARD);
         throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");
       });
       const debitRow=(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.idempotencyKey,ledgerIdempotencyKeyCandidates(input.idempotencyKey,1)))).limit(1))[0];if(!debitRow)throw new Error("The referral credit debit was not recorded");

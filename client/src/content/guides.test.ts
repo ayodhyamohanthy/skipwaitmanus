@@ -18,7 +18,9 @@ describe("English guides state the verified-card free allowance (D-450000)", () 
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     const text = JSON.stringify(GUIDES);
     for (const claim of claims) expect(text, claim).toContain(claim);
-    expect(text).not.toMatch(/free monthly allowance/i);
+    // The generic "check whether a free monthly allowance is offered" advice stays; what may not stay is skipwait claiming
+    // one, in the old carded shape.
+    expect(text).not.toMatch(/free monthly allowance of (?:requests|referral requests)/i);
   });
 
   it("keeps the rest of each sentence, the links and the no-guarantee line unchanged", () => {

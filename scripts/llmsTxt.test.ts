@@ -3018,11 +3018,11 @@ describe("llms-full.txt (D-1367)", () => {
 // briefs must state that condition and never the unconditional "free monthly allowance" sentence.
 describe("free-allowance truth in both agent briefs (D-160000)", () => {
   it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
-    "states the 3 a month, verified-card, no-carry-forward allowance in %s",
+    "states the free first request, no card, and the no-carry-forward rule in %s",
     (_name, body) => {
-      const allowance = body.split("\n").find(line => line.includes("free referrals a month"));
+      const allowance = body.split("\n").find(line => line.includes("first referral request"));
       expect(allowance).toBeDefined();
-      expect(allowance).toContain("Seekers get a free first referral request with no card. Add a card when you want more. Paid plans add more.");
+      expect(allowance).toContain("Seekers get their first referral request free, no card. Add a card when you want more. Paid plans add more; no carry-forward.");
       expect(body).toContain("no card");
       expect(body).toContain("no carry-forward");
       expect(body).not.toMatch(/free monthly allowance/i);

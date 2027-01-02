@@ -361,7 +361,7 @@ describe("public MCP tools", () => {
       });
       const response = await request(app).post(freshMcp.PUBLIC_MCP_PATH).send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "how_it_works" } });
       const body = JSON.parse((response.body.result as { content: Array<{ text: string }> }).content[0].text);
-      expect(freshCopy.FREE_ALLOWANCE_LINE).toBe("3 free referrals a month at any level; no carry-forward.");
+      expect(freshCopy.FREE_ALLOWANCE_LINE).toBe("First referral request free, no card.");
       expect(body.cost).toBe(`Seekers get ${freshCopy.FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
       expect(body.cost).not.toContain("verified card");
       expect(body.cost).toContain("https://skipwait.me/pricing");

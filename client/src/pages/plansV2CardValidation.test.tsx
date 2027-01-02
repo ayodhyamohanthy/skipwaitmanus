@@ -58,7 +58,7 @@ describe("PlansV2 free card validation entry point (D-1126)", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<PlansV2 book="INR" />);
-    expect(freeCard().getByText(/no card needed/)).toBeTruthy();
+    expect(freeCard().getByText(/no card for your first request/)).toBeTruthy();
     expect(freeCard().getByRole("link", start).getAttribute("href")).toBe("/explore");
     expect(useAuth).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
