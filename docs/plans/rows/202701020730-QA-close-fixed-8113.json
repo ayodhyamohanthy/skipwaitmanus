@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-close-fixed-8113",
   "branch": "agent/queue/qa-close-fixed-8113-20270102",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4004",
   "dependsOn": [],
   "epic": "ROADMAP",
