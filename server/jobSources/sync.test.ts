@@ -472,7 +472,10 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
       return notModified(source);
     };
     const { store, applied } = storeOf(rows);
-    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    // The lane's clock and robots read are this test's own: the default crawler asks each host for its robots.txt
+    // over the real network, and that latency staggers the lanes so the overlap assertion fails whenever one host
+    // answers later than another. Pinning the clock to T also keeps the run's dates off the wall clock.
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0, clock: () => T.getTime(), crawlDelayMs: async () => null })(context);
     expect(out).toEqual({ processed: 6, failed: 0, notes: ["publish: 6 read, 0 published, 6 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
     expect(overlapAcrossProviders).toBe(true);
     // Due order is kept inside each provider.
