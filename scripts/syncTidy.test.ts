@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { NEVER_DELETE, PRIVATE_PREFIXES, idleHoursOf, parseIdleHours, parseWorktrees, planLocalBranch, planWorktree } from "./syncTidyCore.mjs";
+import { enrichMergedPullRequests } from "./sync-tidy.mjs";
+import { githubToken } from "./worktreeSweep.mjs";
 
 const SCRIPT = path.resolve(__dirname, "sync-tidy.mjs");
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -35,6 +37,62 @@ describe("planWorktree", () => {
     expect(planWorktree(tree({ idleHours: 5 })).reason).toContain("used in the last 24 h");
     expect(planWorktree(tree({ idleHours: 5 }), { minIdleHours: 4 }).action).toBe("remove");
   });
+ it("removes a clean, idle worktree whose HEAD is a merged pull request, and names the pull request", () => {
+ const plan = planWorktree(tree({ unpushed: 3, mergedPr: 7854 }));
+ expect(plan).toMatchObject({ action: "remove", mergedPr: 7854, reason: expect.stringContaining("#7854") });
+ });
+ it("does not let a merged pull request relax any other guard", () => {
+ expect(planWorktree(tree({ unpushed: 3 })).action).toBe("keep");
+ expect(planWorktree(tree({ unpushed: 3, mergedPr: 7854, files: 1 })).action).toBe("keep");
+ expect(planWorktree(tree({ unpushed: 3, mergedPr: 7854, locked: true })).action).toBe("keep");
+ expect(planWorktree(tree({ unpushed: 3, mergedPr: 7854, idleHours: 5 })).reason).toContain("used in the last 24 h");
+ expect(planWorktree(tree({ unpushed: 3, mergedPr: 7854, isMain: true })).action).toBe("keep");
+ expect(planWorktree(tree({ unpushed: 3, mergedPr: 7854, isCurrent: true })).action).toBe("keep");
+ });
+});
+
+describe("merged pull requests", () => {
+ const facts = (extra: Record<string, unknown> = {}) => ({ path: "/w", branch: "agent/queue/x", head: "a".repeat(40), isMain: false, isCurrent: false, locked: false, files: 0, unpushed: 2, idleHours: 48, ...extra });
+ const answer = (status: number, body: unknown) => async () => ({ ok: status === 200, status, json: async () => body });
+
+ it("takes the token from the environment, then from gh, and reports neither", () => {
+ expect(githubToken({ env: { GITHUB_TOKEN: "e" }, runGh: () => "g" })).toEqual({ token: "e", source: "GITHUB_TOKEN/GH_TOKEN" });
+ expect(githubToken({ env: { GH_TOKEN: "h" }, runGh: () => "g" })).toEqual({ token: "h", source: "GITHUB_TOKEN/GH_TOKEN" });
+ expect(githubToken({ env: {}, runGh: () => "g" })).toEqual({ token: "g", source: "gh auth token" });
+ expect(githubToken({ env: {}, runGh: () => null })).toBeNull();
+ });
+
+ it("records the merged pull request's number on the worktree facts", async () => {
+ const trees = [{ w: { path: "/w", branch: "agent/queue/x" }, facts: facts() }];
+ const found = await enrichMergedPullRequests(trees, { slug: { owner: "o", repo: "r" }, token: "t", fetchImpl: answer(200, [{ number: 7536, merged_at: "2026-12-31T20:43:28Z" }]) });
+ expect(found).toBe(1);
+ expect(trees[0].facts.mergedPr).toBe(7536);
+ expect(planWorktree(trees[0].facts).reason).toContain("#7536");
+ });
+
+ it("leaves the worktree as it was when GitHub says no, or does not answer", async () => {
+ const trees = [{ w: { path: "/w", branch: "agent/queue/x" }, facts: facts() }];
+ const quiet = { err: () => {} };
+ expect(await enrichMergedPullRequests(trees, { slug: { owner: "o", repo: "r" }, token: "t", fetchImpl: answer(200, []), ...quiet })).toBe(0);
+ expect(trees[0].facts.mergedPr).toBeUndefined();
+ expect(await enrichMergedPullRequests(trees, { slug: { owner: "o", repo: "r" }, token: "t", fetchImpl: answer(403, { message: "rate limited" }), ...quiet })).toBe(0);
+ expect(trees[0].facts.mergedPr).toBeUndefined();
+ expect(planWorktree(trees[0].facts).action).toBe("keep");
+ });
+
+ it("never looks at a worktree that is dirty, locked, current, in main or already on GitHub", async () => {
+ let calls = 0;
+ const counted = async () => { calls += 1; return { ok: true, status: 200, json: async () => [] }; };
+ const trees = [
+ { w: { path: "/a" }, facts: facts({ files: 1 }) },
+ { w: { path: "/b" }, facts: facts({ locked: true }) },
+ { w: { path: "/c" }, facts: facts({ isCurrent: true }) },
+ { w: { path: "/d" }, facts: facts({ unpushed: 0 }) },
+ { w: { path: "/e" }, facts: facts({ isMain: true }) },
+ ];
+ expect(await enrichMergedPullRequests(trees, { slug: { owner: "o", repo: "r" }, token: "t", fetchImpl: counted })).toBe(0);
+ expect(calls).toBe(0);
+ });
 });
 
 describe("planLocalBranch", () => {
@@ -133,6 +191,8 @@ describe("sync-tidy.mjs as a process", () => {
     expect(git(f.clone, "branch", "--list", "agent/queue/clean")).toBe("");
     for (const name of ["main", "agent/queue/local-only", "agent/queue/dirty", "agent/queue/unpushed"]) expect(git(f.clone, "branch", "--list", name)).not.toBe("");
     expect(applied.out).toContain("done: removed 2 worktree(s) and deleted");
+ // The receipt: a removal says why, so a cleanup that takes something is traceable to a reason.
+ expect(applied.out).toMatch(/removed worktree .*: clean, everything on GitHub, idle/);
   }, 60_000);
 
   it("keeps everything that was used recently under the default 24 hours", () => {
