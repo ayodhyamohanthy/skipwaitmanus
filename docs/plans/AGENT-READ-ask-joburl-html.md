@@ -1,6 +1,6 @@
 # AGENT-READ-ask-joburl-html: a plain fetch of `/ask?jobUrl=` answers the generic "Get referred." snapshot with no job facts
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zslrz8b65iui4r4n9rgut1u0jeoe92t30ukgahoyslrkheoln7d0rz7ww3ftpsu08szaic2bcs9rit26esfsp5a4remwhinew319o8hjev2syxerrk1roa9vykvyj7h9k24ecs1oxfyzk5cabo568a101ucrzopqiermt71xqc09rknmw9a03iee6434jn85y0shmonffhatevv8zedyl29mxcn229ozt1y28vlewhotnrulp44tgnu1.md) · row `docs/plans/rows/202701029000-AGENT-READ-ask-joburl-html.json` · branch `agent/queue/agent-read-ask-joburl-html-20270102`.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-z7y1rsdh1dsc741s0ze6q6w85brk2sakzrcp7cd03ywpdgvbtwzex10dqda8zuhqjuomidz635ni96kkca5buxf78qmzr9tr7cjkhkpaps5t99z70442x3isqgllz2ya26un4tf03da1nkabzhtpdsugrf18mxvpo267egzb5zlmsvjko53bk8xpjuppt658e4u5om45918mk2wveeit25ktuj25nfim610c83fxocmiq2h1xqestsq2p.md) · row `docs/plans/rows/202701029000-AGENT-READ-ask-joburl-html.json` · branch `agent/queue/agent-read-ask-joburl-html-20270102`.
 
 ## Why
 
@@ -41,7 +41,7 @@
 ## Sources
 
 - Code: `functions/_middleware.ts:35`; `scripts/prerender-public-pages.tsx:530-533`; `functions/explore/index.ts:1-4,69-140`; `functions/explore/[slug].ts:14-18`; `scripts/exploreQueryFunction.test.ts`; `shared/exploreQueryHtml.ts`; `shared/extensionHandoff.ts:43-47`; `shared/publicPageRead.ts`; `client/src/lib/askPrefill.ts:94-115`; `client/src/pages/Ask.tsx:71,106,116`; `client/src/pages/explore/jobLinkPrefill.ts:82-100,164-179`; `server/jobLinkPreviewRoutes.ts:240-261`; `server/jobLinkPreview.ts:12`.
-- Decisions: D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731561, D-443, D-1392, D-153, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-20270103000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001, D-443, D-1392, D-153, D-437, D-434, D-200, D-085, D-515.
 - Rows: `1647-AGENT-READ-explore-query.json`, `100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001-AGENT-READ-wall-job-markers.json`.
 - Live reads 04:03 UTC, 2 Jan 2027: `/ask?jobUrl=…`, `/ask`, `/api/job-link/preview`, `/explore?q=stripe`, `/llms.txt`.
 
