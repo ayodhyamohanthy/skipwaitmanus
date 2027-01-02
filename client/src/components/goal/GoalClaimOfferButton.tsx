@@ -249,9 +249,27 @@ export function GoalClaimOfferButton({
 /**
  * Signed-out desktop landing floating bottom-left offer pill; stays hidden while the cookie
  * consent banner is undecided so two fixed overlays never collide.
+ *
+ * OFFER-pill-clears-the-hero (2 Jan 2027, issue 8323): the pill is fixed bottom-left and the landing hero runs to
+ * the bottom of the first screen, so at every desktop width measured on 5ce7b94c it sat on top of hero content -
+ * 1280x720 covered 7,221 px2 of the CTA row (2,052 px2 of the "Create a free account" link itself, which the pill
+ * also won the pointer for), 1366x768 covered 1,200 px2 of the same link, 1024x768 covered the "Portugues (Brasil)"
+ * language link, and 1440x900 covered the first line of body copy under the search box. The class is right - max-gdesk
+ * is a real breakpoint (index.css:489, 641px) and max-gdesk:hidden is what keeps the pill off phones - so the fault is
+ * the overlay, not the variant. It now appears only once the first screen has scrolled away, which is also when an
+ * offer is worth making: before that the person is reading the hero, and the hero is what the pill was covering.
  */
 export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { enabled?: boolean }) {
   const [cookieOpen, setCookieOpen] = useState(() => readCookieConsent() === null);
+  const [pastFirstScreen, setPastFirstScreen] = useState(() => typeof window !== "undefined" && window.scrollY > window.innerHeight);
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+    const sync = () => setPastFirstScreen(window.scrollY > window.innerHeight);
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled || !cookieOpen) return;
@@ -266,12 +284,18 @@ export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { 
     };
   }, [enabled, cookieOpen]);
 
-  if (!enabled || cookieOpen) return null;
+  if (!enabled || cookieOpen || !pastFirstScreen) return null;
 
   return (
-    <div className="max-gdesk:hidden fixed bottom-5 left-5 z-30">
-      <GoalClaimOfferButton enabled={enabled} variant="floating" dismissible />
-    </div>
+    <>
+      {/* The pill is fixed, so it floats over whatever is under it. This spacer puts its height back at the end of the
+          flow, so the last thing on the page - the footer - clears it instead of sitting under it. It only exists while
+          the pill does, and it sits at the end of the document, so it shifts nothing that is on screen. */}
+      <div aria-hidden="true" className="max-gdesk:hidden h-16" />
+      <div className="max-gdesk:hidden fixed bottom-5 left-5 z-30">
+        <GoalClaimOfferButton enabled={enabled} variant="floating" dismissible />
+      </div>
+    </>
   );
 }
 
