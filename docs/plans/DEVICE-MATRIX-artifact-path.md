@@ -51,3 +51,4 @@ Registration only; a separate assignment implements.
 ## Status
 
 - DEVICE-MATRIX-artifact-path: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main `84445c33a7`; packet and row only.
+- DEVICE-MATRIX-artifact-path: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-02 — branch agent/queue/device-matrix-artifact-path.
