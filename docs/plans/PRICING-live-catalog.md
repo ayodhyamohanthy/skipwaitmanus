@@ -48,11 +48,22 @@ live values either: the web deploy job holds no Chargebee or database credential
 `CLOUDFLARE_*` only), so a build step could only fetch the public endpoint, which would bake build-time
 availability into a page whose purpose is freshness.
 
-## The one change that shipped
+## The /premium sitemap change was built, then abandoned
 
-`/premium` loses its sitemap entry in `shared/sitemap.ts` and keeps everything else: the route stays
-(`client/src/App.tsx`), the prerendered snapshot stays, and `shared/publicRoutes.ts` is untouched - it is the
-prerender's route registry, and `scripts/prerender-public-pages.tsx:445` throws if a snapshot's route is not
-declared there. No canonical change: a canonical on a live money page is the owner's call.
+The plan was: `/premium` loses its sitemap entry in `shared/sitemap.ts`, keeps its route, keeps its prerendered
+snapshot, and `shared/publicRoutes.ts` stays untouched. It was built and it does not work, because the repo
+enforces that the sitemap and the public routes name the same set, in three places:
 
-`shared/sitemap.test.ts` pins it, red-first: `/premium` absent, `/plans` and `/pricing` still present.
+- `server/sitemapCoverage.test.ts` - the two lists must be equal; with `/premium` removed from one side it
+  fails "expected [...] to deeply equal [...]", naming `"/premium"` as the difference.
+- `server/sitemapRoutes.test.ts` - the served sitemap must include `/premium`; it fails "to include '/premium'".
+- `scripts/seoRouteCoverage.test.ts` - the prerendered `<loc>` count must match; 53 against 54.
+
+Measured on the branch at `1e8375a80`: 3 failed, 45 passed across those three files. Dropping `/premium` from
+`publicRoutes.ts` as well would satisfy all three and cost the prerendered HTML of a live money page, so the
+invariant is worth more than the entry and the whole change was abandoned. No code change ships.
+
+The lesson is worth keeping beside the finding, because it is the same one as the `!important` injection that
+hid the landing cascade fault: the two files the change edited passed 32/32, and the three files that enforce
+the rule the change broke were not in that run. A suite answers the question you ask it, and the question that
+matters is the cross-file one.

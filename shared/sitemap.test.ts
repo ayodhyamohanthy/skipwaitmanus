@@ -213,16 +213,6 @@ describe("existing sitemap behavior", () => {
     );
   });
 
-  // PRICING-live-catalog (owner, 2 Jan 2027): /premium is where credits are bought while packs are on sale,
-  // so it keeps its route and its prerender; it loses only its sitemap entry, because /plans is the page
-  // that answers what can be bought now. Red-first: this fails while /premium is still in the list.
-  it("keeps the credits page out of the sitemap while /plans carries the money question", () => {
-    const paths = SITEMAP_STATIC_ROUTES.map(entry => entry.path);
-    expect(paths).not.toContain("/premium");
-    expect(paths).toContain("/plans");
-    expect(paths).toContain("/pricing");
-  });
-
   it("keeps static routes independent of SEO publications", () => {
     const before = JSON.stringify(SITEMAP_STATIC_ROUTES);
     expect(SITEMAP_STATIC_ROUTES).toEqual(expect.arrayContaining([
