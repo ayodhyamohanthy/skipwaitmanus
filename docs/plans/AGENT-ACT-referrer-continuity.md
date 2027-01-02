@@ -56,4 +56,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-continuity: todo — registered by CEO review (D-085, D-515 stand-in — agent readiness (D-443): a person's action with no agent path) on origin/main `77a9df265f`, 2 Jan 2027; packet and row only, no runtime change.
+- AGENT-ACT-referrer-continuity: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 56fb — 2027-01-02 — branch agent/queue/agent-act-referrer-continuity; registered by CEO review (D-085, D-515 stand-in — agent readiness (D-443): a person's action with no agent path) on origin/main `77a9df265f`, 2 Jan 2027; packet and row only, no runtime change so far.
