@@ -193,6 +193,13 @@ jobs:
           # what hid a stale API for hours on 20 Dec 2026 and again tonight.
           live_ancestor=false
           head_ancestor=false
+          # DEPLOY-ship-newest-green (owner, 2 Jan 2027): when the requested head cannot ship, the decision may ship
+          # the newest green main commit in its place, and it needs to know production is an ancestor of that commit
+          # before it may. Computed here, from git, rather than asserted by the decision script.
+          live_ancestor_of_target=false
+          if [ "$live" != "unknown" ] && [ -n "${newest:-}" ]; then
+            if git merge-base --is-ancestor "$live" "$newest" 2>/dev/null; then live_ancestor_of_target=true; fi
+          fi
           if [ "$live" != "unknown" ]; then
             if git merge-base --is-ancestor "$live" "$requested" 2>/dev/null; then live_ancestor=true; fi
             if git merge-base --is-ancestor "$requested" "$live" 2>/dev/null; then head_ancestor=true; fi
@@ -200,6 +207,7 @@ jobs:
           decision=$(node scripts/deployTargetDecision.mjs \
             --live "$live" --target "$newest" --tip "$tip" --head "$requested" \
             --requested-state "$requested_state" --requested-why "$requested_why" \
+            --live-ancestor-of-target "$live_ancestor_of_target" \
             --live-ancestor-of-head "$live_ancestor" --head-ancestor-of-live "$head_ancestor")
           is_tip=$(printf '%s\n' "$decision" | sed -n 's/^is_tip=//p')
           blocked=$(printf '%s\n' "$decision" | sed -n 's/^blocked=//p')
