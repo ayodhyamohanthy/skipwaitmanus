@@ -93,4 +93,4 @@ The existing test only covers `resolveDevices([pool[0]])` (`scripts/browserstack
 
 ## Status
 
-- DEVICE-MATRIX-ios-small-fallback: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `2357abec3d`, 1 Jan 2027; packet and row only, no runtime change.
+- DEVICE-MATRIX-ios-small-fallback: in progress — deepseek-v4.1-flash · d97a — 2027-01-02 — branch agent/queue/device-matrix-ios-small-fallback. Registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `2357abec3d`, 1 Jan 2027; packet and row only, no runtime change.
