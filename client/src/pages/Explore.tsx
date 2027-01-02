@@ -32,7 +32,8 @@ import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingMeta";
 import { SEARCH_JOB_LINK_MAX, SEARCH_QUERY_MAX, type SearchJobHit } from "@shared/search";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
-import { buildJobsResultsSearch, jobsResultsQuerySchema } from "@shared/jobsResults";
+import { EMPTY_EXPLORE_JOB_FILTERS, exploreJobsHref, type ExploreJobFilters } from "./explore/exploreJobFilters";
+import { ExploreJobFilterRow } from "./explore/ExploreJobFilterRow";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
@@ -131,6 +132,10 @@ export default function Explore() {
   // EXPLORE-directory-chunk (D-590): the directory shows 24 rows at a time; a query or function change resets the chunk.
   const [visibleCount, setVisibleCount] = useState(DIRECTORY_CHUNK_SIZE);
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
+  // EXPLORE-filters: level, date posted, work mode and stated salary. They travel to /jobs in the same
+  // navigation as the words and the place, and the /jobs aggregate applies them in its one request -
+  // so this row adds no round trip and needs no facets of its own.
+  const [jobFilters, setJobFilters] = useState<ExploreJobFilters>(EMPTY_EXPLORE_JOB_FILTERS);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
   // EXPLORE-real-device-paint (D-1168, issue 4994): warm the ask drawer's chunk graph after the first paint,
@@ -345,7 +350,7 @@ export default function Explore() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const clearFilters = () => { updateQuery(""); setFn(null); };
+  const clearFilters = () => { updateQuery(""); setFn(null); setJobFilters(EMPTY_EXPLORE_JOB_FILTERS); };
 
   // The next step's single black commit: an unambiguous search opens the
   // company's door; an answered no-match routes to /ask's paste-a-link path
@@ -399,8 +404,9 @@ export default function Explore() {
     if (universalCommit) {
       if (universalCommit.kind === "title-results") {
         // SPEC-first-ask A: keep the typed words and current place, not the first job's company.
-        const filters = jobsResultsQuerySchema.parse({ q: query, loc: location });
-        navigate(`/jobs${buildJobsResultsSearch(filters)}`);
+        // EXPLORE-filters: the row's choices go with the words and the place, in one URL the /jobs
+        // page already parses.
+        navigate(exploreJobsHref(query, location, jobFilters));
       } else if (universalCommit.kind === "job") {
         const { job } = universalCommit;
         openJobLink(job.companySlug, job.applyUrl, job);
@@ -519,9 +525,11 @@ export default function Explore() {
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
-        {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
-            city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
+        {/* CLS-explore-front-door (31 Dec 2026, rebased 2 Jan 2027): the results block is NOT here. It
+            renders below the search block, because it is null until the search answers and then arrives
+            3,920px tall. Rendered here, it inserted four thousand pixels above the block the reader was
+            looking at: measured CLS 0.7512 in four identical runs at 390x844, 0.742 in Lighthouse,
+            against a 0.1 bar. A 651px block travelled most of a page, which is where the number came from. */}
         {/* CONSENT-first-step-band (D-10002): on a first-visit phone the pinned consent card sits over the Search
             commit at 320x640 and 360x640, so the top spacing collapses by the published band (--sw-consent-height)
             to lift the first step clear on first load, and the block pays the band as its scroll margin and bottom
@@ -592,6 +600,9 @@ export default function Explore() {
           </div>
           {invalidMessage ? <p id={invalidId} data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{invalidMessage}</p> : null}
           {typeahead ? <CompanySearchStatus search={companySearch} unlisted={noMatch} onSearchInstead={setExactFor} /> : null}
+          {/* EXPLORE-filters: only once there are words to filter. On first load /explore stays one box -
+              a filter row standing over an empty search turns the page into a form. */}
+          {typeahead && query.trim() !== "" ? <ExploreJobFilterRow value={jobFilters} onChange={setJobFilters} /> : null}
           {typeahead ? (
             <>
               <p id={locationHelpId} className="mt-2 text-g-meta text-g-ink-3">
@@ -613,6 +624,24 @@ export default function Explore() {
           <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
+        {/* CLS-explore-front-door: the search found what it found BELOW the box that asked for it.
+
+            Why here: the results block renders nothing until the search answers, then arrives as a
+            section thousands of pixels tall. In its old position above the search block it grew
+            upward through the page the reader was on - 0.7512 CLS in four identical runs, 0.742 in
+            Lighthouse, a 651px block travelling most of a page. Below the box, growth happens under
+            everything painted, so nothing above it can move.
+
+            What this does to the first load: nothing at all. The block is null in both positions
+            before a query, so the first paint is the same elements in the same order at the same
+            heights - nothing is reserved, nothing is a placeholder, no min-height holds a gap under
+            the prompt.
+
+            This also restores SPEC-first-ask A's own order (heading, search box, results, best bets).
+            The shipped code had results above the box, which is both the shift and a page that put
+            answers before the thing you type into; fixing the shift and matching the spec are the
+            same edit. */}
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />

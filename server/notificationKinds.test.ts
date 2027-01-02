@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { transitionNotificationKind } from "./notificationKinds";
-import { notificationItemSchema } from "../client/src/components/alerts/notifications";
+import { notificationItemSchema } from "../client/src/pages/goal/alerts/notifications";
 
 describe("notification kinds", () => {
   it("maps transitions to kinds", () => {
