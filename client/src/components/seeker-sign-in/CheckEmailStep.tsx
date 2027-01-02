@@ -17,8 +17,8 @@ export function CheckEmailStep({ email, origin, onBack }: CheckEmailStepProps) {
     <p className="flex items-center gap-2 text-g-label"><MailCheck className="size-4" aria-hidden="true" />Check your email</p>
     <p className="text-g-meta leading-relaxed text-g-ink-2">
       {origin === "sign_up"
-        ? <>If <strong className="break-all text-g-ink">{email}</strong> can use a password on skipwait.me, we&apos;ve sent it a link to set one. Open it to finish creating your account.</>
-        : <>To keep your account safe, this address needs confirming first. If <strong className="break-all text-g-ink">{email}</strong> can sign in with a password, we&apos;ve sent it a link to set your password and finish signing in.</>}
+        ? <>If <strong className="break-all text-g-ink">{email}</strong> can use a password on skipwait.me, a link to set one is on its way. Open it to finish creating your account.</>
+        : <>To keep your account safe, this address needs confirming first. If <strong className="break-all text-g-ink">{email}</strong> can sign in with a password, a link to set your password and finish signing in is on its way.</>}
     </p>
     <p className="text-g-meta leading-relaxed text-g-ink-3">Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.</p>
     {/* An inline link inside the sentence with a phone-sized tap target; a full page load, so
