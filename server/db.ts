@@ -6698,7 +6698,8 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     // D-956: match the joiner's work-email domain against the invitation company's listed domain family.
     const invitationFamily = invitation.inviterUserId === joinerUserId ? undefined : await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain);
     if (!invitationFamily?.domains.includes(workEmailDomain)) {
-      await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
+      // REFER-coverage-invite-burn: a self or wrong-domain attempt is refused without burning the invitation,
+      // so a forwarded link opened at another company leaves it active for the rightful colleague.
       return { rewarded: false as const, reason: "ineligible" as const };
     }
     if (SUPPLY_REWARD_V2_ENABLED) {
