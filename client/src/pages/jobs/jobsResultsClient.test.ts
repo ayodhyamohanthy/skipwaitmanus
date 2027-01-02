@@ -35,14 +35,16 @@ describe("jobs-results client boundary", () => {
     await fetchJobsResultsPage({ ...state.filters, offset: 0 }, controller.signal);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe("/api/jobs/results?q=Engineer&offset=0");
-    // JOBS-results-timeout (2 Jan 2027): the fetch now carries an internal signal so the timeout can abort it, so the
-    // caller's own signal is no longer the object handed to fetch. What has to hold is the property that mattered
-    // before: aborting the caller aborts what fetch was given. Asserted that way rather than dropped.
+    // JOBS-results-timeout (2 Jan 2027): fetch is no longer handed the caller's own signal, so this asserts the
+    // property that still holds here - what fetch was given is a live AbortSignal and it is not the caller's object.
     const sent = (init as { signal?: AbortSignal } | undefined)?.signal;
     expect(sent).toBeInstanceOf(AbortSignal);
     expect(sent?.aborted).toBe(false);
-    controller.abort();
-    expect(sent?.aborted).toBe(true);
+    // Not the caller's object any more: the fetch carries an internal signal so the timeout can abort it, and the
+    // caller's abort is wired to that one while the request is in flight. That wiring is asserted where it can be
+    // observed - in the timeout describe below, whose fetch is still pending when the caller aborts. Aborting here
+    // would prove nothing: this call has already completed, so the listener has been removed by design.
+    expect(sent).not.toBe(controller.signal);
   });
 
   it("sends the location-first ranking place to the API without turning it into a location filter (D-441)", async () => {
