@@ -144,6 +144,45 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
   });
 
+  // OFFER-pill-clears-the-faq (2 Jan 2027): the pill must never render while the FAQ section is inside its own
+  // footprint, because a SUMMARY there is the control that opens the answer and the pill was taking the click.
+  // Two states only: clear of the section, or not rendered at all.
+  it("does not render while the FAQ section is inside the pill's footprint, and comes back once it has passed", () => {
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    setScrollY(1200);
+    Object.defineProperty(window, "innerHeight", { value: 768, writable: true, configurable: true });
+
+    const faq = document.createElement("section");
+    faq.setAttribute("data-testid", "landing-faq");
+    document.body.appendChild(faq);
+    // The pill sits bottom-left, 20px in: at 768 tall its band is roughly 706-748.
+    const at = (top: number, bottom: number) => {
+      faq.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 1024, width: 1024, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    };
+
+    at(700, 1200); // the section covers the pill's band
+    const overlapping = render(<LandingClaimOfferPill enabled />);
+    expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
+    overlapping.unmount();
+
+    at(1200, 1800); // the section has passed below the pill's band
+    render(<LandingClaimOfferPill enabled />);
+    expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
+    faq.remove();
+  });
+
+  it("removes the scroll and resize listeners it added for the FAQ gate", () => {
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    setScrollY(1200);
+    const remove = vi.spyOn(window, "removeEventListener");
+    const view = render(<LandingClaimOfferPill enabled />);
+    view.unmount();
+    const removed = remove.mock.calls.map(([type]) => type);
+    expect(removed).toContain("scroll");
+    expect(removed).toContain("resize");
+    remove.mockRestore();
+  });
+
   it("fails closed when signed-in subscription check detects an active plan, and makes zero requests when off or signed out", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);

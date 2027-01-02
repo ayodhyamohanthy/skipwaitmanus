@@ -15,7 +15,7 @@ export const HOME_FAQ = LANDING_FAQ.filter(item => item.question !== "What does 
 export function LandingFaq() {
   const content = useLandingContent();
   return (
-    <section aria-label={content.faqKicker} className="border-b border-g-hairline">
+    <section aria-label={content.faqKicker} data-testid="landing-faq" className="border-b border-g-hairline">
       <div className="mx-auto max-w-[1120px] px-5 py-12 gdesk:px-8 gdesk:py-24">
         <p className="flex items-center gap-2 font-g-mono text-[11px] font-medium uppercase tracking-[0.14em] text-g-ink-3">
           <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-g-ink" />{content.faqKicker}
