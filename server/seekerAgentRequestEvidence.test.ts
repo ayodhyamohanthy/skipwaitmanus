@@ -142,7 +142,7 @@ describe("agent request-evidence switches and unavailable service (D-443 (2), D-
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.evidence).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -153,7 +153,7 @@ describe("agent request-evidence switches and unavailable service (D-443 (2), D-
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.evidence).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -164,7 +164,7 @@ describe("agent request-evidence switches and unavailable service (D-443 (2), D-
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "request_evidence_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -173,7 +173,7 @@ describe("agent request-evidence switches and unavailable service (D-443 (2), D-
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "request_evidence_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -182,7 +182,7 @@ describe("agent request-evidence switches and unavailable service (D-443 (2), D-
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "request_evidence_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -243,7 +243,7 @@ describe("GET /api/agent/v1/requests/:requestId/evidence (D-443 (2), D-640000)",
       const res = await auth(request(app.app).get(path));
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "request_evidence_not_available"});
       expect(app.evidence).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
     }
@@ -254,7 +254,7 @@ describe("GET /api/agent/v1/requests/:requestId/evidence (D-443 (2), D-640000)",
     const res = await readRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "request_evidence_not_available"});
     expect(app.evidence).toHaveBeenCalledExactlyOnceWith(7, 41);
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -311,7 +311,7 @@ describe("agent request-evidence auth refusals (D-443 (2), D-640000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 past the route's 30/minute limiter", async () => {
@@ -321,7 +321,7 @@ describe("agent request-evidence auth refusals (D-443 (2), D-640000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

@@ -182,13 +182,13 @@ describe("agent referral-link routes (D-443 (2), D-80001)", () => {
     expect((await readRequest(harness.app)).status).toBe(200);
     const screen = await screenNameRequest(harness.app, { screenName: CHOSEN });
     expect(screen.status).toBe(403);
-    expect(screen.body).toEqual({ error: SCOPE });
+    expect(screen.body).toEqual({ error: SCOPE, code: "referral_link_scope"});
     const paused = await pauseRequest(harness.app);
     expect(paused.status).toBe(403);
-    expect(paused.body).toEqual({ error: SCOPE });
+    expect(paused.body).toEqual({ error: SCOPE, code: "referral_link_scope"});
     const resumed = await resumeRequest(harness.app);
     expect(resumed.status).toBe(403);
-    expect(resumed.body).toEqual({ error: SCOPE });
+    expect(resumed.body).toEqual({ error: SCOPE, code: "referral_link_scope"});
     expect(harness.setScreenName).not.toHaveBeenCalled();
     expect(harness.pause).not.toHaveBeenCalled();
     expect(harness.resume).not.toHaveBeenCalled();
@@ -267,10 +267,10 @@ describe("agent referral-link routes (D-443 (2), D-80001)", () => {
     const harness = makeApp();
     const paused = await auth(request(harness.app).post(PAUSE)).send({ extra: true });
     expect(paused.status).toBe(400);
-    expect(paused.body).toEqual({ error: INVALID });
+    expect(paused.body).toEqual({ error: INVALID, code: "referral_link_invalid"});
     const resumed = await auth(request(harness.app).post(RESUME)).send({ extra: true });
     expect(resumed.status).toBe(400);
-    expect(resumed.body).toEqual({ error: INVALID });
+    expect(resumed.body).toEqual({ error: INVALID, code: "referral_link_invalid"});
     expect(harness.pause).not.toHaveBeenCalled();
     expect(harness.resume).not.toHaveBeenCalled();
   });
@@ -293,24 +293,24 @@ describe("agent referral-link routes (D-443 (2), D-80001)", () => {
     const read = makeApp({ readError: verifyError });
     const readRes = await readRequest(read.app);
     expect(readRes.status).toBe(403);
-    expect(readRes.body).toEqual({ error: "Verify your company email before creating your link" });
+    expect(readRes.body).toEqual({ error: "Verify your company email before creating your link", code: "referral_link_verified_only"});
 
     const name = makeApp({ setNameError: verifyError });
     const nameRes = await screenNameRequest(name.app, { screenName: CHOSEN });
     expect(nameRes.status).toBe(403);
-    expect(nameRes.body).toEqual({ error: "Verify your company email before naming your link" });
+    expect(nameRes.body).toEqual({ error: "Verify your company email before naming your link", code: "verify_company_email_to_name_link"});
 
     const resume = makeApp({ resumeError: verifyError });
     const resumeRes = await resumeRequest(resume.app);
     expect(resumeRes.status).toBe(403);
-    expect(resumeRes.body).toEqual({ error: "Verify your company email before turning your link back on" });
+    expect(resumeRes.body).toEqual({ error: "Verify your company email before turning your link back on", code: "verify_company_email_to_resume_link"});
   });
 
   it("answers 503 referralLinkUnavailable when the dep is missing and records a failure", async () => {
     const harness = makeApp({ noDep: true });
     for (const res of [await readRequest(harness.app), await screenNameRequest(harness.app, { screenName: CHOSEN }), await pauseRequest(harness.app), await resumeRequest(harness.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referral_link_unavailable"});
     }
     expect(harness.events.filter(entry => entry.outcome === "failure").length).toBeGreaterThanOrEqual(4);
   });
@@ -320,19 +320,19 @@ describe("agent referral-link routes (D-443 (2), D-80001)", () => {
     const read = makeApp({ readError: fail() });
     const readRes = await readRequest(read.app);
     expect(readRes.status).toBe(503);
-    expect(readRes.body).toEqual({ error: UNAVAILABLE });
+    expect(readRes.body).toEqual({ error: UNAVAILABLE, code: "referral_link_unavailable"});
     const name = makeApp({ setNameError: fail() });
     const nameRes = await screenNameRequest(name.app, { screenName: CHOSEN });
     expect(nameRes.status).toBe(503);
-    expect(nameRes.body).toEqual({ error: UNAVAILABLE });
+    expect(nameRes.body).toEqual({ error: UNAVAILABLE, code: "referral_link_unavailable"});
     const paused = makeApp({ pauseError: fail() });
     const pauseRes = await pauseRequest(paused.app);
     expect(pauseRes.status).toBe(503);
-    expect(pauseRes.body).toEqual({ error: UNAVAILABLE });
+    expect(pauseRes.body).toEqual({ error: UNAVAILABLE, code: "referral_link_unavailable"});
     const resumed = makeApp({ resumeError: fail() });
     const resumeRes = await resumeRequest(resumed.app);
     expect(resumeRes.status).toBe(503);
-    expect(resumeRes.body).toEqual({ error: UNAVAILABLE });
+    expect(resumeRes.body).toEqual({ error: UNAVAILABLE, code: "referral_link_unavailable"});
   });
 
   it("answers 404 while the agent switch is off, before identity or store work", async () => {

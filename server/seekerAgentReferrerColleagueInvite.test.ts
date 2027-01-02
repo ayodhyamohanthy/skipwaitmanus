@@ -128,7 +128,7 @@ describe("agent colleague-invite switches and unavailable store (D-443 (2), D-75
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe("agent colleague-invite switches and unavailable store (D-443 (2), D-75
     const off = makeApp({ inviteEnabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("agent colleague-invite switches and unavailable store (D-443 (2), D-75
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_colleague_invite_unavailable"});
     expect(app.access).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -171,7 +171,7 @@ describe("agent colleague-invite switches and unavailable store (D-443 (2), D-75
       const res = await readRequest(app.app);
       expect(res.status).toBe(503);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_colleague_invite_unavailable"});
       expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
       expect(app.load).toHaveBeenCalledTimes(expectedLoadCalls);
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -183,7 +183,7 @@ describe("agent colleague-invite switches and unavailable store (D-443 (2), D-75
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_colleague_invite_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -281,7 +281,7 @@ describe("agent colleague-invite auth refusals (D-443 (2), D-750000000000)", () 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

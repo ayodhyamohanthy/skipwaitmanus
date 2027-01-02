@@ -132,16 +132,16 @@ describe("agent company-alert switches (D-443 (2), D-734)", () => {
     const app = makeApp({ companyAlertsDep: false });
     const list = await send(app.app, "get", "/api/agent/v1/company-alerts");
     expect(list.status).toBe(503);
-    expect(list.body).toEqual({ error: "We could not load your company alerts." });
+    expect(list.body).toEqual({ error: "We could not load your company alerts.", code: "company_alerts_unavailable"});
     const create = await send(app.app, "post", "/api/agent/v1/company-alerts").send(INPUT);
     expect(create.status).toBe(503);
-    expect(create.body).toEqual({ error: "We could not save this company alert." });
+    expect(create.body).toEqual({ error: "We could not save this company alert.", code: "company_alert_save_unavailable"});
     const patch = await send(app.app, "patch", "/api/agent/v1/company-alerts/41").send({ paused: true });
     expect(patch.status).toBe(503);
-    expect(patch.body).toEqual({ error: "We could not update this company alert." });
+    expect(patch.body).toEqual({ error: "We could not update this company alert.", code: "company_alert_update_unavailable"});
     const del = await send(app.app, "delete", "/api/agent/v1/company-alerts/41");
     expect(del.status).toBe(503);
-    expect(del.body).toEqual({ error: "We could not remove this company alert." });
+    expect(del.body).toEqual({ error: "We could not remove this company alert.", code: "company_alert_remove_unavailable"});
   });
 });
 
@@ -161,7 +161,7 @@ describe("GET /api/agent/v1/company-alerts (D-443 (2), D-734)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/company-alerts"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your company alerts." });
+    expect(res.body).toEqual({ error: "We could not load your company alerts.", code: "company_alerts_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_list", outcome: "failure" }));
   });
 });
@@ -183,7 +183,7 @@ describe("POST /api/agent/v1/company-alerts (D-443 (2), D-734)", () => {
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await auth(request(app.app).post("/api/agent/v1/company-alerts")).send(INPUT);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyAlertsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyAlertsScope, code: "company_alerts_scope"});
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_create", outcome: "denied", detail: AGENT_ERROR.companyAlertsScope }));
   });
@@ -194,7 +194,7 @@ describe("POST /api/agent/v1/company-alerts (D-443 (2), D-734)", () => {
       const app = makeApp();
       const res = await auth(request(app.app).post("/api/agent/v1/company-alerts")).send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: "Check the company domain and try again." });
+      expect(res.body).toEqual({ error: "Check the company domain and try again.", code: "invalid_company_domain"});
       expect(app.create).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_create", outcome: "denied" }));
     }
@@ -211,7 +211,7 @@ describe("POST /api/agent/v1/company-alerts (D-443 (2), D-734)", () => {
       const app = makeApp({ createError: new Error(message) });
       const res = await auth(request(app.app).post("/api/agent/v1/company-alerts")).send(INPUT);
       expect(res.status, message).toBe(status);
-      expect(res.body).toEqual({ error: status === 503 ? "We could not save this company alert." : message });
+      expect(res.body).toEqual({ error: status === 503 ? "We could not save this company alert." : message, code: status === 503 ? "company_alerts_unavailable" : "invalid_company_alert" });
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_create", outcome }));
     }
   });
@@ -244,10 +244,10 @@ describe("PATCH and DELETE /api/agent/v1/company-alerts/:alertId (D-443 (2), D-7
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const patch = await auth(request(app.app).patch("/api/agent/v1/company-alerts/41")).send({ paused: true });
     expect(patch.status).toBe(403);
-    expect(patch.body).toEqual({ error: AGENT_ERROR.companyAlertsScope });
+    expect(patch.body).toEqual({ error: AGENT_ERROR.companyAlertsScope, code: "company_alerts_scope"});
     const del = await auth(request(app.app).delete("/api/agent/v1/company-alerts/41"));
     expect(del.status).toBe(403);
-    expect(del.body).toEqual({ error: AGENT_ERROR.companyAlertsScope });
+    expect(del.body).toEqual({ error: AGENT_ERROR.companyAlertsScope, code: "company_alerts_scope"});
     expect(app.setPaused).not.toHaveBeenCalled();
     expect(app.remove).not.toHaveBeenCalled();
   });
@@ -258,11 +258,11 @@ describe("PATCH and DELETE /api/agent/v1/company-alerts/:alertId (D-443 (2), D-7
       const app = makeApp();
       const res = await auth(request(app.app).patch(`/api/agent/v1/company-alerts/${id}`)).send({ paused: true });
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid alert" });
+      expect(res.body).toEqual({ error: "Invalid alert", code: "invalid_alert"});
       expect(app.setPaused).not.toHaveBeenCalled();
       const del = await auth(request(app.app).delete(`/api/agent/v1/company-alerts/${id}`));
       expect(del.status, id).toBe(400);
-      expect(del.body).toEqual({ error: "Invalid alert" });
+      expect(del.body).toEqual({ error: "Invalid alert", code: "invalid_alert"});
       expect(app.remove).not.toHaveBeenCalled();
     }
     for (const body of [{}, { paused: "yes" }, { paused: 1 }, { paused: true, extra: 1 }]) {
@@ -270,7 +270,7 @@ describe("PATCH and DELETE /api/agent/v1/company-alerts/:alertId (D-443 (2), D-7
       const app = makeApp();
       const res = await auth(request(app.app).patch("/api/agent/v1/company-alerts/41")).send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: "Choose pause or resume for this alert." });
+      expect(res.body).toEqual({ error: "Choose pause or resume for this alert.", code: "company_alert_action_required"});
       expect(app.setPaused).not.toHaveBeenCalled();
     }
   });
@@ -280,14 +280,14 @@ describe("PATCH and DELETE /api/agent/v1/company-alerts/:alertId (D-443 (2), D-7
     const patch = makeApp({ setPausedError: notFound });
     const patchRes = await auth(request(patch.app).patch("/api/agent/v1/company-alerts/41")).send({ paused: true });
     expect(patchRes.status).toBe(404);
-    expect(patchRes.body).toEqual({ error: notFound.message });
+    expect(patchRes.body).toEqual({ error: notFound.message, code: "company_alert_not_found"});
     expect(patch.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_update", outcome: "denied", detail: "alert 41" }));
 
     resetAgentCallWindowsForTest();
     const del = makeApp({ removeError: notFound });
     const delRes = await auth(request(del.app).delete("/api/agent/v1/company-alerts/41"));
     expect(delRes.status).toBe(404);
-    expect(delRes.body).toEqual({ error: notFound.message });
+    expect(delRes.body).toEqual({ error: notFound.message, code: "company_alert_not_found" });
     expect(del.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_delete", outcome: "denied", detail: "alert 41" }));
   });
 
@@ -295,14 +295,14 @@ describe("PATCH and DELETE /api/agent/v1/company-alerts/:alertId (D-443 (2), D-7
     const patch = makeApp({ setPausedError: new Error("Database unavailable") });
     const patchRes = await auth(request(patch.app).patch("/api/agent/v1/company-alerts/41")).send({ paused: true });
     expect(patchRes.status).toBe(503);
-    expect(patchRes.body).toEqual({ error: "We could not update this company alert." });
+    expect(patchRes.body).toEqual({ error: "We could not update this company alert.", code: "company_alerts_unavailable"});
     expect(patch.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_update", outcome: "failure", detail: "alert 41" }));
 
     resetAgentCallWindowsForTest();
     const del = makeApp({ removeError: new Error("We could not remove this alert") });
     const delRes = await auth(request(del.app).delete("/api/agent/v1/company-alerts/41"));
     expect(delRes.status).toBe(503);
-    expect(delRes.body).toEqual({ error: "We could not remove this company alert." });
+    expect(delRes.body).toEqual({ error: "We could not remove this company alert.", code: "company_alerts_unavailable" });
     expect(del.events).toContainEqual(expect.objectContaining({ action: "agent.company_alert_delete", outcome: "failure", detail: "alert 41" }));
   });
 });
@@ -337,6 +337,6 @@ describe("agent company-alert auth refusals (D-443 (2), D-734)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/company-alerts"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

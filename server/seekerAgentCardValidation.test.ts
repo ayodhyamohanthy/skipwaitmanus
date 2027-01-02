@@ -191,7 +191,7 @@ describe("agent card-validation switches and unwired dep (D-443 (2))", () => {
     const off = makeApp({ enabled: false, grant: grantFor({ canSend: true }) });
     const res = await cardRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.createPage).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe("agent card-validation switches and unwired dep (D-443 (2))", () => {
     const off = makeApp({ grant: grantFor({ canSend: true }), cardValidationEnabled: false });
     const res = await cardRequest(off.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "card_validation_not_available"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(off.createPage).not.toHaveBeenCalled();
     expect(off.ownerContact).not.toHaveBeenCalled();
@@ -212,7 +212,7 @@ describe("agent card-validation switches and unwired dep (D-443 (2))", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), cardValidationDep: false });
     const res = await cardRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "card_validation_not_available"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.createPage).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.card_validation", outcome: "failure" }));
@@ -262,7 +262,7 @@ describe("POST /api/agent/v1/card-validation (D-443 (2))", () => {
       const app = makeApp({ grant: grantFor({ canSend: true }), pageError: new Error("chargebee down"), alertError });
       const res = await cardRequest(app.app);
       expect(res.status).toBe(502);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "card_validation_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.alertPageError).toHaveBeenCalledTimes(1);
       expect((app.alertPageError.mock.calls[0]?.[0] as Error).message).toBe("chargebee down");
@@ -275,7 +275,7 @@ describe("POST /api/agent/v1/card-validation (D-443 (2))", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), page: { url: "not-a-url" } });
     const res = await cardRequest(app.app);
     expect(res.status).toBe(502);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "card_validation_unavailable"});
     expect(app.alertPageError).toHaveBeenCalledTimes(1);
   });
 });
@@ -290,7 +290,7 @@ describe("agent card-validation scope refusals (D-443 (2))", () => {
       const app = makeApp({ grant });
       const res = await cardRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "card_validation_scope"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.createPage).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -305,12 +305,12 @@ describe("agent card-validation auth refusals (D-443 (2))", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }) });
     const missing = await request(app.app).post("/api/agent/v1/card-validation");
     expect(missing.status).toBe(401);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(missing.headers["cache-control"]).toBe("private, no-store");
     const unknown = makeApp({ grant: undefined });
     const invalid = await cardRequest(unknown.app);
     expect(invalid.status).toBe(401);
-    expect(invalid.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(invalid.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(app.createPage).not.toHaveBeenCalled();
     expect(unknown.createPage).not.toHaveBeenCalled();
   });
@@ -337,7 +337,7 @@ describe("agent card-validation auth refusals (D-443 (2))", () => {
     }
     const over = await cardRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });
@@ -357,7 +357,7 @@ describe("agent card-validation route limiter (D-443 (2))", () => {
     for (let i = 0; i < 14; i += 1) expect((await cardRequest(app.app, keyB)).status).toBe(200);
     const over = await cardRequest(app.app, keyA);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });

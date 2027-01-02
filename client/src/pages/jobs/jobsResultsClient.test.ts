@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, jobsResultsAskHref, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { JOBS_RESULTS_LOAD_ERROR, JOBS_RESULTS_TIMEOUT_MS, buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, jobsResultsAskHref, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
 import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -35,7 +35,16 @@ describe("jobs-results client boundary", () => {
     await fetchJobsResultsPage({ ...state.filters, offset: 0 }, controller.signal);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe("/api/jobs/results?q=Engineer&offset=0");
-    expect(init).toEqual({ signal: controller.signal });
+    // JOBS-results-timeout (2 Jan 2027): fetch is no longer handed the caller's own signal, so this asserts the
+    // property that still holds here - what fetch was given is a live AbortSignal and it is not the caller's object.
+    const sent = (init as { signal?: AbortSignal } | undefined)?.signal;
+    expect(sent).toBeInstanceOf(AbortSignal);
+    expect(sent?.aborted).toBe(false);
+    // Not the caller's object any more: the fetch carries an internal signal so the timeout can abort it, and the
+    // caller's abort is wired to that one while the request is in flight. That wiring is asserted where it can be
+    // observed - in the timeout describe below, whose fetch is still pending when the caller aborts. Aborting here
+    // would prove nothing: this call has already completed, so the listener has been removed by design.
+    expect(sent).not.toBe(controller.signal);
   });
 
   it("sends the location-first ranking place to the API without turning it into a location filter (D-441)", async () => {
@@ -136,5 +145,42 @@ describe("fetchJobById", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ job: { id: "91" } }), { status: 200 })));
     await expect(fetchJobById(91, new AbortController().signal)).rejects.toThrow();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("jobs-results fetch timeout (JOBS-results-timeout)", () => {
+  // A fetch that mirrors the real one: it settles only when the signal it was given aborts.
+  const hangingFetch = () => vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+  }));
+
+  it("turns a fetch that never answers into the ordinary load error, so the page can show its retry", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", hangingFetch());
+      const caller = new AbortController();
+      const pending = fetchJobsResultsPage(readJobsResultsUrl("").filters, caller.signal);
+      const settled = expect(pending).rejects.toThrow(JOBS_RESULTS_LOAD_ERROR);
+      await vi.advanceTimersByTimeAsync(JOBS_RESULTS_TIMEOUT_MS);
+      await settled;
+      expect(caller.signal.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rethrows the caller's own abort untouched, so a navigation never paints an error", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", hangingFetch());
+      const caller = new AbortController();
+      const pending = fetchJobsResultsPage(readJobsResultsUrl("").filters, caller.signal);
+      const settled = expect(pending).rejects.toThrow(/Aborted/);
+      caller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

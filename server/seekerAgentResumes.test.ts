@@ -103,7 +103,7 @@ describe("agent resumes switch (D-443 (2), D-846)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), uploadResumeDep: false });
     const res = await uploadRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Resume upload is unavailable right now" });
+    expect(res.body).toEqual({ error: "Resume upload is unavailable right now", code: "resume_upload_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "failure" }));
   });
 });
@@ -131,7 +131,7 @@ describe("GET /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/resumes"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Your resumes are unavailable right now. Try again in a moment." });
+    expect(res.body).toEqual({ error: "Your resumes are unavailable right now. Try again in a moment.", code: "resumes_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resumes_list", outcome: "failure" }));
   });
 });
@@ -153,7 +153,7 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await uploadRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeScope, code: "resume_scope"});
     expect(app.upload).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope }));
   });
@@ -165,12 +165,12 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
       .set("X-Resume-Filename", "resume.txt")
       .send("hello");
     expect(wrongType.status).toBe(400);
-    expect(wrongType.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    expect(wrongType.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume", code: "resume_type_invalid"});
     const noName = await auth(request(app.app).post("/api/agent/v1/resumes"))
       .set("Content-Type", "application/pdf")
       .send(pdfFixture());
     expect(noName.status).toBe(400);
-    expect(noName.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    expect(noName.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume", code: "resume_type_invalid"});
     const empty = await auth(request(app.app).post("/api/agent/v1/resumes"))
       .set("Content-Type", "application/pdf")
       .set("X-Resume-Filename", encodeURIComponent("resume.pdf"))
@@ -184,14 +184,14 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const invalid = makeApp({ grant: grantFor({ canSend: true }), uploadError: new DocumentValidationError("invalid") });
     const invalidRes = await uploadRequest(invalid.app);
     expect(invalidRes.status).toBe(400);
-    expect(invalidRes.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    expect(invalidRes.body).toEqual({ error: "Use a PDF, Word document, PNG, or JPEG resume", code: "invalid_resume_upload"});
     expect(invalid.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "denied" }));
 
     resetAgentCallWindowsForTest();
     const tooBig = makeApp({ grant: grantFor({ canSend: true }), uploadError: new DocumentValidationError("size") });
     const tooBigRes = await uploadRequest(tooBig.app);
     expect(tooBigRes.status).toBe(413);
-    expect(tooBigRes.body).toEqual({ error: "Documents must be smaller than 10 MB" });
+    expect(tooBigRes.body).toEqual({ error: "Documents must be smaller than 10 MB", code: "invalid_resume_upload" });
     expect(tooBig.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "denied" }));
   });
 
@@ -200,7 +200,7 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const big = Buffer.alloc(10 * 1024 * 1024 + 1, 0x25);
     const res = await uploadRequest(app.app, big);
     expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: "Documents must be 10 MB or smaller" });
+    expect(res.body).toEqual({ error: "Documents must be 10 MB or smaller", code: "document_too_large"});
     expect(app.upload).not.toHaveBeenCalled();
   });
 
@@ -208,7 +208,7 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), uploadError: new Error("storage down") });
     const res = await uploadRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not upload that document. Please try again." });
+    expect(res.body).toEqual({ error: "We could not upload that document. Please try again.", code: "document_upload_failed"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" }));
   });
 });
@@ -240,6 +240,6 @@ describe("agent resumes auth refusals (D-443 (2), D-846)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/resumes"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

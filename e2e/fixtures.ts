@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type Request } from "playwright/test";
+import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext, type Page, type Request } from "playwright/test";
 import { pdfFixture } from "../server/fixtures/documents/pdf";
 import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
 import { typedRemainder } from "@shared/typedRemainder";
@@ -31,7 +31,8 @@ type Fixtures = {
   /** Page errors and 5xx responses seen in every context of this journey. */
   breakage: string[];
   /** A fresh, watched, signed-out browser context. */
-  newContext: () => Promise<BrowserContext>;
+  /** A fresh context; pass browser options to say what kind of device it is (hasTouch/isMobile make the pointer coarse). */
+  newContext: (options?: Parameters<Browser["newContext"]>[0]) => Promise<BrowserContext>;
   /** A watched page signed in as the seeded verified referrer at acme.example, its session already stepped up. */
   referrerPage: Page;
 };
@@ -75,8 +76,8 @@ export const test = base.extend<Fixtures>({
   context: async ({ context, breakage }, use) => { watch(context, breakage); await use(context); },
   newContext: async ({ browser, breakage, contextOptions }, use) => {
     const opened: BrowserContext[] = [];
-    await use(async () => {
-      const context = await browser.newContext({ ...contextOptions, serviceWorkers: "block" });
+    await use(async (options: Parameters<Browser["newContext"]>[0] = {}) => {
+      const context = await browser.newContext({ ...contextOptions, serviceWorkers: "block", ...options });
       watch(context, breakage);
       opened.push(context);
       return context;

@@ -122,7 +122,7 @@ describe("agent referrer claim switches and unavailable dep (D-443 (2), D-940000
     const res = await postClaim(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.isBlocked).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe("agent referrer claim switches and unavailable dep (D-443 (2), D-940000
     const res = await postClaim(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_claim_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -144,7 +144,7 @@ describe("agent referrer claim switches and unavailable dep (D-443 (2), D-940000
     const accessRes = await postClaim(accessFail.app);
     expect(accessRes.status).toBe(503);
     expect(accessRes.headers["cache-control"]).toBe("private, no-store");
-    expect(accessRes.body).toEqual({ error: UNAVAILABLE });
+    expect(accessRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_claim_unavailable"});
     expect(accessFail.isBlocked).not.toHaveBeenCalled();
     expect(accessFail.claim).not.toHaveBeenCalled();
     expect(accessFail.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "failure", userId: 7, grantId: 1 }));
@@ -152,14 +152,14 @@ describe("agent referrer claim switches and unavailable dep (D-443 (2), D-940000
     const blockFail = makeApp({ blockedError: new Error("userBlocks missing") });
     const blockRes = await postClaim(blockFail.app);
     expect(blockRes.status).toBe(503);
-    expect(blockRes.body).toEqual({ error: UNAVAILABLE });
+    expect(blockRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_claim_unavailable"});
     expect(blockFail.claim).not.toHaveBeenCalled();
 
     const claimFail = makeApp({ claimError: new Error("Database unavailable") });
     const claimRes = await postClaim(claimFail.app);
     expect(claimRes.status).toBe(503);
     expect(claimRes.headers["cache-control"]).toBe("private, no-store");
-    expect(claimRes.body).toEqual({ error: UNAVAILABLE });
+    expect(claimRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_claim_unavailable"});
     expect(claimFail.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -197,7 +197,7 @@ describe("agent referrer claim auth refusals (D-443 (2), D-940000)", () => {
     for (let call = 0; call < AGENT_HOURLY_CALL_CAP; call += 1) expect((await postClaim(app.app)).status).toBe(200);
     const over = await postClaim(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with the plain rate sentence once the route's 30-a-minute limit is spent", async () => {
@@ -205,7 +205,7 @@ describe("agent referrer claim auth refusals (D-443 (2), D-940000)", () => {
     for (let call = 0; call < 30; call += 1) expect((await postClaim(app.app)).status).toBe(200);
     const over = await postClaim(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -220,7 +220,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
       const res = await postClaim(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimScope, code: "referrer_claim_scope"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.isBlocked).not.toHaveBeenCalled();
       expect(app.claim).not.toHaveBeenCalled();
@@ -235,7 +235,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
       const res = await postClaim(app.app, id);
       expect(res.status, id).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimNotAvailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimNotAvailable, code: "referrer_claim_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.isBlocked).not.toHaveBeenCalled();
       expect(app.claim).not.toHaveBeenCalled();
@@ -248,7 +248,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
     const res = await postClaim(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimUnverified, code: "referrer_claim_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.isBlocked).not.toHaveBeenCalled();
     expect(app.claim).not.toHaveBeenCalled();
@@ -260,7 +260,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
     const res = await postClaim(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimUnverified, code: "referrer_claim_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.isBlocked).not.toHaveBeenCalled();
     expect(app.claim).not.toHaveBeenCalled();
@@ -272,7 +272,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
     const res = await postClaim(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimNotAvailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimNotAvailable, code: "referrer_claim_not_available"});
     expect(app.isBlocked).toHaveBeenCalledExactlyOnceWith(7, 31);
     expect(app.claim).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "denied", userId: 7, grantId: 1 }));
@@ -325,7 +325,7 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
       const res = await postClaim(app.app);
       expect(res.status, error.message).toBe(409);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: error.message, currentState: error.currentState });
+      expect(res.body).toEqual({ error: error.message, code: "referrer_claim_conflict", currentState: error.currentState });
       expect(app.claim).toHaveBeenCalledExactlyOnceWith(7, 31);
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "denied", userId: 7, grantId: 1 }));
       expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|seeker|role|note/i);
@@ -336,21 +336,21 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
     const passed = makeApp({ claimError: new Error("You already passed on this referral request") });
     const passedRes = await postClaim(passed.app);
     expect(passedRes.status).toBe(409);
-    expect(passedRes.body).toEqual({ error: "You already passed on this referral request" });
+    expect(passedRes.body).toEqual({ error: "You already passed on this referral request", code: "referrer_claim_conflict"});
 
     resetAgentCallWindowsForTest();
     const unverified = makeApp({ claimError: new Error("Verify your work email before claiming referrals") });
     const unverifiedRes = await postClaim(unverified.app);
     expect(unverifiedRes.status).toBe(403);
     expect(unverifiedRes.headers["cache-control"]).toBe("private, no-store");
-    expect(unverifiedRes.body).toEqual({ error: "Verify your work email before claiming referrals" });
+    expect(unverifiedRes.body).toEqual({ error: "Verify your work email before claiming referrals", code: "referrer_claim_unverified" });
 
     resetAgentCallWindowsForTest();
     const unknown = makeApp({ claimError: new Error("Referral Request not found") });
     const unknownRes = await postClaim(unknown.app);
     expect(unknownRes.status).toBe(404);
     expect(unknownRes.headers["cache-control"]).toBe("private, no-store");
-    expect(unknownRes.body).toEqual({ error: "Referral Request not found" });
+    expect(unknownRes.body).toEqual({ error: "Referral Request not found", code: "referral_request_not_found" });
     expect(unknown.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "denied", userId: 7, grantId: 1 }));
   });
 });

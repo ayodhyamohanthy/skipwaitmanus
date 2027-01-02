@@ -440,6 +440,8 @@ describe("decision id assignment at land (D-1289)", () => {
     mkdirSync(join(repo, "docs", "decisions"), { recursive: true });
     writeFileSync(join(repo, "docs", "DECISIONS.md"), "# Decisions\n\n| ID | Date | Decision |\n|---|---|---|\n");
     writeFileSync(join(repo, "docs", "decisions", "D-1291.md"), "---\nid: D-1291\ndate: 2026-12-26\nstatus: active\naffects: none\n---\n**On main**\n\nBody.\n");
+    // PROCESS-decision-id-high-water: the mark decides the next id, so a register that main can assign from carries one.
+    writeFileSync(join(repo, "docs", "decisions", "ID_HIGH_WATER.json"), "{\n  \"highWater\": 1292\n}\n");
     gitOut(repo, ["add", "."]);
     gitOut(repo, ["commit", "--quiet", "-m", "main"]);
     gitOut(repo, ["remote", "add", "origin", origin]);

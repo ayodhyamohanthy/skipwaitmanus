@@ -1,7 +1,7 @@
 // AGENT-ACT-referrer-ats-submit (D-443 (2), D-710000): an agent acting for a verified referrer can
 // read the ATS referral status on an accepted referral through the exact same `getReferrerSubmitState`
 // service the person's GET /api/company-referrals/:requestId/ats-submit route calls. Any live grant may
-// read; no scope is needed and nothing sends to the employer's ATS (POST .../ats-submit stays person-only).
+// read; no scope is needed. The send is the sibling POST route (AGENT-ACT-referrer-ats-send).
 // The audit detail names only the request id — never the label, company, provider, preview or receipt.
 import express from "express";
 import request from "supertest";
@@ -107,6 +107,7 @@ function makeApp(options: {
         enabled: () => options.atsEnabled ?? true,
         access: access as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["access"],
         get: get as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["get"],
+        send: (async () => { throw new Error("unused"); }) as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["send"],
       },
     }),
   });
@@ -123,7 +124,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ enabled: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.access).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -134,7 +135,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ atsEnabled: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.access).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -169,7 +170,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ dep: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "failure", detail: `request ${REQUEST_ID}` }));
   });
 
@@ -180,7 +181,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     for (let i = 0; i < 30; i += 1) expect((await getSubmit(h.app)).status).toBe(200);
     const over = await getSubmit(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -190,7 +191,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: access and authoriza
     const h = makeApp({ access: null });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSubmitUnverified, code: "referrer_ats_submit_unverified"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(h.get).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "denied", detail: `request ${REQUEST_ID}` }));
@@ -267,14 +268,14 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: payload and errors (
     const fromGet = makeApp({ getError: new Error("driver failed at secret-provider-token") });
     const resGet = await getSubmit(fromGet.app);
     expect(resGet.status).toBe(503);
-    expect(resGet.body).toEqual({ error: UNAVAILABLE });
+    expect(resGet.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(JSON.stringify(resGet.body)).not.toContain("secret-provider-token");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("secret-provider-token");
     expect(fromGet.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "failure", detail: `request ${REQUEST_ID}` }));
     const fromAccess = makeApp({ accessError: new Error("driver failed at access-secret") });
     const resAccess = await getSubmit(fromAccess.app);
     expect(resAccess.status).toBe(503);
-    expect(resAccess.body).toEqual({ error: UNAVAILABLE });
+    expect(resAccess.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(fromAccess.get).not.toHaveBeenCalled();
   });
 
@@ -289,7 +290,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: payload and errors (
   });
 });
 
-describe("person ATS submit route and no agent write route (D-443 (2), D-710000)", () => {
+describe("person ATS submit route and the agent send route (D-443 (2), D-710000)", () => {
   it("leaves GET /api/company-referrals/:requestId/ats-submit session-only and unchanged", async () => {
     const app = express();
     app.use(express.json());
@@ -311,10 +312,11 @@ describe("person ATS submit route and no agent write route (D-443 (2), D-710000)
     expect(personService.getReferrerSubmitState).not.toHaveBeenCalled();
   });
 
-  it("adds no agent write route for the ATS submit send", async () => {
-    const h = makeApp();
+  it("serves the agent ATS submit send route with the send-scope refusal instead of the old 404", async () => {
+    const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await request(h.app).post(`/api/agent/v1/requests/${REQUEST_ID}/ats-submit`).set("Authorization", `Bearer ${KEY}`).send({});
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ code: "referrer_ats_send_scope", error: AGENT_ERROR.referrerAtsSendScope });
     expect(h.get).not.toHaveBeenCalled();
   });
 });

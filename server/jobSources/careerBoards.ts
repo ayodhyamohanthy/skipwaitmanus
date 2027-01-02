@@ -5,7 +5,7 @@ import { parsePersonioBoard, parseTeamtailorBoard } from "./careerFeeds";
 import { pageName } from "./careerPage";
 import { ripplingBoard } from "./ripplingBoard";
 import { permittedCareerRead } from "./careerRead";
-import { isSourceAdmitted } from "./sourceAdmission";
+import { isSourceAdmitted, refusedCareerHost } from "./sourceAdmission";
 import { TEAMTAILOR_HOST_TOKEN } from "../../shared/boardDiscovery";
 import { readCareerPageBoard } from "./providerPageFallback";
 
@@ -76,10 +76,18 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
   if (probe.status !== "found" || !target.officialLink) return probe;
   return { ...probe, officialLink: true, evidence: { ...probe.evidence, website: `https://${company.domain}` } };
 }
+/** The host a target reads from: its board URL is the only place a target names where it goes. */
+function careerTargetHost(target: CareerTarget): string {
+  try { return new URL(target.boardUrl).host.toLowerCase(); } catch { return ""; }
+}
 /** Read a complete board and its own evidence; an official link never supplies identity here. */
 export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promise<BoardProbe> {
   const { provider, token } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
+  // JOBS-crawl-delay (2 Jan 2027): a host whose own robots.txt refuses us is refused before any I/O, whatever provider
+  // or token names it. The refusal list is keyed by host and a target carries its host only inside boardUrl, so that is
+  // where the check reads it - checking target.host would silently compare against undefined and refuse nothing.
+  if (refusedCareerHost(careerTargetHost(target))) return { status: "failed", reason: "refused_host" };
   // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
   if (TERMS_FORBID_READING.has(provider)) return { status: "absent" };
   // D-524: an interface with no admission decision is denied before any provider I/O.

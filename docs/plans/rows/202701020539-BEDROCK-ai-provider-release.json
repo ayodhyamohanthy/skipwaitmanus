@@ -1,0 +1,21 @@
+{
+  "id": "BEDROCK-ai-provider-release",
+  "title": "The Bedrock AI provider (PR #8010, f6b5800923) cannot receive its configuration in the container: its six env keys (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_REGION, BEDROCK_REGION, BEDROCK_MODEL_ID) are declared nowhere in .env.example and not forwarded by src/worker.ts CONTAINER_ENV_KEYS, so bedrockConfig() in server/_core/bedrock.ts:44-50 is always null there and modelRouter.ts:138 falls past Bedrock; declare the keys, forward them, pin them red-first in server/configContract.test.ts and prove one real call once the owner sets the secrets (D-481, D-094, D-443, D-434, D-153, D-437, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/BEDROCK-ai-provider-release.md",
+  "tier": 2,
+  "lane": "bedrock-ai-provider-release",
+  "branch": "agent/queue/bedrock-ai-provider-release-20270102",
+  "status": "owner",
+  "syncedTo": "D-3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".env.example",
+    "src/worker.ts",
+    "server/configContract.test.ts",
+    "docs/plans/BEDROCK-ai-provider-release.md",
+    "docs/plans/rows/202701020539-BEDROCK-ai-provider-release.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the D-481 final-version list: a switched-off feature with no finishing row), 2 Jan 2027, origin/main 5819df7c2e4505f69107f44612a8e895db863b5b; code, config, rows, decisions and every open PR's files read. PR #8010 (merged f6b5800923) added the Bedrock provider: server/_core/bedrock.ts:44-50 bedrockConfig() reads AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, BEDROCK_REGION/AWS_REGION and BEDROCK_MODEL_ID; modelRouter.ts:138 takes Bedrock only when bedrockConfig() returns a config (precedence AI_* env > Bedrock > legacy Forge; modelRouter.ts:87-102 names the missing keys). Cloudflare Containers do not inherit Worker bindings (src/worker.ts:68-70) and the container gets only CONTAINER_ENV_KEYS (src/worker.ts:5-63), which forwards AI_MODEL, AI_PROVIDER_API_KEY and AI_PROVIDER_BASE_URL (:28) but none of the six Bedrock keys. .env.example:262-277 declares AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY and AI_MODEL but no AWS_*/BEDROCK_* key, and server/configContract.test.ts:297,300 scans only process.env.X literals, so bedrock.ts's env-parameter reads escape the undeclared-key and passthrough assertions. Result: the feature PR #8010 calls 'code, not a working feature' stays dark in production with no row, packet, decision or open PR tracking it, and no real Bedrock call has been made (PR #8010 'Not yet proven'). Fix per packet docs/plans/BEDROCK-ai-provider-release.md: declare the six blank keys in .env.example with scope comments; forward them in src/worker.ts CONTAINER_ENV_KEYS; add red-first pins in server/configContract.test.ts asserting every key bedrock.ts reads is declared and forwarded; the owner sets the worker secrets (D-434), then prove one real Bedrock call and that a failed call carries AI_UNAVAILABLE_NOTICE; rollback unset the keys (fallback to AI_* env, legacy Forge or static). Shared files with open draft PR #6532 (src/worker.ts, server/configContract.test.ts): whoever lands second merges current main and keeps both. No schema, migration, price, money, login, identity, privacy, legal text or ranking-order change. Packet docs/plans/BEDROCK-ai-provider-release.md."
+}

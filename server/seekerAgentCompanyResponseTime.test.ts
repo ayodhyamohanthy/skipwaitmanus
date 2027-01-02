@@ -173,7 +173,7 @@ describe("GET /api/agent/v1/company-response-time (D-443 (2))", () => {
     const res = await agentGet(h.app, "?companySlug=acme");
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     expect(h.loadSnapshot).not.toHaveBeenCalled();
   });
 
@@ -182,7 +182,7 @@ describe("GET /api/agent/v1/company-response-time (D-443 (2))", () => {
     const res = await agentGet(h.app, "?requestId=42");
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "request_not_available" });
+    expect(res.body).toEqual({ error: "request_not_available", code: "request_not_available"});
     expect(h.resolveOwnedRequestCompany).toHaveBeenCalledWith({ requestId: 42, actorUserId: 7 });
     expect(h.loadSnapshot).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe("GET /api/agent/v1/company-response-time (D-443 (2))", () => {
       const res = await agentGet(h.app, query);
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeTarget });
+      expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeTarget, code: "company_response_time_target"});
     }
     expect(h.resolveListedCompanyId).not.toHaveBeenCalled();
     expect(h.resolveOwnedRequestCompany).not.toHaveBeenCalled();
@@ -223,7 +223,7 @@ describe("GET /api/agent/v1/company-response-time (D-443 (2))", () => {
       expect(res.status).toBe(503);
       expect(res.headers["retry-after"]).toBe("60");
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeUnavailable, code: "company_response_time_unavailable"});
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.company_response_time", outcome: "failure", userId: 7, grantId: 1, detail: "selector company",
       }));
@@ -235,7 +235,7 @@ describe("GET /api/agent/v1/company-response-time (D-443 (2))", () => {
     const res = await agentGet(h.app, "?companySlug=acme");
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBe("60");
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyResponseTimeUnavailable, code: "company_response_time_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.company_response_time", outcome: "failure" }));
   });
 });
@@ -275,7 +275,7 @@ describe("agent company-response-time audit and auth (D-443 (2))", () => {
     const badKey = makeApp();
     const badRes = await request(badKey.app).get("/api/agent/v1/company-response-time?companySlug=acme").set("Authorization", "Bearer not-a-key");
     expect(badRes.status).toBe(401);
-    expect(badRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(badRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(badKey.loadSnapshot).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -298,7 +298,7 @@ describe("agent company-response-time audit and auth (D-443 (2))", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await agentGet(capped.app, "?companySlug=acme")).status).toBe(200);
     const cappedRes = await agentGet(capped.app, "?companySlug=acme");
     expect(cappedRes.status).toBe(429);
-    expect(cappedRes.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(cappedRes.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("leaves the person's /api/company-response-time route unchanged", async () => {

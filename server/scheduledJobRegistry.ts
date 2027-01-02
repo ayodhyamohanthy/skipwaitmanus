@@ -11,6 +11,7 @@ import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
+import { createCoverageHeldEmailJob } from "./coverageHeldEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -184,6 +185,9 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the four-minute lane budget the comment above names, plus the writes it makes after
+    // the last lane closes. Declared so the tick does not start this job with less room than it needs.
+    expectedMs: 5 * MINUTE,
     run: createJobCatalogSync(),
   },
   {
@@ -271,14 +275,21 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
-    // COMPANY_SEO_ENABLED is false.
+    // COMPANY_SEO_ENABLED is false. BUG-8241 (2 Jan 2027): runs on the :30 sweeps tick inside a 5-minute wall-clock
+    // budget, so a slow run neither sits ahead of the remaining main-tick jobs nor gets cut at the Worker's limit.
     name: "company-seo-refresh",
-    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each inside a 5-minute budget: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
-    // SEO-company-capacity (1 Jan 2027): the batch now covers the whole directory inside one validity window, so a run
-    // in which every item hits its 12 s deadline takes 180/2 x 12 s = 18 minutes. The lease has to outlast that or a
-    // slow run is declared abandoned and its work is thrown away.
+    // SEO-company-capacity (1 Jan 2027): the batch covers the whole directory inside one validity window. The lease
+    // outlasts the run's own 5-minute budget plus in-flight items, so a slow-but-bounded run is never declared
+    // abandoned and its work is never thrown away.
     leaseMs: 25 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the worst case of one run, for the tick's budget only. BUG-8241's pot stops the
+    // run starting new identities at five minutes and an item in flight finishes inside its own 12 s plus the abandon
+    // grace, so a run ends in about 5 m 15 s; the extra 20 s covers the queue reads that happen before the first
+    // identity. `resumable` is what lets the run record where the pot stopped it (jobRuns.position).
+    expectedMs: 5 * MINUTE + 20_000,
+    resumable: true,
     run: createDefaultCompanySeoRefresh(),
   },
   {
@@ -351,6 +362,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createReferrerRequestEmailJob(),
+  },
+  {
+    // ASK-held-email (D-060, D-047): the pending-action email for a waiting request held for credit. One email
+    // per request; the D-060 one-a-day cap is shared with the ask-reconfirm and pre-accept question outboxes.
+    name: "coverage-held-email",
+    description: "Emails a seeker once when their waiting referral request is held for credit because an employee can see it now and they have no credit; one email per request, D-060 daily cap",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createCoverageHeldEmailJob(),
   },
   {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation

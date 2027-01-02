@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bandedCheckoutIntents, paymentFulfillments } from "../drizzle/schema";
+import { bandedCheckoutIntents, employerPaymentFulfillments, paymentFulfillments } from "../drizzle/schema";
 import { getRevenueSummary } from "./db";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
@@ -32,6 +32,15 @@ const fulfillment = (overrides: Row = {}): Row => ({
   ...overrides,
 });
 
+/** One Razorpay employer unlock-credit payment row (ADMIN-revenue-employer). */
+const employerPayment = (overrides: Row = {}): Row => ({
+  id: 31, provider: "razorpay", providerOrderId: "order_31", checkoutKey: "chk_31", fingerprint: "fp_31",
+  providerReceipt: "rcpt_31", providerPaymentId: "pay_31", userId: 5, pack: "starter", amount: 2900, currency: "INR",
+  status: "credited", attemptCount: 0, createLeaseOwner: null, createLeaseExpiresAt: null, lastError: null,
+  creditedAt: NOW, refundedAmount: 0, refundedCredits: 0, createdAt: NOW, updatedAt: NOW,
+  ...overrides,
+});
+
 const seed = () => store.reset([
   [bandedCheckoutIntents, [
     intent({ id: 1, checkoutIntentId: "ci_1", hostedPageId: "hp_1", invoiceId: "inv_1", kind: "plan", planId: "early_to_mid", currency: "INR", expectedTotal: 22900 }),
@@ -49,6 +58,14 @@ const seed = () => store.reset([
     fulfillment({ id: 11, providerEventId: "ev_11", providerInvoiceId: "pinv_11", providerHostedPageId: "php_11", checkoutIntentId: "pci_11", amount: 118800, currency: "INR", status: "credited" }),
     fulfillment({ id: 12, providerEventId: "ev_12", providerInvoiceId: "pinv_12", providerHostedPageId: "php_12", checkoutIntentId: "pci_12", amount: 9900, currency: "INR", status: "refunded" }),
     fulfillment({ id: 13, providerEventId: "ev_13", providerInvoiceId: "pinv_13", providerHostedPageId: "php_13", checkoutIntentId: "pci_13", amount: 3000, currency: "USD", status: "credited" }),
+  ]],
+  [employerPaymentFulfillments, [
+    employerPayment({ id: 31 }),
+    employerPayment({ id: 32, providerOrderId: "order_32", checkoutKey: "chk_32", providerReceipt: "rcpt_32", providerPaymentId: "pay_32", pack: "growth", amount: 12900 }),
+    employerPayment({ id: 33, providerOrderId: "order_33", checkoutKey: "chk_33", providerReceipt: "rcpt_33", providerPaymentId: "pay_33", pack: "scale", amount: 39900, refundedAmount: 39900, refundedCredits: 200 }),
+    // Not settled money: pending and requires_review rows never count as revenue.
+    employerPayment({ id: 34, providerOrderId: "order_34", checkoutKey: "chk_34", providerReceipt: "rcpt_34", providerPaymentId: null, amount: 2900, status: "pending", creditedAt: null }),
+    employerPayment({ id: 35, providerOrderId: "order_35", checkoutKey: "chk_35", providerReceipt: "rcpt_35", providerPaymentId: "pay_35", pack: "growth", amount: 12900, status: "requires_review", creditedAt: null }),
   ]],
 ]);
 
@@ -91,6 +108,18 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
       { currency: "USD", totalAmount: 3000, count: 1 },
     ]);
     expect(summary.refundedTotalByCurrency).toEqual([{ currency: "INR", totalAmount: 9900, count: 1 }]);
+
+    // ADMIN-revenue-employer: credited employer unlock-credit rows count with their recorded refunded amount;
+    // pending and requires_review rows never count.
+    expect(summary.employer).toEqual({
+      totalsByCurrency: [{ currency: "INR", totalAmount: 2900 + 12900 + 39900, count: 3 }],
+      byPack: [
+        { pack: "starter", currency: "INR", totalAmount: 2900, count: 1 },
+        { pack: "growth", currency: "INR", totalAmount: 12900, count: 1 },
+        { pack: "scale", currency: "INR", totalAmount: 39900, count: 1 },
+      ],
+      refundedTotalByCurrency: [{ currency: "INR", totalAmount: 39900, count: 1 }],
+    });
   });
 
   it("excludes a fulfilled TEST-site intent from live admin revenue and reads only the configured site", async () => {
@@ -108,9 +137,13 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
 
   it("returns aggregate figures only — no person, invoice or checkout identifier", async () => {
     const summary = await getRevenueSummary();
-    expect(Object.keys(summary).sort()).toEqual(["banded", "byProvider", "recordedAt", "refundedTotalByCurrency", "totalsByCurrency"]);
+    expect(Object.keys(summary).sort()).toEqual(["banded", "byProvider", "employer", "recordedAt", "refundedTotalByCurrency", "totalsByCurrency"]);
     expect(Object.keys(summary.banded).sort()).toEqual(["byKind", "byPlan", "totalsByCurrency"]);
+    expect(Object.keys(summary.employer).sort()).toEqual(["byPack", "refundedTotalByCurrency", "totalsByCurrency"]);
     for (const row of [...summary.banded.totalsByCurrency, ...summary.banded.byKind, ...summary.banded.byPlan]) {
+      expect(Object.keys(row).sort()).not.toContain("userId");
+    }
+    for (const row of [...summary.employer.totalsByCurrency, ...summary.employer.byPack, ...summary.employer.refundedTotalByCurrency]) {
       expect(Object.keys(row).sort()).not.toContain("userId");
     }
     expect(JSON.stringify(summary)).not.toMatch(/userId|invoiceId|checkoutIntentId|email|invoice|ci_\d|hp_\d/i);
@@ -147,6 +180,15 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
       { currency: "USD", totalAmount: 3000, count: 1 },
     ]);
     expect(response.body.revenue.refundedTotalByCurrency).toEqual([{ currency: "INR", totalAmount: 9900, count: 1 }]);
+    expect(response.body.revenue.employer).toEqual({
+      totalsByCurrency: [{ currency: "INR", totalAmount: 2900 + 12900 + 39900, count: 3 }],
+      byPack: [
+        { pack: "starter", currency: "INR", totalAmount: 2900, count: 1 },
+        { pack: "growth", currency: "INR", totalAmount: 12900, count: 1 },
+        { pack: "scale", currency: "INR", totalAmount: 39900, count: 1 },
+      ],
+      refundedTotalByCurrency: [{ currency: "INR", totalAmount: 39900, count: 1 }],
+    });
     expect(activity).toContainEqual(expect.objectContaining({ action: "admin.revenue_viewed" }));
   });
 
@@ -163,6 +205,60 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
     const response = await request(older).get("/api/admin/revenue");
     expect(response.status).toBe(200);
     expect(response.body.revenue.banded).toEqual({ totalsByCurrency: [], byKind: [], byPlan: [] });
+    expect(response.body.revenue.employer).toEqual({ totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] });
+  });
+});
+
+describe("admin revenue summary includes the live employer unlock-credit payments (ADMIN-revenue-employer)", () => {
+  const employerSeed = () => store.reset([
+    [employerPaymentFulfillments, [
+      employerPayment({ id: 41, providerOrderId: "order_41", checkoutKey: "chk_41", providerReceipt: "rcpt_41", providerPaymentId: "pay_41", pack: "scale", amount: 39900, currency: "INR", refundedAmount: 1000 }),
+      employerPayment({ id: 42, providerOrderId: "order_42", checkoutKey: "chk_42", providerReceipt: "rcpt_42", providerPaymentId: "pay_42", pack: "growth", amount: 12900, currency: "INR" }),
+      employerPayment({ id: 43, providerOrderId: "order_43", checkoutKey: "chk_43", providerReceipt: "rcpt_43", providerPaymentId: "pay_43", pack: "starter", amount: 2900, currency: "INR" }),
+      employerPayment({ id: 44, providerOrderId: "order_44", checkoutKey: "chk_44", providerReceipt: "rcpt_44", providerPaymentId: "pay_44", pack: "starter", amount: 2900, currency: "USD" }),
+      // Not revenue: pending, requires_review, canceled and expired rows never count.
+      employerPayment({ id: 45, providerOrderId: "order_45", checkoutKey: "chk_45", providerReceipt: "rcpt_45", providerPaymentId: null, status: "pending", creditedAt: null }),
+      employerPayment({ id: 46, providerOrderId: "order_46", checkoutKey: "chk_46", providerReceipt: "rcpt_46", providerPaymentId: "pay_46", status: "requires_review", creditedAt: null }),
+      employerPayment({ id: 47, providerOrderId: "order_47", checkoutKey: "chk_47", providerReceipt: "rcpt_47", providerPaymentId: null, status: "canceled", creditedAt: null }),
+      employerPayment({ id: 48, providerOrderId: "order_48", checkoutKey: "chk_48", providerReceipt: "rcpt_48", providerPaymentId: null, status: "expired", creditedAt: null }),
+    ]],
+  ]);
+
+  it("counts credited rows by pack and currency with the recorded refunded amount, sorted currency then pack, and excludes every non-credited row", async () => {
+    employerSeed();
+    const summary = await getRevenueSummary();
+    expect(summary.employer).toEqual({
+      totalsByCurrency: [
+        { currency: "INR", totalAmount: 39900 + 12900 + 2900, count: 3 },
+        { currency: "USD", totalAmount: 2900, count: 1 },
+      ],
+      byPack: [
+        { pack: "starter", currency: "INR", totalAmount: 2900, count: 1 },
+        { pack: "growth", currency: "INR", totalAmount: 12900, count: 1 },
+        { pack: "scale", currency: "INR", totalAmount: 39900, count: 1 },
+        { pack: "starter", currency: "USD", totalAmount: 2900, count: 1 },
+      ],
+      refundedTotalByCurrency: [{ currency: "INR", totalAmount: 1000, count: 1 }],
+    });
+  });
+
+  it("returns an empty employer block when no employer payment is recorded", async () => {
+    store.reset([]);
+    const summary = await getRevenueSummary();
+    expect(summary.employer).toEqual({ totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] });
+  });
+
+  it("serves the additive employer block through the admin-gated revenue route", async () => {
+    employerSeed();
+    const app = express(); app.use(express.json());
+    registerPrivateReferralRoutes(app, { resolveIdentity: async () => adminIdentity(), getRevenueSummary, recordActivity: async () => undefined });
+    const response = await request(app).get("/api/admin/revenue");
+    expect(response.status).toBe(200);
+    expect(response.body.revenue.employer.totalsByCurrency).toEqual([
+      { currency: "INR", totalAmount: 39900 + 12900 + 2900, count: 3 },
+      { currency: "USD", totalAmount: 2900, count: 1 },
+    ]);
+    expect(response.body.revenue.employer.refundedTotalByCurrency).toEqual([{ currency: "INR", totalAmount: 1000, count: 1 }]);
   });
 });
 

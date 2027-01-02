@@ -111,7 +111,7 @@ describe("agent personal invite switch and unavailable store (D-443 (2), D-983)"
     const app = makeApp({ personalInviteDep: false });
     const res = await inviteRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable, code: "personal_invite_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.personal_invite_read", outcome: "failure", userId: 7, grantId: 1,
@@ -178,7 +178,7 @@ describe("GET /api/agent/v1/personal-invite (D-443 (2), D-983)", () => {
     const app = makeApp({ getOrCreateError: new Error("Database unavailable") });
     const res = await inviteRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.personalInviteUnavailable, code: "personal_invite_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.personal_invite_read", outcome: "failure", userId: 7, grantId: 1,
@@ -208,7 +208,7 @@ describe("GET /api/agent/v1/personal-invite (D-443 (2), D-983)", () => {
     }
     const over = await inviteRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("refuses a missing, malformed or unknown key with 401 and never calls the store", async () => {
@@ -218,7 +218,7 @@ describe("GET /api/agent/v1/personal-invite (D-443 (2), D-983)", () => {
     const unknown = makeApp({ grant: undefined });
     const res = await inviteRequest(unknown.app);
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(res.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(unknown.getOrCreate).not.toHaveBeenCalled();
   });
 });

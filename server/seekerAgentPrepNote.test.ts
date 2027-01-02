@@ -125,7 +125,7 @@ describe("agent prep-note routes: switches and grant checks (D-443 (2), AGENT-AC
     const h = makeApp({ enabled: false });
     for (const res of [await getNote(h.app), await postNote(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ describe("agent prep-note routes: switches and grant checks (D-443 (2), AGENT-AC
     const h = makeApp({ prepEnabled: false });
     for (const res of [await getNote(h.app), await postNote(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -153,37 +153,37 @@ describe("agent prep-note routes: switches and grant checks (D-443 (2), AGENT-AC
     const h = makeApp();
     const missing = await request(h.app).get(`/api/agent/v1/requests/${REQUEST_ID}/prep-note`);
     expect(missing.status).toBe(401);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect((await getNote(h.app, REQUEST_ID, "not-a-key")).status).toBe(401);
     expect(h.access).not.toHaveBeenCalled();
 
     const unknown = makeApp({ grant: undefined });
     const unknownRes = await getNote(unknown.app);
     expect(unknownRes.status).toBe(401);
-    expect(unknownRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(unknownRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
 
     const revoked = makeApp({ grant: grantFor({ revokedAt: new Date(NOW.getTime() - 1000) }) });
     const revokedRes = await getNote(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.access).not.toHaveBeenCalled();
 
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1000) }) });
     const expiredRes = await postNote(expired.app);
     expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
     expect(expired.send).not.toHaveBeenCalled();
 
     const paused = makeApp({ paused: true });
     const pausedRes = await postNote(paused.app);
     expect(pausedRes.status).toBe(403);
-    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     expect(paused.send).not.toHaveBeenCalled();
 
     const disallowed = makeApp({ allowed: false });
     const disallowedRes = await getNote(disallowed.app);
     expect(disallowedRes.status).toBe(404);
-    expect(disallowedRes.body).toEqual({ error: "Not found" });
+    expect(disallowedRes.body).toEqual({ error: "Not found", code: "not_found"});
   });
 
   it("counts calls over the per-grant hourly cap exactly as sibling agent routes do", async () => {
@@ -193,7 +193,7 @@ describe("agent prep-note routes: switches and grant checks (D-443 (2), AGENT-AC
     }
     const over = await getNote(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -237,7 +237,7 @@ describe("GET /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT-
     for (const bad of ["0", "-2", "abc", "1.5", "01", "2147483648", "12345678901", "99999999999999999999"]) {
       const res = await getNote(h.app, bad);
       expect(res.status, bad).toBe(404);
-      expect(res.body, bad).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+      expect(res.body, bad).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
       expect(res.headers["cache-control"], bad).toBe("private, no-store");
     }
     expect(h.access).not.toHaveBeenCalled();
@@ -250,7 +250,7 @@ describe("GET /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT-
     const h = makeApp({ access: false });
     const res = await getNote(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnverified, code: "prep_note_unverified"});
     expect(h.storeFn).not.toHaveBeenCalled();
     expect(h.read).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.prep_note_read", outcome: "denied" }));
@@ -260,14 +260,14 @@ describe("GET /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT-
     const blocked = makeApp({ blockedIds: [REQUEST_ID] });
     const blockedRes = await getNote(blocked.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
     expect(blocked.storeFn).not.toHaveBeenCalled();
     expect(blocked.read).not.toHaveBeenCalled();
 
     const unavailable = makeApp({ blockedThrows: true });
     const unavailableRes = await getNote(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
     expect(unavailableRes.headers["cache-control"]).toBe("private, no-store");
     expect(unavailable.storeFn).not.toHaveBeenCalled();
     expect(unavailable.read).not.toHaveBeenCalled();
@@ -277,13 +277,13 @@ describe("GET /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT-
     const notAvailable = makeApp({ readError: new InsiderPrepNoteError("not_available") });
     const notAvailableRes = await getNote(notAvailable.app);
     expect(notAvailableRes.status).toBe(404);
-    expect(notAvailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+    expect(notAvailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
     expect(notAvailable.events).toContainEqual(expect.objectContaining({ action: "agent.prep_note_read", outcome: "denied" }));
 
     const thrown = makeApp({ readError: new Error("SELECT private_data WHERE token='secret'") });
     const thrownRes = await getNote(thrown.app);
     expect(thrownRes.status).toBe(503);
-    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
     expect(JSON.stringify(thrownRes.body)).not.toMatch(/SELECT|private_data|secret/);
     expect(thrown.events).toContainEqual(expect.objectContaining({ action: "agent.prep_note_read", outcome: "failure" }));
   });
@@ -301,7 +301,7 @@ describe("GET /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT-
     ]) {
       const res = await getNote(h.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
       expect(h.read).not.toHaveBeenCalled();
     }
   });
@@ -312,7 +312,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postNote(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteScope, code: "prep_note_scope"});
     expect(h.access).not.toHaveBeenCalled();
     expect(h.blocked).not.toHaveBeenCalled();
     expect(h.storeFn).not.toHaveBeenCalled();
@@ -368,7 +368,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     for (const bad of ["0", "-2", "abc", "1.5", "01", "12345678901"]) {
       const res = await postNote(h.app, { bad: true }, bad);
       expect(res.status, bad).toBe(404);
-      expect(res.body, bad).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+      expect(res.body, bad).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
     }
     expect(h.access).not.toHaveBeenCalled();
     expect(h.send).not.toHaveBeenCalled();
@@ -391,7 +391,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     for (const body of invalid) {
       const res = await postNote(h.app, body);
       expect(res.status, JSON.stringify(body).slice(0, 80)).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteInvalid, code: "prep_note_invalid"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(h.access).not.toHaveBeenCalled();
@@ -405,7 +405,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     const h = makeApp({ access: false });
     const res = await postNote(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnverified, code: "prep_note_unverified"});
     expect(h.blocked).not.toHaveBeenCalled();
     expect(h.storeFn).not.toHaveBeenCalled();
     expect(h.send).not.toHaveBeenCalled();
@@ -415,14 +415,14 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     const blocked = makeApp({ blockedIds: [REQUEST_ID] });
     const blockedRes = await postNote(blocked.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
     expect(blocked.storeFn).not.toHaveBeenCalled();
     expect(blocked.send).not.toHaveBeenCalled();
 
     const unavailable = makeApp({ blockedThrows: true });
     const unavailableRes = await postNote(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
     expect(unavailable.storeFn).not.toHaveBeenCalled();
     expect(unavailable.send).not.toHaveBeenCalled();
   });
@@ -431,24 +431,24 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     const already = makeApp({ sendError: new InsiderPrepNoteError("already_sent") });
     const alreadyRes = await postNote(already.app);
     expect(alreadyRes.status).toBe(409);
-    expect(alreadyRes.body).toEqual({ error: AGENT_ERROR.prepNoteAlreadySent });
+    expect(alreadyRes.body).toEqual({ error: AGENT_ERROR.prepNoteAlreadySent, code: "prep_note_already_sent"});
     expect(already.events).toContainEqual(expect.objectContaining({ action: "agent.prep_note_sent", outcome: "denied" }));
 
     const limited = makeApp({ sendError: new InsiderPrepNoteError("rate_limited") });
     const limitedRes = await postNote(limited.app);
     expect(limitedRes.status).toBe(429);
-    expect(limitedRes.body).toEqual({ error: AGENT_ERROR.prepNoteRateLimited });
+    expect(limitedRes.body).toEqual({ error: AGENT_ERROR.prepNoteRateLimited, code: "prep_note_rate_limited"});
     expect(limitedRes.headers["retry-after"]).toBe("3600");
 
     const notAvailable = makeApp({ sendError: new InsiderPrepNoteError("not_available") });
     const notAvailableRes = await postNote(notAvailable.app);
     expect(notAvailableRes.status).toBe(404);
-    expect(notAvailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable });
+    expect(notAvailableRes.body).toEqual({ error: AGENT_ERROR.prepNoteNotAvailable, code: "prep_note_not_available"});
 
     const thrown = makeApp({ sendError: new Error("SELECT private_data WHERE token='secret'") });
     const thrownRes = await postNote(thrown.app);
     expect(thrownRes.status).toBe(503);
-    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+    expect(thrownRes.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
     expect(JSON.stringify(thrownRes.body)).not.toMatch(/SELECT|private_data|secret/);
     expect(thrown.events).toContainEqual(expect.objectContaining({ action: "agent.prep_note_sent", outcome: "failure" }));
   });
@@ -466,7 +466,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     ]) {
       const res = await postNote(h.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.prepNoteUnavailable, code: "prep_note_unavailable"});
       expect(h.send).not.toHaveBeenCalled();
     }
   });
@@ -478,7 +478,7 @@ describe("POST /api/agent/v1/requests/:requestId/prep-note (D-443 (2), AGENT-ACT
     for (let call = 0; call < 30; call += 1) expect((await postNote(h.app)).status, `call ${call + 1}`).toBe(201);
     const over = await postNote(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

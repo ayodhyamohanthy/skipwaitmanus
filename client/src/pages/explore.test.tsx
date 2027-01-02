@@ -611,7 +611,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1 });
     expect(document.title).toBe("Referrals at Wipro · skipwait.me");
-    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month with a verified card; extra referral requests use your balance.");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. First referral request free, no card.");
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/explore/wipro");
   });
 
@@ -1108,6 +1108,32 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(bar.outerHTML).not.toMatch(/[\s"]gdesk:/);
   });
 
+  // EXPLORE-typeahead-overlap: the suggestion panel anchors to the whole dual bar, so it drops below the place
+  // field and the Search commit instead of covering them (and intercepting a click on the place field).
+  it("anchors the suggestion panel to the whole bar, never inside the words column above the place field", async () => {
+    const { openToReferrals: _drop, ...wipro } = company("wipro");
+    const answer = { kind: "company-name", query: "wipro", companies: [{ ...wipro, referrerPresence: "none" }], discovered: [], jobLink: null, jobs: [], catalogState: "ok" };
+    stubDirectory(ALL_OPEN, [], { search: answer });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(words(), { target: { value: "wipro" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const bar = screen.getByTestId("search-dual-bar");
+    // The panel is absolute top-full: its containing block is the nearest positioned ancestor. It has to be the
+    // whole bar (relative) so the panel drops under the place field and Search, not the words wrapper that sits
+    // directly above the place field in the stacked bar.
+    const panel = listbox.parentElement as HTMLElement;
+    expect(panel.className).toContain("absolute");
+    expect(panel.className).toContain("top-full");
+    expect(bar.className.split(/\s+/)).toContain("relative");
+    let positioned: HTMLElement | null = panel.parentElement;
+    while (positioned && positioned !== bar && !/(^|\s)relative(\s|$)/.test(positioned.className)) positioned = positioned.parentElement;
+    expect(positioned).toBe(bar);
+    // Neither the words column nor the input wrapper introduces a closer positioned ancestor.
+    expect(screen.getByTestId("goal-search-input").className).not.toMatch(/(^|\s)relative(\s|$)/);
+    expect(screen.getByTestId("goal-search-input").parentElement?.className ?? "").not.toMatch(/(^|\s)relative(\s|$)/);
+  });
+
   it("shows a Try: row of presets and fills the words and the place cleanly on click", async () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
@@ -1157,7 +1183,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(notice.getAttribute("role")).toBe("status");
     expect(notice.textContent).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
     expect(notice.compareDocumentPosition(otherJobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(otherJobs.compareDocumentPosition(screen.getByTestId("search-dual-bar")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // CLS-explore-front-door (2 Jan 2027): the results block now renders BELOW the search bar, so the other-jobs
+    // list follows the bar instead of preceding it. The intent above is untouched - the notice is announced once,
+    // before the list, and the line before this one still pins that - and only the direction of this comparison
+    // follows the page order the CLS fix set. Ported, not dropped.
+    expect(screen.getByTestId("search-dual-bar").compareDocumentPosition(otherJobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {

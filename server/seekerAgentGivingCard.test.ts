@@ -166,7 +166,7 @@ describe("agent giving-card switches and unavailable store (D-443 (2), D-95000)"
     const app = makeApp({ noDep: true, grant: grantFor({ canSend: true }) });
     for (const res of [await readRequest(app.app), await updateRequest(app.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "giving_card_unavailable"});
     }
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_read", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_update", outcome: "failure" }));
@@ -202,7 +202,7 @@ describe("GET /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
     const app = makeApp({ unverified: true });
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: VERIFIED_ONLY });
+    expect(res.body).toEqual({ error: VERIFIED_ONLY, code: "giving_card_verified_only"});
     expect(app.owner).toHaveBeenCalledWith(7, expect.stringMatching(REQUEST_ORIGIN));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_read", outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -211,7 +211,7 @@ describe("GET /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
     const app = makeApp({ ownerError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "giving_card_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -223,7 +223,7 @@ describe("PUT /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
       const app = makeApp({ grant });
       const res = await updateRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "giving_card_scope"});
       expect(app.save).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_update", outcome: "denied", detail: SCOPE }));
     }
@@ -261,7 +261,7 @@ describe("PUT /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
     ]) {
       const res = await updateRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "giving_card_invalid"});
     }
     expect(app.save).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_update", outcome: "denied", detail: "invalid input" }));
@@ -271,7 +271,7 @@ describe("PUT /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), unverified: true });
     const res = await updateRequest(app.app, VALID_BODY);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: VERIFIED_ONLY });
+    expect(res.body).toEqual({ error: VERIFIED_ONLY, code: "giving_card_verified_only"});
     expect(app.save).toHaveBeenCalledWith(7, VALID_BODY, expect.stringMatching(REQUEST_ORIGIN));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_update", outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -280,7 +280,7 @@ describe("PUT /api/agent/v1/giving-card (D-443 (2), D-95000)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), saveError: new Error("Database unavailable") });
     const res = await updateRequest(app.app, VALID_BODY);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "giving_card_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.giving_card_update", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -321,7 +321,7 @@ describe("agent giving-card auth refusals (D-443 (2), D-95000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

@@ -199,7 +199,7 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -210,7 +210,7 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -221,7 +221,7 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_bonus_tracker_unavailable"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_bonus_tracker_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -231,14 +231,14 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const thrownRes = await readRequest(thrown.app);
     expect(thrownRes.status).toBe(503);
     expect(thrownRes.headers["cache-control"]).toBe("private, no-store");
-    expect(thrownRes.body).toEqual({ error: UNAVAILABLE });
+    expect(thrownRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_bonus_tracker_unavailable"});
     expect(thrown.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_bonus_tracker_read", outcome: "failure", userId: 7, grantId: 1 }));
 
     resetAgentCallWindowsForTest();
     const storeDown = makeApp({ result: { ok: false, reason: "unavailable", cause: "store" } });
     const storeRes = await readRequest(storeDown.app);
     expect(storeRes.status).toBe(503);
-    expect(storeRes.body).toEqual({ error: UNAVAILABLE });
+    expect(storeRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_bonus_tracker_unavailable"});
     expect(storeDown.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_bonus_tracker_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -246,7 +246,7 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const malformed = makeApp({ result: { ok: true, response: { ...READY, outcomesEnabled: false } as unknown as ReferrerBonusTrackerResponse } });
     const res = await readRequest(malformed.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_bonus_tracker_unavailable"});
     expect(malformed.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_bonus_tracker_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -255,7 +255,7 @@ describe("agent bonus-tracker switches and unavailable store (D-443 (2), D-31000
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_bonus_tracker_unverified"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_bonus_tracker_read", outcome: "denied", userId: 7, grantId: 1 }));
   });
 });
@@ -329,7 +329,7 @@ describe("agent bonus-tracker auth refusals (D-443 (2), D-310000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the route's own 30-per-minute limiter is spent", async () => {
@@ -341,7 +341,7 @@ describe("agent bonus-tracker auth refusals (D-443 (2), D-310000)", () => {
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });
@@ -428,7 +428,7 @@ describe("the person's bonus-tracker route stays session-only and unchanged (D-4
 
     const agent = await readRequest(shared.app);
     expect(agent.status).toBe(403);
-    expect(agent.body).toEqual(person.body);
+    expect(agent.body).toEqual({ ...person.body, code: "referrer_bonus_tracker_unverified" });
   });
 
   it("answers the same 404 on both routes while the bonus switch is off, before any load", async () => {
@@ -440,7 +440,7 @@ describe("the person's bonus-tracker route stays session-only and unchanged (D-4
     const agent = await readRequest(shared.app);
     expect(agent.status).toBe(404);
     expect(agent.headers["cache-control"]).toBe("no-store");
-    expect(agent.body).toEqual(person.body);
+    expect(agent.body).toEqual({ ...person.body, code: "not_found" });
     expect(shared.referrerTracker).not.toHaveBeenCalled();
     expect(shared.load).not.toHaveBeenCalled();
   });

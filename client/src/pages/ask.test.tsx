@@ -543,8 +543,9 @@ describe("Goal redesign of /ask", () => {
     stub();
     renderPage();
     expect(await screen.findByText("01 · Official job posting")).toBeTruthy();
-    expect(screen.getByText("02 · Resume (locked until accepted)")).toBeTruthy();
-    expect(screen.getByText("03 · Strong-fit note")).toBeTruthy();
+    expect(screen.getByText("02 · Who can review it")).toBeTruthy();
+    expect(screen.getByText("03 · Resume (locked until accepted)")).toBeTruthy();
+    expect(screen.getByText("04 · Strong-fit note")).toBeTruthy();
     expect(screen.getByText("Before you send:")).toBeTruthy();
   });
 });
@@ -619,7 +620,7 @@ describe("Ask composer presence (D-832)", () => {
     fillLink();
     expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
     expect(screen.getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
-    expect(await screen.findByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(await screen.findByText("No one at Wipro can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
   });
 
@@ -730,5 +731,51 @@ describe("Ask keyboard clearance (issue #5219)", () => {
       if (originalInnerHeight) Object.defineProperty(window, "innerHeight", originalInnerHeight);
       if (originalClientHeight) Object.defineProperty(document.documentElement, "clientHeight", originalClientHeight);
     }
+  });
+});
+
+// ASK-own-job-page-link (owner, 2 Jan 2027): a seeker who copies the address of a SkipWait job page
+// into Ask used to get "Get referred at skipwait.me" with "Only verified skipwait.me employees can see
+// it", plus a green "Matches skipwait.me's careers site" stacked on a red "This posting looks like
+// Relling's, not skipwait.me's" in the same field. The address names a catalog posting, so the employer
+// is the posting's company (the preview route reads it from the catalog, as D-866 does on the server),
+// and the field shows one verdict, not a pass and a fail.
+describe("Ask: a pasted SkipWait job page link (ASK-own-job-page-link)", () => {
+  const RELLING: PublicCompany = {
+    slug: "relling", name: "Relling", initials: "R", industry: "Technology", location: "San Francisco",
+    functions: ["Engineering"], blurb: "Fixture company.", domains: ["relling.co"], openToReferrals: true,
+  };
+  const WITH_RELLING = directoryOf([...LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)), RELLING]);
+  const OWN_JOB_PAGE = "https://skipwait.me/jobs/986749-la-account-executive-shipbuilding-maritime";
+  const CATALOG_PREVIEW = {
+    canonicalUrl: OWN_JOB_PAGE,
+    status: "fresh",
+    employerConfidence: "verified",
+    companyDomain: "relling.co",
+    companyName: "Relling",
+    roleTitle: "(LA) Account Executive, Shipbuilding & Maritime",
+    fetched: false,
+    catalogListed: true,
+    reason: "This role is listed in our job catalog.",
+    recoveryAction: "Continue to your resume.",
+  };
+
+  it("addresses the ask to the posting's employer and shows one verdict, not skipwait.me", async () => {
+    stub({ directory: WITH_RELLING, preview: () => ({ status: 200, body: CATALOG_PREVIEW }) });
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink(OWN_JOB_PAGE);
+
+    // The employer in the goal line and in the coverage line: the posting's company, not the site.
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred at Relling." })).toBeTruthy());
+    expect(page().getByText("Only verified Relling employees can see it")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Get referred at skipwait.me." })).toBeNull();
+    expect(screen.queryByText("Only verified skipwait.me employees can see it")).toBeNull();
+
+    // One verdict under the field: the posting line. No pass and no mismatch stacked beside it.
+    await waitFor(() => expect(screen.getByTestId("job-link-from-posting").textContent)
+      .toBe("From the posting: (LA) Account Executive, Shipbuilding & Maritime at Relling"));
+    expect(screen.queryByText(/Matches skipwait\.me/)).toBeNull();
+    expect(screen.queryByText(/looks like/)).toBeNull();
   });
 });
