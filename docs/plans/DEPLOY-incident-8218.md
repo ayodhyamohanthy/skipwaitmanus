@@ -75,3 +75,4 @@ Registration only; a separate assignment implements.
 ## Status
 
 - DEPLOY-incident-8218: todo — registered by CEO review (D-085, D-515 stand-in, open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main `e545a0b506`; packet and row only.
+- DEPLOY-incident-8218: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0656 — 2027-01-02 — branch agent/queue/deploy-incident-8218.
