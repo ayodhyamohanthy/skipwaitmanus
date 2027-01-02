@@ -35,7 +35,14 @@ describe("jobs-results client boundary", () => {
     await fetchJobsResultsPage({ ...state.filters, offset: 0 }, controller.signal);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toBe("/api/jobs/results?q=Engineer&offset=0");
-    expect(init).toEqual({ signal: controller.signal });
+    // JOBS-results-timeout (2 Jan 2027): the fetch now carries an internal signal so the timeout can abort it, so the
+    // caller's own signal is no longer the object handed to fetch. What has to hold is the property that mattered
+    // before: aborting the caller aborts what fetch was given. Asserted that way rather than dropped.
+    const sent = (init as { signal?: AbortSignal } | undefined)?.signal;
+    expect(sent).toBeInstanceOf(AbortSignal);
+    expect(sent?.aborted).toBe(false);
+    controller.abort();
+    expect(sent?.aborted).toBe(true);
   });
 
   it("sends the location-first ranking place to the API without turning it into a location filter (D-441)", async () => {
