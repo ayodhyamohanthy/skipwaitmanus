@@ -11,6 +11,7 @@ import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
+import { createCoverageHeldEmailJob } from "./coverageHeldEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -351,6 +352,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createReferrerRequestEmailJob(),
+  },
+  {
+    // ASK-held-email (D-060, D-047): the pending-action email for a waiting request held for credit. One email
+    // per request; the D-060 one-a-day cap is shared with the ask-reconfirm and pre-accept question outboxes.
+    name: "coverage-held-email",
+    description: "Emails a seeker once when their waiting referral request is held for credit because an employee can see it now and they have no credit; one email per request, D-060 daily cap",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createCoverageHeldEmailJob(),
   },
   {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation

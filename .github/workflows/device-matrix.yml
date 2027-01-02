@@ -58,8 +58,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # BUG-8179: one BrowserStack parallel session is shared with the post-deploy journeys (live-qa-devices-live.yml) and
+  # the manual lane (live-qa-devices.yml). The matrix yields to the journeys: it asks for the shared device-slot lease
+  # only when no journey run is using or about to use the slot, and a busy slot defers this matrix run (`deferred
+  # (slot busy)`, acquired=false, job success), never a device failure. A deferred run records no device/matrix status,
+  # so the next deploy evaluates the build again. See scripts/deviceSlotLease.mjs.
+  device-slot-lease:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 10
+    outputs:
+      acquired: ${{ steps.slot.outputs.acquired }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Try the shared BrowserStack device-slot lease (defer to the journeys)
+        id: slot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority matrix
+
   matrix:
     runs-on: ubuntu-24.04
+    needs: device-slot-lease
+    if: needs.device-slot-lease.outputs.acquired == 'true'
     # One session walks every route in the list, per device, and the long tail is sharded rather than lengthened.
     timeout-minutes: 180
     env:
@@ -309,3 +334,20 @@ jobs:
           else
             gh issue create --title "Device matrix failing on real devices" --label device-matrix --body "$body"
           fi
+
+  # BUG-8179: release the shared BrowserStack device-slot lease after the matrix, including a failed one.
+  device-slot-lease-release:
+    needs: [device-slot-lease, matrix]
+    if: always() && needs.device-slot-lease.result == 'success' && needs.device-slot-lease.outputs.acquired == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the shared BrowserStack device-slot lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot release

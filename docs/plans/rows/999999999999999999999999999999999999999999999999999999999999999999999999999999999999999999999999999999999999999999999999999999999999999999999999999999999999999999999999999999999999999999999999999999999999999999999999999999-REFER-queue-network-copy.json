@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-queue-network-copy.md",
   "tier": 2,
   "lane": "refer-queue-network-copy",
-  "branch": "agent/queue/refer-queue-network-copy",
+  "branch": "agent/queue/refer-queue-network-copy-20270102",
   "status": "todo",
   "syncedTo": "D-999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
   "dependsOn": [],

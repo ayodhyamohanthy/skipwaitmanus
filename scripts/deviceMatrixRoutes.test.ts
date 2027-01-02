@@ -3,6 +3,7 @@
 // real page, a token-shaped parameter never resolves to a secret, and a shard partitions the set exactly once.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages.ts";
 import {
   ROUTE_REPRESENTATIVES,
   UNKNOWN_TOKEN,
@@ -75,6 +76,29 @@ describe("shards", () => {
     }
     expect(seen.length).toBe(all.total);
     expect(new Set(seen).size).toBe(all.total);
+  });
+});
+
+describe("page switches", () => {
+  it("enumerates only the pages the product serves while the Group Plan switch is off", () => {
+    expect(GROUP_PLAN_PAGES_ENABLED).toBe(false);
+    const built = buildMatrixRoutes({ appSource: APP, scope: "routes" });
+    expect(built.expected).toBe(142);
+    expect(built.routes.some(entry => isGroupPlanPagePath(entry.path))).toBe(false);
+    expect(built.routes.some(entry => entry.path.startsWith("/groups"))).toBe(false);
+  });
+
+  it("restores the four Group Plan routes automatically when the switch is on", () => {
+    const built = buildMatrixRoutes({ appSource: APP, scope: "routes", groupPlanPagesEnabled: true });
+    const paths = built.routes.map(entry => entry.path);
+    for (const path of ["/groups", "/groups/claim", "/groups/claim/matrix-unknown-token", "/groups/permissions"]) {
+      expect(paths).toContain(path);
+    }
+  });
+
+  it("keeps expected404 empty so dark routes are never hidden as expected 404s", () => {
+    const expectations = JSON.parse(readFileSync(new URL("../e2e/devices/matrixExpectations.json", import.meta.url), "utf8"));
+    expect(expectations.expected404).toEqual([]);
   });
 });
 
