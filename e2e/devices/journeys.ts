@@ -1582,6 +1582,51 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     await step(page, info, "referrer-queue", async () => {
       await signIn(page, "referrer");
       await verifyRoleIdentity(page, "referrer", expectation);
+      // HOME-COUNTER TRACE (DEVICE_HOME_TRACE=1): a passive capture of what the served build actually returns for
+      // /api/referrer/home-bundle - every response, its row count and its full body - with the card's rendered text at
+      // load and after a settle, then the count after a reload. Nothing is intercepted, replaced or re-ordered: this
+      // only listens. Built to answer whether the server ever answers "no waiting requests" while rows exist.
+      if (Boolean((process.env.DEVICE_HOME_TRACE ?? "").trim())) {
+        const bundles: string[] = [];
+        const onResponse = async (response: import("@playwright/test").Response) => {
+          if (!response.url().includes("/api/referrer/home-bundle")) return;
+          let body = "";
+          try { body = await response.text(); } catch { body = "(unreadable)"; }
+          let rows = -1;
+          try { rows = (JSON.parse(body)?.inboxNew?.requests ?? []).length; } catch { rows = -1; }
+          bundles.push(`status=${response.status()} rows=${rows} body=${body.slice(0, 4000)}`);
+        };
+        page.on("response", onResponse);
+        const readCard = async () => {
+          const card = page.getByText("Referral requests waiting", { exact: true }).first();
+          await card.waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+          return card.evaluate(element => {
+            const checking = document.querySelector('[data-testid="goal-count-checking"]');
+            let node: HTMLElement | null = element as HTMLElement;
+            for (let depth = 0; depth < 4 && node; depth += 1) {
+              const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+              if (/(\d+)/.test(text.replace("Referral requests waiting", "").trim())) {
+                return `${text.slice(0, 60)}${checking ? " (checking state present)" : ""}`;
+              }
+              node = node.parentElement;
+            }
+            return checking ? `checking state: ${(checking.textContent ?? "").trim()}` : `no number near the label: ${((element.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 60)}`;
+          }).catch(() => "unreadable");
+        };
+        await page.goto(`${ORIGIN}/referrer-home`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const atLoad = await readCard();
+        await page.waitForTimeout(3_000);
+        const atSettle = await readCard();
+        const captured = bundles.slice();
+        await page.reload({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const afterReload = await readCard();
+        page.off("response", onResponse);
+        measured.taken.push({ name: "home.trace.bundles", value: captured.length ? `${captured.length} response(s)` : "no bundle response observed" });
+        captured.forEach((entry, index) => measured.taken.push({ name: `home.trace.bundle_${index + 1}`, value: entry }));
+        measured.taken.push({ name: "home.trace.card_at_load", value: atLoad });
+        measured.taken.push({ name: "home.trace.card_at_settle", value: atSettle });
+        measured.taken.push({ name: "home.trace.card_after_reload", value: afterReload });
+      }
       // HOME-unconfirmed-zero PROOF (DEVICE_HOME_STALE=1). Ported from agent/queue/qa-device-radio-probe (head
       // 4562a02e), where it proved the guard on the S23 Ultra in run 52140684915 and never reached the iPhone.
       // /api/referrer/home-bundle is doctored to an empty inboxNew/inboxSaved before /referrer-home loads - the shape a
@@ -1870,12 +1915,45 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
   if (expectation !== "on") throw new Error("the suspended-account journey runs only when NO_SHOW_EXPECTED=on");
   let failure: Error | null = null;
+  // SUSPENDED-identity (owner, 28 Dec 2026): a suspended account cannot hold a session (resolveDevIdentity returns
+  // undefined for it), so a screen showing an ordinary signed-in person means the session under test is not the
+  // suspended identity at all. Record which account the app resolves before and after the attempt, beside the email
+  // submitted, so a failure names both identities instead of guessing. Nothing about the notice or its assertions moves.
+  const sessionIdentity = async () => page.evaluate(async () => {
+    try {
+      const response = await fetch("/api/trpc/auth.me", { credentials: "include" });
+      const body = await response.json().catch(() => null);
+      const user = body?.result?.data?.json ?? body?.result?.data ?? null;
+      return `http=${response.status} email=${user?.email ?? "-"} id=${user?.id ?? "-"}`;
+    } catch (error) {
+      return `unreadable: ${String((error as Error)?.message ?? error).slice(0, 40)}`;
+    }
+  }).catch(() => "unreadable");
+  const identityBefore = await sessionIdentity();
+  let identityAfterSignOut = "(step did not reach the sign-out readback)";
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
+      // SUSPENDED-signout (owner, 28 Dec 2026): this step used to assume signOut had taken effect. On a device it does
+      // not always (see the note above about the iPhone's post-signOut navigation ending at the home page), and the
+      // suspended form then opens on top of the previous seeker session - so the refusal can never render and the
+      // journey silently measures the wrong account. Read the session back and refuse to continue while one is live.
+      const afterSignOut = await sessionIdentity();
+      identityAfterSignOut = afterSignOut;
+      if (!/email=(-|null|undefined)/.test(afterSignOut)) {
+        throw new Error(`signOut did not end the session (${afterSignOut}); refusing to open the suspended form over another account`);
+      }
       await openReviewerSignInForm(page);
       await page.getByLabel("Review account email").fill(SUSPENDED_ACCOUNT);
       await page.getByLabel("Password", { exact: true }).fill(password("suspended"));
+      // SUSPENDED-fixture (owner, 28 Dec 2026): if the sign-in for this address SUCCEEDS, the row is not suspended in
+      // this database - the route denies at provision() when the flag is set - and the notice can never be reached.
+      // Say that in the failure instead of failing on a missing notice as though the product were broken. Not a skip:
+      // a skip reads as a pass in every summary.
+      const signedInAs = await sessionIdentity();
+      if (/email=suspended@reviewer\.skipwait\.me/.test(signedInAs)) {
+        throw new Error(`fixture not applied: suspended@reviewer.skipwait.me is not suspended in this database, so the notice cannot be reached (sign-in returned a session: ${signedInAs}). The route denies at provision() when users.suspended is true, so the flag is false on that row here.`);
+      }
       const refusal = page.getByText(/Your account is (suspended while we check a missed call|banned permanently)/);
       // QA-device-hit-checks (24 Dec 2026): on a real Android device the open soft keyboard shrinks the visual viewport
       // after the password is filled and the click's hit test lands on the paragraph behind the button (run 52049318795
@@ -1909,7 +1987,8 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       await expect(page.getByRole("button", { name: "Sign in to review", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
     });
   } catch (error) {
-    failure = error as Error;
+    const identityAfter = await sessionIdentity();
+    failure = new Error(`${(error as Error)?.message ?? error} [identities: submitted=${SUSPENDED_ACCOUNT}; session before=${identityBefore}; session after signOut=${identityAfterSignOut}; session after=${identityAfter}]`);
   }
   return { failure };
 }
