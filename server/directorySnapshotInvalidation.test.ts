@@ -17,11 +17,13 @@ describe("directory snapshot invalidation", () => {
   it("calls the registered invalidator and records the reason", () => {
     const invalidate = vi.fn();
     registerDirectorySnapshotInvalidator(invalidate);
+    const before = directorySnapshotInvalidationState().invalidations;
     invalidateDirectorySnapshot("admin-create");
     expect(invalidate).toHaveBeenCalledTimes(1);
     const state = directorySnapshotInvalidationState();
     expect(state.registered).toBe(true);
-    expect(state.invalidations).toBe(1);
+    // A delta rather than an absolute: the counter is module state and every test in this file adds to it.
+    expect(state.invalidations).toBe(before + 1);
     expect(state.lastReason).toBe("admin-create");
   });
 
@@ -40,8 +42,9 @@ describe("directory snapshot invalidation", () => {
 
   it("counts every call, so a reader can tell a write that invalidated from one that did not", () => {
     registerDirectorySnapshotInvalidator(() => undefined);
+    const before = directorySnapshotInvalidationState().invalidations;
     invalidateDirectorySnapshot("admin-create");
     invalidateDirectorySnapshot("admin-update");
-    expect(directorySnapshotInvalidationState().invalidations).toBe(2);
+    expect(directorySnapshotInvalidationState().invalidations).toBe(before + 2);
   });
 });
