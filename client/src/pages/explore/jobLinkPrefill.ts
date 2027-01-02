@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { PublicCompany } from "@shared/companies";
-import { jobLinkFitsCompany, isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { ownJobPageId } from "@shared/jobPath";
+import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { classifySource, type JourneySource } from "@shared/journeyDimensions";
 import { timeoutSignal } from "@/lib/abortSignals";
 
@@ -51,6 +52,25 @@ export function isSafePreview(preview: JobLinkPreview | null): preview is JobLin
 /** `fetched: false` means the body was never requested, so we must not narrate a reachability failure (§15 F2).
  * START-catalog-preview (D-754): a catalog-listed preview is verified by the catalog even though no page was fetched. */
 function isUsablePreview(preview: JobLinkPreview): boolean { return preview.fetched !== false || preview.catalogListed === true; }
+
+/**
+ * ASK-own-job-page-link (owner, 2 Jan 2027): true when the pasted link is one of SkipWait's own
+ * catalog job pages (`https://skipwait.me/jobs/<id>-<slug>`). That address names a posting in our
+ * catalog, never an employer: the site's own host is not the company the ask belongs to.
+ */
+export function isOwnJobPageLink(url: string): boolean {
+  return ownJobPageId(completeTargetRoleUrl(url).trim()) !== null;
+}
+
+/**
+ * ASK-own-job-page-link: a link to our own job page fits the company its catalog posting names.
+ * The preview route resolves that employer from the catalog (D-866 does the same on the server), so
+ * the link the seeker pasted is the right link for that company even though its host is ours.
+ */
+export function ownJobPageNamesCompany(url: string, company: JobLinkCompany | null, preview: JobLinkPreview | null): boolean {
+  if (company === null || !isOwnJobPageLink(url)) return false;
+  return preview !== null && isSafePreview(preview) && domainBelongsToCompany(preview.companyDomain, company.domains);
+}
 
 const normalizedHost = (value: string) => value.trim().toLowerCase().replace(/^www\./, "");
 export function domainBelongsToCompany(domain: string, companyDomains: readonly string[]): boolean {
