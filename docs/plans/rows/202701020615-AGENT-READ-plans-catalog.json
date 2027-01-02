@@ -1,0 +1,23 @@
+{
+  "id": "AGENT-READ-plans-catalog",
+  "title": "The live public price catalog GET /api/plans/catalog (200, Cache-Control public max-age=300, 4,514 bytes, the region/currency data the plans page and ask composer read) is disallowed by robots.txt under Disallow: /api/ and named zero times in llms.txt and llms-full.txt: document it truthfully in both briefs with its strict schema, region rule, available flags and 503 state, and add the exact robots allow (D-443, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-READ-plans-catalog.md",
+  "tier": 2,
+  "lane": "agent-read-plans-catalog",
+  "branch": "agent/queue/agent-read-plans-catalog",
+  "status": "todo",
+  "syncedTo": "D-3000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002027010200000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "client/public/robots.txt",
+    "scripts/llmsTxt.test.ts",
+    "scripts/robotsTxt.test.ts",
+    "docs/plans/AGENT-READ-plans-catalog.md",
+    "docs/plans/rows/202701020615-AGENT-READ-plans-catalog.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - agent readiness D-443 Read half), 2 Jan 2027, origin/main 0a97a69747878e6acd1017870af28fe98746dbf4; live API/web read 05:38-06:15 UTC; code, tests, rows, decisions and every open PR's files read. Evidence: GET https://skipwait.me/api/plans/catalog -> 200 content-type application/json; charset=utf-8, cache-control public, max-age=300, etag W/\"11a2-...\", 4,514 bytes {region:IN, currency:INR, priceNote:India price, free:{openRequests:3, creditsPerMonth:3}, plans:6 catalog plans keep_warm/start/momentum/land_focus/land_sprint/land_concierge with every terms[].available false, packs:4 all available false, sessions:2 all available false, creditCosts:11, fairness:{maxOpenAsksPerCompany:2, planVisibleToReferrers:false}}. Live robots.txt line 27 Disallow: /api/ and the Allow list (lines 32-59) has 0 plans rules; plans/catalog occurs 0 times in client/public/llms.txt and llms-full.txt (local and live); both briefs only say current prices are on /pricing (llms.txt:10, llms-full.txt:10,66). Code: server/plansCatalogRoutes.ts:120-150 public unauthenticated GET, :8-15 public contract, :46 DEFAULT_MAX_AGE_SECONDS 300, :56-57 5,000 ms deadline and 503 UNREACHABLE_BODY Prices are unavailable right now. Try again in a moment., :145 public max-age=300 or no-store when stale, :148 503; registered unconditionally at server/_core/index.ts:165,800; no switch, no route limiter; region from CF-IPCountry via shared/billingRegion.ts:43,55 (IN -> INR India price, other/unknown -> USD, :28-30,36-41); strict schema shared/billingCatalog.ts:213-254, response builder :302-327, available true only when Chargebee item price live at that amount (:239-248,259-260), amounts in minor units (shared/planCatalog.ts:27); live banded prices on /pricing (D-219, shared/planFamily.ts:26,75-79); client readers client/src/components/plans/plansCatalogApi.ts:1-31 (503 -> PlansCatalogOfflineError), client/src/pages/PlansV2Connected.tsx:21-22, client/src/pages/explore/useAskComposer.tsx:777-779. Not covered: AGENT-READ-public-reads-remaining is careers-site/referral-impact/jobs description; open PR #8174 llms-full public reads is company-demand/public-proof/wordmarks/locations; open PR #8162 AGENT-READ-card is giving-card reads; open PR #7712 AGENT-ACT-plan-offer is the agent banded offer route /api/agent/v1/plan-offer, not this catalog. Build packet docs/plans/AGENT-READ-plans-catalog.md."
+}
