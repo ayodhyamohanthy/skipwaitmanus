@@ -102,9 +102,10 @@ export type SupplyRewardEnrollmentOutcome =
 /**
  * At work-email verification with an active coverage invitation (D-473 §8.2):
  * create one pending grant (never spendable yet) after refusing self, sandbox,
- * own-employer (D-414) and duplicate-company/joiner attempts. The invitation is
- * marked ineligible on every refusal that concerns this joiner; the inviter is
- * told exactly when the reward unlocks.
+ * own-employer (D-414) and duplicate-company/joiner attempts. A self or
+ * wrong-domain attempt is refused without changing the invitation
+ * (REFER-coverage-invite-burn); the other refusals that concern this joiner
+ * mark it ineligible. The inviter is told exactly when the reward unlocks.
  */
 export async function createPendingSupplyRewardTx(
   tx: SupplyRewardTx,
@@ -118,10 +119,11 @@ export async function createPendingSupplyRewardTx(
     await tx.update(companyCoverageInvitations).set({ status: "ineligible", joinerUserId: input.joinerUserId }).where(and(eq(companyCoverageInvitations.id, invitation.id), eq(companyCoverageInvitations.status, "active")));
     return { outcome: "ineligible", reason };
   };
-  if (!domain || invitation.inviterUserId === input.joinerUserId) return markIneligible("ineligible");
+  // REFER-coverage-invite-burn: self and wrong-domain attempts refuse without marking the invitation ineligible.
+  if (!domain || invitation.inviterUserId === input.joinerUserId) return { outcome: "ineligible", reason: "ineligible" };
   // D-956: a listed company's registered domains are one company (D-363, D-828); an unlisted domain stays a singleton.
   const invitationFamily = await resolveListedCompanyDomainFamily(tx, invitation.companyDomain);
-  if (!invitationFamily.domains.includes(domain)) return markIneligible("ineligible");
+  if (!invitationFamily.domains.includes(domain)) return { outcome: "ineligible", reason: "ineligible" };
   const inviterCanonicalPersonId = await resolveCanonicalPersonIdTx(tx, invitation.inviterUserId, now);
   const joinerCanonicalPersonId = await resolveCanonicalPersonIdTx(tx, input.joinerUserId, now);
   if (inviterCanonicalPersonId === joinerCanonicalPersonId) return markIneligible("ineligible");
