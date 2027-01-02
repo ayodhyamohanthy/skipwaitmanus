@@ -1,8 +1,8 @@
 // Select the crawler's most specific group and its longest matching path rule.
-export function robotsAllows(text: string, path: string): boolean {
-  type Group = { agents: string[]; rules: { path: string; allow: boolean }[]; delay: number };
-  const groups: Group[] = [];
-  let group: Group = { agents: [], rules: [], delay: 0 };
+type RobotsGroup = { agents: string[]; rules: { path: string; allow: boolean }[]; delay: number };
+function parseRobotsGroups(text: string): RobotsGroup[] {
+  const groups: RobotsGroup[] = [];
+  let group: RobotsGroup = { agents: [], rules: [], delay: 0 };
   let hasDirectives = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("#", 1)[0]?.trim() ?? "";
@@ -26,6 +26,11 @@ export function robotsAllows(text: string, path: string): boolean {
     }
   }
   groups.push(group);
+  return groups;
+}
+/** The groups that apply to us: the most specific agent match, "*" only when nothing names us. */
+function selectedRobotsGroups(text: string): RobotsGroup[] {
+  const groups = parseRobotsGroups(text);
   const groupScores = groups.map(entry => {
     let score = -1;
     for (const agent of entry.agents) {
@@ -35,7 +40,10 @@ export function robotsAllows(text: string, path: string): boolean {
     return score;
   });
   const best = Math.max(-1, ...groupScores);
-  const selected = groups.filter((_, index) => best >= 0 && groupScores[index] === best);
+  return groups.filter((_, index) => best >= 0 && groupScores[index] === best);
+}
+export function robotsAllows(text: string, path: string): boolean {
+  const selected = selectedRobotsGroups(text);
   // The shared host pacer guarantees one second; refuse delays it cannot meet.
   if (selected.some(entry => entry.delay > 1)) return false;
   let length = -1;
@@ -53,4 +61,16 @@ export function robotsAllows(text: string, path: string): boolean {
     }
   }
   return allowed;
+}
+/**
+ * JOBS-crawl-delay: the crawl-delay this host states for us, in milliseconds, or null when it states
+ * none. `robotsAllows` already refuses a delay its shared one-second pacer cannot meet, but a caller that runs its own
+ * per-host pacer needs the number rather than a yes/no - the job catalog sync paces one provider per lane, and
+ * api.lever.co states `Crawl-delay: 1` while that pacer was sending four requests a second. Null covers both "no rule"
+ * and "a rule we cannot read": an unreadable or absent delay is the absence of a stated limit, never permission.
+ */
+export function robotsCrawlDelayMs(text: string): number | null {
+  let delay = 0;
+  for (const entry of selectedRobotsGroups(text)) delay = Math.max(delay, entry.delay);
+  return Number.isFinite(delay) && delay > 0 ? Math.round(delay * 1000) : null;
 }

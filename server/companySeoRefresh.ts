@@ -1,6 +1,7 @@
 // SEO-company-backend (D-430/D-537, D-452 (8)): the hourly company SEO refresh through the existing scheduler.
 // Each run takes at most COMPANY_SEO_REFRESH_BATCH identities: inventory rows not refreshed for 50 minutes (oldest
-// attempt first), then listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
+// attempt first), then listed directory companies with no row yet, two at a time, each given 12 seconds, inside a
+// five-minute wall-clock budget (BUG-8241). A failed or
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
 // On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false nothing is read or written.
@@ -10,7 +11,7 @@ import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type
 import { defaultCompanySeoService } from "./companySeoRoutes";
 import { runWithRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore } from "./companySeoStore";
-import { getDb } from "./db";
+import { getJobDb } from "./db";
 import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "./companySeoService";
 import type { CompanySeoStore } from "./companySeoStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
@@ -41,6 +42,15 @@ export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
+/**
+ * BUG-8241 (2 Jan 2027): a run is bounded by wall clock as well as by count. At 180 identities, 2 at a time and 12 s
+ * each plus the abandon grace, a worst-case run is 180 / 2 x 14 s = 21 minutes - longer than the Worker cron's
+ * 15-minute wall-clock limit, so a stalled run was cut off with its later jobs starved (prod 06:04 UTC, 2 Jan).
+ * A run stops starting new identities once this pot is spent; in-flight ones finish at their own 12 s deadline, so
+ * the run ends in about 5 m 15 s and the identities it did not reach stay due for the next hour. The job runs on the
+ * :30 sweeps tick, where the two search sweeps take seconds, so 5 minutes leaves the tick well inside 15 minutes.
+ */
+export const COMPANY_SEO_REFRESH_BUDGET_MS = 5 * 60_000;
 
 export type CompanySeoRefreshDeps = {
   enabled?: () => boolean;
@@ -56,6 +66,9 @@ export type CompanySeoRefreshDeps = {
   /** Listed primary directory domains with no inventory row, binary order. */
   listUninventoried: (limit: number) => Promise<string[]>;
   itemMs?: number;
+  /** BUG-8241: wall-clock pot for starting new identities; defaults to COMPANY_SEO_REFRESH_BUDGET_MS. */
+  budgetMs?: number;
+  clock?: () => number;
 };
 
 const SUCCESS = new Set<string>(["published", "replay"]);
@@ -96,8 +109,13 @@ export function orderRefreshQueue(
 
 export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: JobRunContext) => Promise<JobRunOutput> {
   const enabled = deps.enabled ?? (() => COMPANY_SEO_ENABLED);
+  const clock = deps.clock ?? Date.now;
+  const budgetMs = deps.budgetMs ?? COMPANY_SEO_REFRESH_BUDGET_MS;
   return async ({ nowMs }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
+    // BUG-8241: the wall-clock pot starts before the queue reads, so a slow setup eats the budget too.
+    const startedAt = clock();
+    const deadlineAt = startedAt + budgetMs;
     const store = deps.store();
     // COMPANY-seo-expired-named (#7913): a publication that has already lapsed is invisible to the sitemap until a
     // refresh makes it current; read those rows first so the run retries them ahead of due work every time.
@@ -171,8 +189,16 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
       if (SUCCESS.has(result) || result === "stale" || result === "superseded" || result === "unproven" || result === "deferred") processed += 1;
       else { itemFailures += 1; failedDomains.push({ domain, result }); }
     };
+    // BUG-8241: stop starting new identities once the pot is spent and leave the rest queued and still due; an item
+    // already in flight finishes within its own 12 s deadline plus the abandon grace.
+    let stoppedOnBudget = false;
+    const nextDomain = (): string | undefined => {
+      if (queue.length === 0) return undefined;
+      if (clock() >= deadlineAt) { stoppedOnBudget = true; return undefined; }
+      return queue.shift();
+    };
     const worker = async () => {
-      for (let domain = queue.shift(); domain !== undefined; domain = queue.shift()) {
+      for (let domain = nextDomain(); domain !== undefined; domain = nextDomain()) {
         try { await one(domain); } catch (error) {
           itemFailures += 1;
           firstError ??= error;
@@ -186,6 +212,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // D-707: informational notes naming the identities behind a bare count - a lapsed publication still expired at the
     // end of the run and any domain that failed this run - bounded to 20 lines of 300 characters. A clean run says nothing.
     const notes: string[] = [];
+    if (stoppedOnBudget) notes.push(`budget: stopped starting new identities after ${Math.round((clock() - startedAt) / 1_000)} s with ${queue.length} identities left for the next run`);
     for (const domain of expiredFirst) {
       const result = results.get(domain);
       if (result !== undefined && SUCCESS.has(result)) continue;
@@ -197,16 +224,16 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
   };
 }
 
-/** Production job: the same service and store the public routes use. */
+/** Production job: the same service and store the public routes use, on the jobs' own database pool (POOL-split). */
 export function createDefaultCompanySeoRefresh(): (context: JobRunContext) => Promise<JobRunOutput> {
   return createCompanySeoRefresh({
-    store: () => createMysqlCompanySeoStore(getDb),
+    store: () => createMysqlCompanySeoStore(getJobDb),
     service: defaultCompanySeoService,
     // JOBS-seo-refresh-demand (owner, 29 Dec 2026): the D-086 demand list is the only demand the product records. It is
     // read for the candidate window only, and a failure falls back to oldest-first rather than stopping the run.
     demandOf: async (domains, nowMs) => {
       const { loadCompanyDemand } = await import("./companyDemand");
-      const view = await loadCompanySeoDirectory(await resolveCompanySource());
+      const view = await loadCompanySeoDirectory(await resolveCompanySource(getJobDb));
       // A directory record names its primary domain; that is the key the queue is ordered by.
       const byDomain = new Map<string, { slug: string; name: string }>();
       for (const record of view.records) {
@@ -216,7 +243,7 @@ export function createDefaultCompanySeoRefresh(): (context: JobRunContext) => Pr
       const wanted = domains.filter(domain => byDomain.has(domain));
       if (wanted.length === 0) return new Map();
       const companies = wanted.map(domain => ({ ...byDomain.get(domain)!, domains: [domain] as readonly string[] }));
-      const rows = await loadCompanyDemand(companies, nowMs);
+      const rows = await loadCompanyDemand(companies, nowMs, await getJobDb());
       const domainOfSlug = new Map(wanted.map(domain => [byDomain.get(domain)!.slug, domain]));
       const demand = new Map<string, number>();
       for (const row of rows) {
@@ -225,7 +252,7 @@ export function createDefaultCompanySeoRefresh(): (context: JobRunContext) => Pr
       }
       return demand;
     },
-    loadDirectory: async () => loadCompanySeoDirectory(await resolveCompanySource()),
-    listUninventoried: createMysqlUninventoriedDirectoryDomains(getDb),
+    loadDirectory: async () => loadCompanySeoDirectory(await resolveCompanySource(getJobDb)),
+    listUninventoried: createMysqlUninventoriedDirectoryDomains(getJobDb),
   });
 }

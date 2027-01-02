@@ -53,7 +53,9 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
   const passkeyLeading = shouldLeadWithPasskey("referrer");
   const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyLeading && passkeyReady;
-  const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.reload(); };
+  // REFER-passkey-remember (D-4002): hand off the address the passkey verify route just confirmed; the remembered
+  // or typed value is only a fallback for an older server answer without it.
+  const passkeySignedIn = (verifiedEmail?: string) => { rememberGoalWorkEmail(typeof verifiedEmail === "string" && verifiedEmail.trim() ? verifiedEmail : rememberedSignInEmail("referrer") || email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.reload(); };
   // REFER-signin-consent-band: whether a notice is covering the screen right now; the commit dock
   // pins only while it is, so a returning visitor's layout is unchanged.
   const banded = useConsentBand();
