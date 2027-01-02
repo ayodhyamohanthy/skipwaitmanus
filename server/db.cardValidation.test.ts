@@ -48,6 +48,11 @@ describe("applyCardValidationEvent (D-079)", () => {
   });
 
   it("the summary reports locked free credits only under the switch for a free unvalidated wallet with no allowance (D-1259)", async () => {
+    // FIRST-REQUEST-FREE (3 Jan 2027): an account that has NEVER asked is no longer locked - its one free request is
+    // granted on read (creditCycles.grantFirstRequestFreeTx), so its allowance is 1 and the D-1259 lock does not
+    // apply. The locked state this test is about belongs to an account that has already spent the free request, so
+    // the fixture carries one. Nothing else in the assertion changed.
+    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }], requests: [{ id: 1, jobSeekerId: SEEKER, status: "pending" }] });
     let summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.cardValidated).toBe(false);
     expect(summary.freeCreditsLocked).toBe(true);
@@ -59,7 +64,7 @@ describe("applyCardValidationEvent (D-079)", () => {
     expect(summary.freeCreditsLocked).toBe(false);
 
     vi.stubEnv("FREE_CREDITS_REQUIRE_CARD_VALIDATION", "false");
-    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }] });
+    fixture.reset({ wallets: [freeWallet()], txns: [], users: [{ id: SEEKER, canonicalPersonId: 1, chargebeeCustomerId: "cb_cust_1" }], requests: [{ id: 1, jobSeekerId: SEEKER, status: "pending" }] });
     summary = await getTokenWallet(SEEKER, "job_seeker");
     expect(summary.freeCreditsLocked).toBe(false);
   });
