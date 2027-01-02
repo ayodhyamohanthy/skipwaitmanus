@@ -388,7 +388,13 @@ export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 2
 /** The pool's own counters: connections open, connections free and requests queued for one. No round trip, no DB. */
 function localPoolCounts(pool: unknown): string {
   const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
-  const count = (value: unknown) => (Array.isArray(value) ? String(value.length) : "unknown");
+  // POOL-counters-mysql2-3.23 (2 Jan 2027): the internals are Queue instances in mysql2 3.23.1, not Arrays, so an
+  // Array.isArray test printed "unknown" in every process and the counters were never readable. Read a numeric length
+  // off whatever the value is and use it when it is a finite number; anything else stays unknown rather than guessed.
+  const count = (value: unknown) => {
+    const length = (value as { length?: unknown } | null)?.length;
+    return typeof length === "number" && Number.isFinite(length) ? String(length) : "unknown";
+  };
   if (!inner || typeof inner !== "object") return "local_total=unknown local_free=unknown local_queued=unknown";
   return `local_total=${count(inner._allConnections)} local_free=${count(inner._freeConnections)} local_queued=${count(inner._connectionQueue)}`;
 }
@@ -414,7 +420,14 @@ export function watchPoolAcquire(pool: { on?(event: string, listener: () => void
     // own ten slots or the database refusing more. Every slow acquire now carries the local pool's own counters (exact
     // at this instant, read off the pool object with no round trip) and the last server-side read of the ceiling, the
     // live count and the peak, with the age of that read so a stale number is never read as now.
-    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms ${localPoolCounts(pool)} ${poolFactsFields(lastPoolFacts(), Date.now())}`);
+    // POOL-process-identity (2 Jan 2027): without a process identity and its age a slow acquire cannot be placed in
+    // a process's life, so a 32-second wait could not be told apart from a cold pool or capacity. Both are read off
+    // this process and are "unknown" where the runtime does not expose them, never zero.
+    if (waited >= warnAtMs) {
+      const pid = typeof process.pid === "number" ? String(process.pid) : "unknown";
+      const uptimeMs = typeof process.uptime === "function" ? String(Math.round(process.uptime() * 1000)) : "unknown";
+      console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms pid=${pid} uptime_ms=${uptimeMs} ${localPoolCounts(pool)} ${poolFactsFields(lastPoolFacts(), Date.now())}`);
+    }
   });
 }
 
