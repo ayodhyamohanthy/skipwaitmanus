@@ -148,11 +148,11 @@ describe("what the spawned process loads", () => {
 describe("which files are tests", () => {
   it("mirrors the include list in vitest.config.ts", () => {
     const config = readFileSync(path.join(ROOT, "vitest.config.ts"), "utf8");
-    expect(config).toContain('include: ["scripts/**/*.test.ts", "server/**/*.test.ts", "server/**/*.spec.ts", "shared/**/*.test.ts", "client/src/**/*.test.ts", "client/src/**/*.test.tsx"]');
-    for (const file of ["scripts/a.test.ts", "scripts/x/a.test.ts", "server/a.test.ts", "server/a.spec.ts", "shared/a.test.ts", "client/src/a.test.ts", "client/src/x/a.test.tsx"]) {
+    expect(config).toContain('include: ["scripts/**/*.test.ts", "server/**/*.test.ts", "server/**/*.spec.ts", "shared/**/*.test.ts", "client/src/**/*.test.ts", "client/src/**/*.test.tsx", "e2e/devices/**/*.test.ts"]');
+    for (const file of ["scripts/a.test.ts", "scripts/x/a.test.ts", "server/a.test.ts", "server/a.spec.ts", "shared/a.test.ts", "client/src/a.test.ts", "client/src/x/a.test.tsx", "e2e/devices/a.test.ts"]) {
       expect(isVitestTestFile(file), file).toBe(true);
     }
-    for (const file of ["e2e/a.e2e.ts", "client/a.test.ts", "design/x/sandbox-audit.test.ts", "scripts/a.test.mjs", "shared/a.spec.ts", "scripts/tool.mjs"]) {
+    for (const file of ["e2e/a.e2e.ts", "e2e/a.test.ts", "e2e/devices/a.e2e.ts", "client/a.test.ts", "design/x/sandbox-audit.test.ts", "scripts/a.test.mjs", "shared/a.spec.ts", "scripts/tool.mjs"]) {
       expect(isVitestTestFile(file), file).toBe(false);
     }
   });

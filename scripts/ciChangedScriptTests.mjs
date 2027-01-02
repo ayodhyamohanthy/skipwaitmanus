@@ -24,7 +24,8 @@ import { pathToFileURL } from "node:url";
 export function isVitestTestFile(file) {
   return /^(?:scripts|server|shared)\/.+\.test\.ts$/.test(file)
     || /^server\/.+\.spec\.ts$/.test(file)
-    || /^client\/src\/.+\.test\.tsx?$/.test(file);
+    || /^client\/src\/.+\.test\.tsx?$/.test(file)
+    || /^e2e\/devices\/.+\.test\.ts$/.test(file);
 }
 
 const isTestName = (file) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file);
