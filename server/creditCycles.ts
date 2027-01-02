@@ -170,6 +170,34 @@ export async function grantSandboxFreeCycleTx(tx: LedgerTx, input: { wallet: Wal
   return grantCurrentFreeMonthTx(tx, wallet, now);
 }
 
+/**
+ * FIRST-REQUEST-FREE (owner, 2 Jan 2027) heal: a never-asked account whose current cycle opened LOCKED is granted the one
+ * free ask on read.
+ *
+ * Why this is needed on top of the grant in openCycleTx: that grant runs when a cycle OPENS. An account whose wallet was
+ * created before the rule existed - or whose current month opened while the card gate was on - is already on a current,
+ * locked cycle, so no cycle opens again and nothing is ever granted. The account then reads "0 referrals left" on the
+ * first screen it sees, which contradicts the promise the refusal copy makes ("That was your first free request") and the
+ * line #8330 shipped. The same idempotency key as the open-cycle grant means the two paths can never grant twice, and
+ * "never asked" is read off the requests themselves, so any path that creates one closes this door.
+ */
+export async function grantFirstRequestFreeTx(tx: LedgerTx, input: { wallet: WalletRow; now: Date }): Promise<{ granted: boolean; patch?: CyclePatch }> {
+  const { wallet, now } = input;
+  if (wallet.role !== "job_seeker" || wallet.plan !== "free") return { granted: false };
+  if (wallet.monthlyCycleKey !== currentMonthlyCycleKey(now)) return { granted: false };
+  if (wallet.monthlyAllowance > 0) return { granted: false };
+  if (wallet.subscriptionId || wallet.cardValidatedAt != null) return { granted: false };
+  if (!freeCreditsRequireCardValidation()) return { granted: false };
+  if (!(await firstAskNeverMadeTx(tx, wallet.userId))) return { granted: false };
+  const key = `first-ask:${wallet.userId}:${wallet.monthlyCycleKey}`;
+  if (await planGrantRecordedTx(tx, wallet.userId, wallet.role, key)) return { granted: false };
+  await writeLedgerRow(tx, { userId: wallet.userId, role: wallet.role, tokenCount: 1, kind: "plan_grant", source: BUCKET_SOURCES.cycle, sourceCycleKey: wallet.monthlyCycleKey, referenceType: "first_request_grant", referenceId: String(wallet.userId), idempotencyKey: key, monthlyCreditsAfter: 1 });
+  const patch = { monthlyAllowance: 1, monthlyCreditsRemaining: 1, monthlyCycleKey: wallet.monthlyCycleKey };
+  const updated = await tx.update(tokenBalances).set(patch).where(eq(tokenBalances.id, wallet.id));
+  if (Number(updated[0]?.affectedRows ?? 0) !== 1) throw new CreditSpendConflictError();
+  return { granted: true, patch };
+}
+
 /** The cycle a new or renewed term opens: the term's current monthly cycle, else the term start's month. */
 export function termOpeningCycle(termStart: Date | undefined, termEnd: Date | undefined, now: Date): { startsAt: Date; key: string } {
   const cycle = termStart && termEnd ? planCycleAt(termStart, termEnd, now) : null;
@@ -289,6 +317,10 @@ export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, n
   // D-393 (a) / BUG-7875: the sandbox demo seeker's calendar free month is never left locked by the card gate.
   const sandboxHealed = await grantSandboxFreeCycleTx(tx, { wallet, now });
   if (sandboxHealed.granted && sandboxHealed.patch) { wallet = { ...wallet, ...sandboxHealed.patch }; changed = true; }
+  // FIRST-REQUEST-FREE: a current cycle that opened locked on an account that has never asked is granted its one free
+  // ask here, so the count a first-time seeker reads matches the request they can actually send.
+  const firstAskHealed = await grantFirstRequestFreeTx(tx, { wallet, now });
+  if (firstAskHealed.granted && firstAskHealed.patch) { wallet = { ...wallet, ...firstAskHealed.patch }; changed = true; }
   const expired = await expireGrantsTx(tx, wallet, await readGrantsTx(tx, wallet.userId, wallet.role, true), now);
   return { wallet, grants: expired.grants, changed: changed || expired.changed };
 }
