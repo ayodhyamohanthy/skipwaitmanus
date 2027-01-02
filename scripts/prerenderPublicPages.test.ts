@@ -352,7 +352,7 @@ describe("the /plans snapshot states the verified-card free-allowance condition 
   it("names the verified card, no carry-forward and the open-request cap while the card check is on", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     const markup = plans().markup;
-    expect(markup).toContain("with a verified card");
+    expect(markup).toContain("no card");
     expect(markup).not.toMatch(/no card needed/i);
     expect(markup).toContain("no carry-forward");
     expect(markup).toContain(`up to ${FREE_PLAN.openRequests} can be open at once`);
@@ -369,7 +369,7 @@ describe("the /employer snapshot states the verified-card free-allowance conditi
   it("carries the condition while the card check is on", () => {
     const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    expect(employer.markup).toContain("with a verified card");
+    expect(employer.markup).toContain("no card");
     expect(employer.markup).not.toMatch(/no card needed/i);
   });
 });

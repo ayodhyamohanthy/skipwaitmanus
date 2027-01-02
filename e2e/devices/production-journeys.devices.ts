@@ -3,7 +3,7 @@
 // production-journeys.sdk.devices.ts, because that endpoint refuses Android devices.
 import { test } from "playwright/test";
 import { deviceFor, openDevice, setSessionStatus } from "./deviceCloud";
-import { runAskAndAccept, runSuspendedSignIn } from "./journeys";
+import { runAskAndAccept, runCatalogSteps, runSuspendedSignIn } from "./journeys";
 import { parseNoShowExpectation, suspendedJourneyRequired } from "./noShowExpectation";
 
 // P0-device-no-show-state (D-1165): missing or invalid NO_SHOW_EXPECTED fails here, before any device opens.
@@ -28,6 +28,28 @@ test("seeker asks for a referral and the referrer accepts it", async ({}, info) 
       await info.attach("leftovers", { body: leftovers.join("\n"), contentType: "text/plain" });
       console.warn(`device run: ${build} - ${leftovers.join("; ")}`);
     }
+  } finally {
+    await context.close().catch(() => {});
+    await browser.close().catch(() => {});
+  }
+});
+
+// QA-device-journey-split (2 Jan 2027): the catalogue readings are their own session and their own budget. They were the
+// first four steps inside the ask/accept journey, so a lane limit that cut the journey short deleted them from the
+// report and the journey from the reading - which is how a nightly comes to call a journey red when the steps after the
+// cut never ran. This test is the same four steps, unchanged, in their own run.
+test("the catalogue's jobs screens hold on a real device", async ({}, info) => {
+  const device = deviceFor(info.project.name);
+  const browser = await openDevice(device, `catalogue ${device.device}`, process.env);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    const { failure } = await runCatalogSteps(page, info);
+    if (failure) {
+      await setSessionStatus(page, "failed", failure.message);
+      throw failure;
+    }
+    await setSessionStatus(page, "passed");
   } finally {
     await context.close().catch(() => {});
     await browser.close().catch(() => {});

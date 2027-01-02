@@ -13,11 +13,14 @@ import {
   DEVICE_SLOT_DEFERRED,
   DEVICE_SLOT_LEASE_REF,
   DEVICE_SLOT_LEASE_TAG,
+  DEVICE_SLOT_LEASE_TTL_MS,
+  DEVICE_SLOT_MATRIX_WAIT_MS,
   DEVICE_SLOT_PRIORITY_JOURNEYS,
   DEVICE_SLOT_PRIORITY_MATRIX,
   deviceSlotBlocks,
   journeyRunState,
   matrixSlotBlocker,
+  matrixWaitDecision,
   parseDeviceSlotHolder,
   parseDeviceSlotRefSha,
   slotHolderConcluded,
@@ -85,8 +88,9 @@ describe("the real-device workflows share one BrowserStack slot (BUG-8179 contra
   }
 
   it("pins the matrix to yield to the journeys through the lease priority", () => {
-    // The journeys are the release proof; the matrix asks the script for the matrix priority and defers when a
-    // journey run is in flight or holds the lease, ending as `deferred (slot busy)`, never as a device failure.
+    // The journeys are the release proof; the matrix asks the script for the matrix priority and waits while a journey
+    // run is in flight or holds the lease. It used to defer here - `deferred (slot busy)`, job success - and that is
+    // the shape MATRIX-WAITS removed: a skipped matrix job inside a green run.
     expect(MATRIX).toContain(MATRIX_ACQUIRE);
     expect(LIVE).toContain(JOURNEYS_ACQUIRE);
     expect(MANUAL).toContain(JOURNEYS_ACQUIRE);
@@ -96,12 +100,27 @@ describe("the real-device workflows share one BrowserStack slot (BUG-8179 contra
     expect(DEVICE_SLOT_LEASE_REF).toBe("tags/qa-browserstack-slot");
   });
 
-  it("keeps the matrix gate before its provider steps and skips them all when deferred", () => {
+  it("waits for the slot and fails the run rather than reporting a skipped matrix as a success", () => {
+    const acquireJob = jobSection(MATRIX, ACQUIRE_JOB);
     const matrix = jobSection(MATRIX, "matrix");
+    // The wait is bounded, and the lease job's own bound is above it so the wait is what ends first, with a reason.
+    expect(acquireJob).toContain('DEVICE_SLOT_MATRIX_WAIT_MS: "1800000"');
+    const leaseJobTimeout = Number(acquireJob.match(/\n {4}timeout-minutes: (\d+)/)?.[1]);
+    expect(leaseJobTimeout).toBeGreaterThan(30);
+    expect(DEVICE_SLOT_MATRIX_WAIT_MS).toBe(30 * 60_000);
+    expect(DEVICE_SLOT_MATRIX_WAIT_MS).toBeLessThan(leaseJobTimeout * 60_000);
+    // The gate before the provider steps stays: a matrix that never held the lease still touches no device.
     expect(matrix).toContain("if: needs.device-slot-lease.outputs.acquired == 'true'");
-    // A deferred matrix run never records a matrix result, so the next deploy retries the build.
     expect(matrix).toContain('if: ${{ steps.served.outputs.proceed == \'true\' && success() }}');
     expect(jobSection(MATRIX, RELEASE_JOB)).toContain("needs: [device-slot-lease, matrix]");
+  });
+
+  it("gives the matrix job 60 minutes, measured against the iOS half and not an estimate", () => {
+    const matrix = jobSection(MATRIX, "matrix");
+    expect(matrix).toContain("timeout-minutes: 60");
+    expect(matrix).not.toContain("timeout-minutes: 25");
+    // The lease outlives the matrix job, so a waiter never takes the slot from a matrix that is still working.
+    expect(DEVICE_SLOT_LEASE_TTL_MS).toBeGreaterThan(60 * 60_000);
   });
 
   it("gates the manual lane's device job on the same lease so it cannot overlap the other two", () => {
@@ -218,5 +237,30 @@ describe("matrix slot decision", () => {
   it("proceeds when journey runs are skipping or gone", () => {
     expect(matrixSlotBlocker({ holderMessage: null, runId: "456", nowMs: NOW, journeyStates: ["skip", "none"] })).toBeNull();
     expect(matrixSlotBlocker({ holderMessage: null, runId: "456", nowMs: NOW, journeyStates: [] })).toBeNull();
+  });
+
+  it("takes the slot, keeps waiting, or fails at the end of the bounded wait", () => {
+    const waitMs = DEVICE_SLOT_MATRIX_WAIT_MS;
+    expect(matrixWaitDecision({ blocker: null, waitedMs: 0, waitMs })).toEqual({ action: "acquire", reason: null });
+    const waiting = matrixWaitDecision({ blocker: "slot held by run 123", waitedMs: 60_000, waitMs });
+    expect(waiting.action).toBe("wait");
+    expect(waiting.reason).toContain("run 123");
+    const expired = matrixWaitDecision({ blocker: "slot held by run 123", waitedMs: waitMs, waitMs });
+    expect(expired.action).toBe("fail");
+    expect(expired.reason).toContain("run 123");
+  });
+
+  it("fails the matrix job with an error when the wait expires, never the deferred notice", () => {
+    const script = readFileSync(path.join(root, "scripts/deviceSlotLease.mjs"), "utf8");
+    const from = script.indexOf("function matrixGaveUp");
+    expect(from).toBeGreaterThan(-1);
+    const gaveUp = script.slice(from, from + 900);
+    expect(gaveUp).toContain("::error::");
+    expect(gaveUp).not.toContain("DEVICE_SLOT_DEFERRED");
+    expect(gaveUp).toContain("return 1");
+    // The matrix path ends on that failure, not on the deferred success the journeys lane may still use.
+    const matrixPath = script.slice(script.indexOf("async function acquireMatrixSlot"), script.indexOf("async function acquireJourneysSlot"));
+    expect(matrixPath).toContain("matrixGaveUp(");
+    expect(matrixPath).not.toContain("deferred(");
   });
 });

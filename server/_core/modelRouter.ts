@@ -136,6 +136,42 @@ export function reasoningEffortFor(model: string | undefined): "minimal" | "low"
   return undefined;
 }
 
+/**
+ * AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): no lane can read the Worker console, so the last completion failure is kept in
+ * memory and served on /api/health. The code is a closed vocabulary derived from the status, never the provider's own
+ * words: a message is configuration and a status is a fact. The record carries no model id, no body, no key and no
+ * request text, so it can sit on a public route.
+ */
+export type AiFailureCode = "unauthorized" | "model_or_path_not_found" | "bad_request" | "rate_limited" | "provider_error" | "transport_error" | "not_attempted";
+export type AiFailure = { at: number; transport: AiProviderStatus["provider"]; status: number | null; code: AiFailureCode };
+
+export function aiFailureCodeForStatus(status: number | null): AiFailureCode {
+  if (status === null) return "transport_error";
+  if (status === 401 || status === 403) return "unauthorized";
+  if (status === 404) return "model_or_path_not_found";
+  if (status === 400 || status === 422) return "bad_request";
+  if (status === 429) return "rate_limited";
+  if (status >= 500) return "provider_error";
+  // A status outside every branch above is still a failed call, and "provider_error" is the only honest bucket for it.
+  return "provider_error";
+}
+
+let lastAiFailure: AiFailure | null = null;
+
+export function recordAiFailure(failure: Omit<AiFailure, "at">): void {
+  lastAiFailure = { at: Date.now(), ...failure };
+}
+
+/** The last failed completion, or null when nothing has failed since this process started. */
+export function lastAiFailureRecord(): AiFailure | null {
+  return lastAiFailure;
+}
+
+/** Test seam: a process starts with no failure recorded. */
+export function clearAiFailureRecord(): void {
+  lastAiFailure = null;
+}
+
 const DEFAULT_CHAT_TIMEOUT_MS = 30_000;
 
 /** Optional caller deadline (VOUCH-backend); invalid values keep the default 30,000 ms. */
@@ -153,6 +189,7 @@ export async function routeChat(input: {
     // The member still gets the plain draft - there is no failed call to report - but the deployment is not allowed
     // to be quiet about having no model at all.
     reportAiUnconfigured();
+    recordAiFailure({ transport: "none", status: null, code: "not_attempted" });
     return input.fallback;
   }
   const admission = await admitAiProviderAttempt(input.canonicalPersonId);
@@ -179,7 +216,15 @@ export async function routeChat(input: {
         signal,
       });
       if (!response.ok) {
-        console.warn("[ModelRouter] provider_error");
+        // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): this used to log one word, so a provider's own answer was lost and a
+        // failing deployment could only be guessed at. Name the transport, the status and the start of the body; the key
+        // travels in the Authorization header and is never read here. Member-facing behaviour is unchanged: the same
+        // fallback and the same notice go back to the member.
+        let body = "";
+        // A test double or a provider that answers with no body must not turn this log into a second failure.
+        try { body = (await response.text()).replace(/\s+/g, " ").slice(0, 300); } catch { body = ""; }
+        console.warn(`[ModelRouter] provider_error transport=ai-env status=${response.status} body=${body}`);
+        recordAiFailure({ transport: "ai-env", status: response.status, code: aiFailureCodeForStatus(response.status) });
         return aiUnavailableFallback(input.fallback, input.fallbackFormat);
       }
       const result = completionSchema.safeParse(await response.json());
@@ -188,7 +233,7 @@ export async function routeChat(input: {
         const content = result.data.choices[0]?.message.content.trim();
         if (content) return content;
       }
-      console.warn("[ModelRouter] invalid_completion");
+      console.warn("[ModelRouter] invalid_completion transport=ai-env");
     } else if (bedrock) {
       const reply = await bedrockConverse({
         config: bedrock,
@@ -199,7 +244,7 @@ export async function routeChat(input: {
       });
       signal.throwIfAborted();
       if (reply.text) return reply.text;
-      console.warn("[ModelRouter] bedrock_no_completion");
+      console.warn("[ModelRouter] bedrock_no_completion transport=bedrock");
     } else {
       const { invokeLLM, listLLMModels } = await import("./llm");
       const options: LlmRequestOptions = { retry: "none", signal };
@@ -215,11 +260,17 @@ export async function routeChat(input: {
         const content = response.choices[0]?.message?.content;
         if (typeof content === "string" && content.trim()) return content.trim();
       }
-      console.warn("[ModelRouter] legacy_no_completion");
+      console.warn("[ModelRouter] legacy_no_completion transport=forge");
     }
   } catch (error) {
     // A configured provider that cannot answer is a failure to report, not a quiet substitution.
-    console.warn("[ModelRouter] request_failed", error instanceof BedrockFailure ? error.reason : "");
+    // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the transport and the thrown error are named here too, because a timeout or
+    // a thrown fetch says nothing about which of the three transports was answering, and the empty reason read as no
+    // information at all.
+    const name = error instanceof Error ? error.name : typeof error;
+    const message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ").slice(0, 300);
+    console.warn(`[ModelRouter] request_failed transport=${aiProviderStatus().provider} name=${name} message=${message}${error instanceof BedrockFailure ? ` reason=${error.reason}` : ""}`);
+    recordAiFailure({ transport: aiProviderStatus().provider, status: null, code: "transport_error" });
   }
   return aiUnavailableFallback(input.fallback, input.fallbackFormat);
 }

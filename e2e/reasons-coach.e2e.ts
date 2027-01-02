@@ -116,6 +116,13 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (url.pathname === "/api/companies/wipro") return json(200, { company: WIPRO });
     if (url.pathname === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
+    // ACTIVATION-coverage-before-resume (#99): the composer reads the public coverage answer for the company in
+    // the link field before it asks for a resume, so the journey answers that read rather than discovering it as
+    // an unmocked request. Wipro is the fixture company here, so it is covered.
+    if (url.pathname.startsWith("/api/company-coverage/")) {
+      const domain = decodeURIComponent(url.pathname.slice("/api/company-coverage/".length));
+      return json(200, { domain, state: "covered", companyName: "Wipro", companySlug: "wipro" });
+    }
     if (url.pathname === "/api/company-referrals/quote") return json(200, { level: 1, cost: 1, totalAvailable: 4, shortfall: 0 });
     if (url.pathname === "/api/company-referrals/mine") return json(200, { requests: [] });
     if (url.pathname === "/api/company-referrals/access") return json(200, { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });

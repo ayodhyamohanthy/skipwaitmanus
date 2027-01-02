@@ -1039,98 +1039,128 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   }
 
   // 4. Per-level balance reconciliation against ledger lots — every page by id (D-1255).
-  const balances: Array<typeof bandedReferralBalances.$inferSelect> = [];
-  let afterBalanceId = 0;
-  for (;;) {
-    const page = await db.select().from(bandedReferralBalances)
-      .where(gt(bandedReferralBalances.id, afterBalanceId))
-      .orderBy(asc(bandedReferralBalances.id)).limit(MONEY_CHECK_BATCH);
-    if (page.length === 0) break;
-    balances.push(...page);
-    const last = page[page.length - 1];
-    if (!last || page.length < MONEY_CHECK_BATCH) break;
-    afterBalanceId = last.id;
-  }
-  for (const balance of balances) {
-    const purchases = await db
-      .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount })
-      .from(tokenTransactions)
-      .where(and(
-        eq(tokenTransactions.userId, balance.userId),
-        eq(tokenTransactions.role, "job_seeker"),
-        eq(tokenTransactions.kind, "purchase"),
-        eq(tokenTransactions.source, `banded:purchased:${balance.level}`)
-      ));
-    const totalGranted = purchases.reduce((sum, p) => sum + p.tokenCount, 0);
+  // MONEY-check-banded-snapshot: the balance pages and each balance's ledger rows are read on one
+  // committed state, the same repeatable-read read-only snapshot the employer and supply slices use.
+  // The purchase writer updates the balance row and its ledger row in one transaction
+  // (server/bandedGrants.ts:294-316), so a purchase committing between these reads would otherwise
+  // report drift that is not there. The transaction reads only; the comparison and its findings stay
+  // below, so a transaction failure reaches the existing failure path instead of a clean empty read.
+  const reconciliations = await db.transaction(async tx => {
+    const balances: Array<typeof bandedReferralBalances.$inferSelect> = [];
+    let afterBalanceId = 0;
+    for (;;) {
+      const page = await tx.select().from(bandedReferralBalances)
+        .where(gt(bandedReferralBalances.id, afterBalanceId))
+        .orderBy(asc(bandedReferralBalances.id)).limit(MONEY_CHECK_BATCH);
+      if (page.length === 0) break;
+      balances.push(...page);
+      const last = page[page.length - 1];
+      if (!last || page.length < MONEY_CHECK_BATCH) break;
+      afterBalanceId = last.id;
+    }
 
-    const purchaseIds = purchases.map(p => p.id);
-    let totalSpent = 0;
-    let totalRefunded = 0;
-    if (purchaseIds.length > 0) {
-      // MONEY-check-supply-reward: a supply-reward spend's creditGrantId is a supplyRewardGrants id that
-      // can equal a purchase row's id; it never draws from a purchased lot.
-      const debits = (await db
-        .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
+    const rows: Array<{
+      userId: number;
+      level: string;
+      purchasedRemaining: number;
+      expectedPurchased: number;
+      includedRemaining: number;
+      expectedIncluded: number;
+    }> = [];
+    for (const balance of balances) {
+      const purchases = await tx
+        .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount })
         .from(tokenTransactions)
         .where(and(
           eq(tokenTransactions.userId, balance.userId),
           eq(tokenTransactions.role, "job_seeker"),
-          eq(tokenTransactions.kind, "credit_spend"),
-          inArray(tokenTransactions.creditGrantId, purchaseIds)
-        ))).filter(row => !isSupplyRewardSource(row.source));
-      const debitIds = debits.map(d => d.id);
-      let reversedDebits = 0;
-      if (debitIds.length > 0) {
-        const reversals = await db
-          .select({ count: count() })
+          eq(tokenTransactions.kind, "purchase"),
+          eq(tokenTransactions.source, `banded:purchased:${balance.level}`)
+        ));
+      const totalGranted = purchases.reduce((sum, p) => sum + p.tokenCount, 0);
+
+      const purchaseIds = purchases.map(p => p.id);
+      let totalSpent = 0;
+      let totalRefunded = 0;
+      if (purchaseIds.length > 0) {
+        // MONEY-check-supply-reward: a supply-reward spend's creditGrantId is a supplyRewardGrants id that
+        // can equal a purchase row's id; it never draws from a purchased lot.
+        const debits = (await tx
+          .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
           .from(tokenTransactions)
           .where(and(
             eq(tokenTransactions.userId, balance.userId),
-            inArray(tokenTransactions.reversesTransactionId, debitIds)
-          ));
-        reversedDebits = reversals[0]?.count ?? 0;
+            eq(tokenTransactions.role, "job_seeker"),
+            eq(tokenTransactions.kind, "credit_spend"),
+            inArray(tokenTransactions.creditGrantId, purchaseIds)
+          ))).filter(row => !isSupplyRewardSource(row.source));
+        const debitIds = debits.map(d => d.id);
+        let reversedDebits = 0;
+        if (debitIds.length > 0) {
+          const reversals = await tx
+            .select({ count: count() })
+            .from(tokenTransactions)
+            .where(and(
+              eq(tokenTransactions.userId, balance.userId),
+              inArray(tokenTransactions.reversesTransactionId, debitIds)
+            ));
+          reversedDebits = reversals[0]?.count ?? 0;
+        }
+        totalSpent = debits.length - reversedDebits;
+
+        // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
+        // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
+        // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
+        // no reversal link) take units out of the purchased balance.
+        const refunds = (await tx
+          .select({ tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
+          .from(tokenTransactions)
+          .where(and(
+            eq(tokenTransactions.userId, balance.userId),
+            eq(tokenTransactions.kind, "withdrawal_refund"),
+            isNull(tokenTransactions.reversesTransactionId),
+            inArray(tokenTransactions.creditGrantId, purchaseIds)
+          ))).filter(row => !isSupplyRewardSource(row.source));
+        totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
       }
-      totalSpent = debits.length - reversedDebits;
 
-      // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
-      // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
-      // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
-      // no reversal link) take units out of the purchased balance.
-      const refunds = (await db
-        .select({ tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
-        .from(tokenTransactions)
-        .where(and(
-          eq(tokenTransactions.userId, balance.userId),
-          eq(tokenTransactions.kind, "withdrawal_refund"),
-          isNull(tokenTransactions.reversesTransactionId),
-          inArray(tokenTransactions.creditGrantId, purchaseIds)
-        ))).filter(row => !isSupplyRewardSource(row.source));
-      totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
-    }
+      const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
 
-    const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
-    if (balance.purchasedRemaining !== expectedPurchased) {
-      findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
-    }
+      // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+      // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+      let expectedIncluded = 0;
+      if (balance.includedCycleKey) {
+        const includedRows = await tx
+          .select({ tokenCount: tokenTransactions.tokenCount })
+          .from(tokenTransactions)
+          .where(and(
+            eq(tokenTransactions.userId, balance.userId),
+            eq(tokenTransactions.role, "job_seeker"),
+            eq(tokenTransactions.source, `banded:included:${balance.level}`),
+            eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+            inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+          ));
+        expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+      }
 
-    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
-    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
-    let expectedIncluded = 0;
-    if (balance.includedCycleKey) {
-      const includedRows = await db
-        .select({ tokenCount: tokenTransactions.tokenCount })
-        .from(tokenTransactions)
-        .where(and(
-          eq(tokenTransactions.userId, balance.userId),
-          eq(tokenTransactions.role, "job_seeker"),
-          eq(tokenTransactions.source, `banded:included:${balance.level}`),
-          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
-          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
-        ));
-      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+      rows.push({
+        userId: balance.userId,
+        level: balance.level,
+        purchasedRemaining: balance.purchasedRemaining,
+        expectedPurchased,
+        includedRemaining: Number(balance.includedRemaining),
+        expectedIncluded,
+      });
     }
-    if (Number(balance.includedRemaining) !== expectedIncluded) {
-      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
+    return rows;
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+
+  for (const row of reconciliations) {
+    if (row.purchasedRemaining !== row.expectedPurchased) {
+      findings.push(`banded_purchased_balance_mismatch: user #${row.userId} level ${row.level} has balance ${row.purchasedRemaining} but ledger expects ${row.expectedPurchased}`);
+    }
+    if (row.includedRemaining !== row.expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${row.userId} level ${row.level} has included balance ${row.includedRemaining} but ledger expects ${row.expectedIncluded}`);
     }
   }
 
