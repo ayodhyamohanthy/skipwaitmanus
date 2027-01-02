@@ -26,6 +26,23 @@ function memoryStorage(): DevicePromptStorageLike & { entries: Map<string, strin
   return { entries, getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } };
 }
 
+/**
+ * ONE-TAP-phone-tap-first (2 Jan 2027): a phone is a coarse pointer, and jsdom reports a fine one. Any test that means
+ * "on a phone" calls this, rather than discovering again that matchMedia exists and answers false.
+ */
+function stubCoarsePointer() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(pointer: coarse)",
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
 function fixture() {
   const sessionStorage = memoryStorage();
   const localStorage = memoryStorage();
@@ -435,6 +452,7 @@ describe("D-510 device prompt orchestration", () => {
   it("ONE-TAP-phone-tap-first: the mounted prompt starts on the Sign in tap, not on arrival", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    stubCoarsePointer();
     const initialize = vi.fn();
     const prompt = vi.fn();
     (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };

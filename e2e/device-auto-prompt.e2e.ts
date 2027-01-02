@@ -84,7 +84,9 @@ test("D-510: the environment can issue a nonce, so the prompt is reachable at al
 });
 
 test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
-  const context = await newContext();
+  // ONE-TAP-phone-tap-first: a phone is a coarse pointer, not a width. setViewportSize alone leaves a desktop
+  // Chromium reporting (pointer: fine), which is why this test could pass or fail without ever testing a phone.
+  const context = await newContext({ hasTouch: true, isMobile: true });
   await consentToEssentialCookies(context);
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
