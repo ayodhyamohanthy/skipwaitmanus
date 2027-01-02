@@ -53,4 +53,5 @@ The lease is already observable on live runs after the merge: matrix dispatch ru
 
 ## Status
 
-- QA-close-fixed-8179: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `5ce7b94c9d`, 2 Jan 2027; packet and row only, no runtime change.
+- QA-close-fixed-8179: in progress — DeepSeek V4.1 Flash · 50dc — 2027-01-02 — branch agent/queue/qa-close-fixed-8179
+- QA-close-fixed-8179: done — DeepSeek V4.1 Flash · 50dc — 2027-01-02 — verified PR #8194 merge `59aa7c39cb` on main `fbc3bcd94c`; focused `deviceSlotLease` + `liveQaWorkflows` 2 files / 58 tests pass; deploy-triggered pairs 53288346941+53288347024/53290209787 and 53314910555+53314910556 show the journeys holding the `qa-browserstack-slot` lease with provider build/session ids in the summary and the matrix deferred `(slot busy): slot held by run …`; matrix 53279778849 acquired only after journeys 53274623372 concluded; #8179 reopened with the evidence comment (https://github.com/ayodhyamohanthy/skipwaitmanus/issues/8179#issuecomment-8313849308) and left open naming the failing `suspended account notice` step (#8208, out of scope). Record: `docs/qa/qa-close-fixed-8179.md`. No runtime change.
