@@ -38,6 +38,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+/** Room for the rows gate before the section's first attempt (first paint plus its ceiling). */
+const GATE_BUDGET_MS = 5_000;
+
 describe("BestBets component (D-456, D-475)", () => {
   it("bounds a slow request and says so with Try again, instead of a skeleton that outlives the page", async () => {
     // SCORECARD-best-bets-bound: the section used to show its skeleton for as long as the request took. It now spends
@@ -48,12 +51,15 @@ describe("BestBets component (D-456, D-475)", () => {
     vi.stubGlobal("fetch", hanging);
     mount();
     expect(await screen.findByLabelText("Loading your best bets")).toBeTruthy();
-    const alert = await screen.findByRole("alert", {}, { timeout: BEST_BETS_ATTEMPTS * BEST_BETS_TIMEOUT_MS + 2_000 });
+    // EXPLORE-rows-gate (31 Dec 2026): the section's read now starts once a job list has painted, or after
+    // the gate's ceiling on a page with no list (this test renders the section alone). The bound assertions
+    // are unchanged; only the time the gate needs before the first attempt is added to the budget.
+    const alert = await screen.findByRole("alert", {}, { timeout: BEST_BETS_ATTEMPTS * BEST_BETS_TIMEOUT_MS + 2_000 + GATE_BUDGET_MS });
     expect(alert.textContent).toBe(BEST_BETS_SLOW_COPY);
     expect(hanging).toHaveBeenCalledTimes(BEST_BETS_ATTEMPTS);
     expect(screen.getByText("Try again")).toBeTruthy();
     expect(screen.queryByLabelText("Loading your best bets")).toBeNull();
-  }, BEST_BETS_ATTEMPTS * BEST_BETS_TIMEOUT_MS + 5_000);
+  }, BEST_BETS_ATTEMPTS * BEST_BETS_TIMEOUT_MS + 5_000 + GATE_BUDGET_MS);
 
   it("renders nothing and fetches nothing while the switch is off", () => {
     flag.on = false;

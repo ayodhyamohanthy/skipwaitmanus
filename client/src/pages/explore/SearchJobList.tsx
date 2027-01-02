@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { SearchJobHit } from "@shared/search";
 import { searchListUpdatedLabel } from "@shared/search";
 import { locatedJobsNoMatchSentence } from "@shared/jobsResults";
@@ -6,6 +7,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
+import { markJobRowsPainted } from "@/lib/jobRowsPainted";
 
 /** D-755/D-452 (8): when the list's catalog snapshot was last updated; nothing when the API gives no time. */
 export function ListUpdatedLine({ updatedAt, className = "mt-4 text-g-meta text-g-ink-3" }: { updatedAt?: string; className?: string }) {
@@ -16,6 +18,9 @@ export function ListUpdatedLine({ updatedAt, className = "mt-4 text-g-meta text-
 
 /** One list of catalog jobs: the posting title, company, locations, honest presence label and one action. */
 export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void }) {
+  // EXPLORE-rows-gate (31 Dec 2026): the shell's account-scoped reads wait for this. One row on screen is
+  // enough - the gate is about the list having painted, not about how many rows the answer carried.
+  useEffect(() => { if (jobs.length > 0) markJobRowsPainted(); }, [jobs.length]);
   return (
     <div className="mt-4">
       {heading ? <h2 className="text-g-label text-g-ink">{label}</h2> : null}
