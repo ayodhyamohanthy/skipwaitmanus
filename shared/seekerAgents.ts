@@ -2632,6 +2632,7 @@ export const AGENT_ERROR_CODE = {
   impactCardUnavailable: "impact_card_unavailable",
   referrerRecordUnverified: "referrer_record_unverified",
   referrerRecordUnavailable: "referrer_record_unavailable",
+  continuityUnavailable: "continuity_unavailable",
   referrerThankYousUnverified: "referrer_thank_yous_unverified",
   referrerThankYousUnavailable: "referrer_thank_yous_unavailable",
   referrerSlackWebhookUnverified: "referrer_slack_webhook_unverified",

@@ -173,7 +173,7 @@ describe("agent referrer-continuity switches and unavailable store (D-443 (2), D
     const off = makeApp({ enabled: false });
     for (const res of [await stateRequest(off.app), await operationRequest(off.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found" });
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.readState).not.toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe("agent referrer-continuity switches and unavailable store (D-443 (2), D
     const off = makeApp();
     for (const res of [await stateRequest(off.app), await operationRequest(off.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found" });
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.readState).not.toHaveBeenCalled();
@@ -199,12 +199,12 @@ describe("agent referrer-continuity switches and unavailable store (D-443 (2), D
     const stateRes = await stateRequest(app.app);
     expect(stateRes.status).toBe(503);
     expect(stateRes.headers["cache-control"]).toBe("private, no-store");
-    expect(stateRes.body).toEqual({ error: UNAVAILABLE });
+    expect(stateRes.body).toEqual({ error: UNAVAILABLE, code: "continuity_unavailable" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_continuity_read", outcome: "failure", userId: 7, grantId: 1 }));
     const operationRes = await operationRequest(app.app);
     expect(operationRes.status).toBe(503);
     expect(operationRes.headers["cache-control"]).toBe("private, no-store");
-    expect(operationRes.body).toEqual({ error: UNAVAILABLE });
+    expect(operationRes.body).toEqual({ error: UNAVAILABLE, code: "continuity_unavailable" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_continuity_operation_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -213,13 +213,13 @@ describe("agent referrer-continuity switches and unavailable store (D-443 (2), D
     const stateApp = makeApp({ stateError: new Error("Database unavailable") });
     const stateRes = await stateRequest(stateApp.app);
     expect(stateRes.status).toBe(503);
-    expect(stateRes.body).toEqual({ error: UNAVAILABLE });
+    expect(stateRes.body).toEqual({ error: UNAVAILABLE, code: "continuity_unavailable" });
     expect(stateApp.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_continuity_read", outcome: "failure", userId: 7, grantId: 1 }));
 
     const operationApp = makeApp({ operationError: new Error("Database unavailable") });
     const operationRes = await operationRequest(operationApp.app);
     expect(operationRes.status).toBe(503);
-    expect(operationRes.body).toEqual({ error: UNAVAILABLE });
+    expect(operationRes.body).toEqual({ error: UNAVAILABLE, code: "continuity_unavailable" });
     expect(operationApp.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_continuity_operation_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -288,7 +288,7 @@ describe("GET /api/agent/v1/referrer-continuity/operations/:operationId (D-443 (
     const res = await auth(request(app.app).get(`${READ}/operations/not-a-uuid`));
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available" });
     expect(app.readOperation).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_continuity_operation_read", outcome: "denied", userId: 7, grantId: 1,
@@ -300,7 +300,7 @@ describe("GET /api/agent/v1/referrer-continuity/operations/:operationId (D-443 (
     const res = await operationRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available" });
     expect(app.readOperation).toHaveBeenCalledExactlyOnceWith(7, OPERATION_ID);
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_continuity_operation_read", outcome: "denied", userId: 7, grantId: 1,
@@ -347,7 +347,7 @@ describe("agent referrer-continuity auth refusals (D-443 (2), D-330000…)", () 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await stateRequest(app.app)).status).toBe(200);
     const over = await stateRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited" });
   });
 });
 

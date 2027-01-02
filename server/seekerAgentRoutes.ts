@@ -9123,13 +9123,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.get("/api/agent/v1/referrer-continuity", referrerContinuityLimit, async (req, res) => {
     const action = "agent.referrer_continuity_read";
-    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     if (!deps.referrerContinuity) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "continuityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.continuityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
     }
     try {
       const state = continuityStateSchema.parse(await deps.referrerContinuity.readState(grant.userId));
@@ -9138,30 +9138,30 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "continuityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.continuityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
     }
   });
 
   app.get("/api/agent/v1/referrer-continuity/operations/:operationId", referrerContinuityLimit, async (req, res) => {
     const action = "agent.referrer_continuity_operation_read";
-    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const operationId = continuityOperationIdSchema.safeParse(req.params.operationId);
     if (!operationId.success) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid operation id" });
-      return noStore(res).status(404).json({ error: "not_available" });
+      return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
     }
     if (!deps.referrerContinuity) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "continuityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.continuityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
     }
     try {
       const operation = await deps.referrerContinuity.readOperation(grant.userId, operationId.data);
       if (!operation) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
-        return noStore(res).status(404).json({ error: "not_available" });
+        return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
       }
       const answer = continuityOperationResponseSchema.parse(operation);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
@@ -9169,7 +9169,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "continuityUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.continuityUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
     }
   });
 
