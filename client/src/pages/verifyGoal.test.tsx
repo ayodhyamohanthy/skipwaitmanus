@@ -619,13 +619,15 @@ describe("Goal /verify company context (REFER-verify-company-context)", () => {
     expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("keeps no company selected and Continue disabled for an unmatched or absent company param", async () => {
+  // REFER-unlisted: a real ?company= domain absent from the listed directory is now offered as a
+  // factual unlisted option and selected; only an absent (or unsafe) company param keeps no selection.
+  it("offers an unmatched real company domain as the selected unlisted option and keeps an absent param unselected", async () => {
     window.history.replaceState({}, "", "/verify?company=google.com");
     stubApi();
     renderVerify();
-    const unmatched = await screen.findAllByRole("radio");
-    for (const radio of unmatched) expect(radio.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    const carried = await screen.findByRole("radio", { name: /google\.com/ });
+    expect(carried.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
     cleanup();
     window.history.replaceState({}, "", "/verify");
     stubApi();
