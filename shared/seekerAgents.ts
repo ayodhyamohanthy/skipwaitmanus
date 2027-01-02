@@ -2697,6 +2697,8 @@ export const AGENT_ERROR_CODE = {
   skippieAccessUnavailable: "skippie_access_unavailable",
   skippieTurnInvalid: "skippie_turn_invalid",
   skippieCapped: "skippie_capped",
+  skippieSendScope: "skippie_send_scope",
+  skippieAutoSend: "auto_send_required",
   pushUnavailable: "push_unavailable",
   pushPreferencesInvalid: "push_preferences_invalid",
   pushSubscriptionNotFound: "push_subscription_not_found",
