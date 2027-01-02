@@ -68,6 +68,12 @@ on:
         description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
         required: false
         type: string
+      probe:
+        description: "Read-only provider probe: ask BrowserStack's own API for the plan's parallel-session allowance and whether the resolved iOS device is still offered to it. Starts no session and spends no minutes. Nothing else runs when this is set."
+        required: false
+        type: choice
+        options: ["", "true"]
+        default: ""
       stale:
         description: "Optional: '1' doctors /api/referrer/home-bundle to an empty inbox before /referrer-home loads, then reads the waiting-count card immediately and again after a 3s settle - the proof that an unconfirmed zero shows Checking, not 0. By hand only."
         required: false
@@ -100,6 +106,9 @@ jobs:
   # `devices` job (scripts/liveQaDevicesLastRun.mjs), not the newest run - a deferral skips `devices` and concludes
   # success, so counting it reset the cadence clock to now and starved the lane after one deferral.
   decide:
+    # QA-device-provider-probe (2 Jan 2027): a probe run reads the provider's own answer and touches no device, so it
+    # must not take the demo-account lease or reset the cadence clock that the gate below maintains.
+    if: inputs.probe != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -557,3 +566,96 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/deviceSlotLease.mjs --device-slot release
+
+  # QA-device-provider-probe (2 Jan 2027): iOS stopped opening. On 1 Jan the same device at the same OS version
+  # started and loaded 142 of 146 routes; on 2 Jan two runs in a row were refused at connect with the provider's
+  # "HTTP 404 Invalid Command", which is what its CDP endpoint answers when it will not start the session. The caps
+  # this lane sends are unchanged, and the two runs did not overlap, so the question is about the account or the
+  # device, and only the provider can answer it. This job asks, read-only: the plan's parallel allowance, whether the
+  # resolved device is still in the browsers list for this plan, and which build or session is holding the slot. It
+  # creates no session, spends no minutes, takes no lease.
+  provider-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.probe == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve the device the lane would use
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/browserstack-devices.mjs resolve --tier "${{ inputs.tier || 'quick' }}" --out e2e/devices/devices.json --android-yml browserstack.yml
+      - name: Ask the provider
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          : "${BROWSERSTACK_USERNAME:?missing BROWSERSTACK_USERNAME}"
+          : "${BROWSERSTACK_ACCESS_KEY:?missing BROWSERSTACK_ACCESS_KEY}"
+          auth=(-u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY")
+          echo "### What the lane resolved"
+          cat e2e/devices/devices.json
+          echo
+          echo "### Plan"
+          curl -sS --max-time 30 "${auth[@]}" https://api.browserstack.com/automate/plan.json -o plan.json
+          node -e '
+            const p = JSON.parse(require("fs").readFileSync("plan.json", "utf8"));
+            const pick = ["automate_plan","parallel_sessions_running","parallel_sessions_max_allowed",
+              "queued_sessions","queued_sessions_max_allowed","team_parallel_sessions_max_allowed","terminal_access"];
+            for (const key of pick) if (key in p) console.log(`${key}=${JSON.stringify(p[key])}`);
+            console.log("all plan keys: " + Object.keys(p).join(", "));
+          '
+          echo
+          echo "### Sessions running now (who is holding the single slot)"
+          curl -sS --max-time 30 "${auth[@]}" "https://api.browserstack.com/automate/builds.json?limit=15" -o builds.json
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            const rawBuilds = JSON.parse(fs.readFileSync("builds.json", "utf8"));
+            const list = Array.isArray(rawBuilds) ? rawBuilds : (rawBuilds.builds || []);
+            const builds = list.map(b => (b && (b.automation_build || b.automate_build || b))).filter(Boolean);
+            console.log(`builds listed: ${builds.length}`);
+            for (const b of builds) {
+              let sessions = [];
+              try {
+                const out = execFileSync("curl", ["-sS", "--max-time", "20",
+                  "-u", `${process.env.BROWSERSTACK_USERNAME}:${process.env.BROWSERSTACK_ACCESS_KEY}`,
+                  `https://api.browserstack.com/automate/builds/${b.hashed_id}/sessions.json?limit=20`], { encoding: "utf8" });
+                sessions = JSON.parse(out).map(s => (s && (s.automation_session || s.automate_session || s))).filter(Boolean);
+              } catch (error) { console.log(`  build ${b.name}: sessions unreadable`); continue; }
+              const running = sessions.filter(s => /running|queued/i.test(String(s.status)));
+              if (!running.length) continue;
+              console.log(`build ${b.name} (created ${b.created_at}):`);
+              for (const s of running) {
+                console.log(`  session ${s.status}: name="${s.name}" started=${s.started_at || "-"}`
+                  + ` os=${s.os} os_version=${s.os_version} device=${s.device} browser=${s.browser}`);
+              }
+            }
+            console.log("done");
+          '
+          echo
+          echo "### Is the resolved webkit device offered to this plan"
+          curl -sS --max-time 60 "${auth[@]}" https://api.browserstack.com/automate/browsers.json -o browsers.json
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("browsers.json", "utf8"));
+            const all = Array.isArray(raw) ? raw : (raw.browsers || []);
+            const want = JSON.parse(fs.readFileSync("e2e/devices/devices.json", "utf8")).devices.filter(d => d.engine === "webkit");
+            console.log(`browsers listed: ${all.length}`);
+            for (const d of want) {
+              const rows = all.filter(b => String(b.device || "").toLowerCase() === String(d.device).toLowerCase());
+              const exact = rows.filter(b => String(b.os_version || "") === String(d.osVersion || ""));
+              console.log(`${d.id}: device="${d.device}" os=${d.os} os_version=${d.osVersion}`);
+              console.log(`  listed at all: ${rows.length ? "yes" : "NO"}`);
+              console.log(`  listed at that os_version: ${exact.length ? "yes" : "NO"}`);
+              console.log(`  os_versions offered for it: ${[...new Set(rows.map(r => r.os_version))].sort().join(", ") || "none"}`);
+              console.log(`  browsers offered: ${[...new Set(rows.map(r => r.browser))].join(", ") || "none"}`);
+            }
+          '

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { captureClientError, initClientSentry, isClientSentryActive, scrubClientTelemetryUrl, scrubSentryUrl } from "./sentry";
+import { captureClientError, initClientSentry, installLifecycleBreadcrumbs, isClientSentryActive, scrubClientTelemetryUrl, scrubSentryUrl } from "./sentry";
 
 describe("client Sentry wiring", () => {
   it("stays inactive without VITE_SENTRY_DSN and never throws", async () => {
@@ -207,5 +207,26 @@ describe("a third-party GSI error is dropped, and only when every frame is GSI",
     expect(noFrames).toContain("gsi-no-frames-marker");
     const other = await sendEvent({ message: "gsi-other-script-marker", exception: frames("https://example.com/gsi/other.js") });
     expect(other).toContain("gsi-other-script-marker");
+  });
+});
+
+describe("lifecycle breadcrumbs (SENTRY-8X/68)", () => {
+  it("records pagehide, beforeunload and the tab going hidden, and registers only once", () => {
+    // Without these, a teardown is invisible in the event and every cancellation looks like a failure. This is the
+    // evidence the suppression rule asks for, put where the event can carry it. Both properties live in one test on
+    // purpose: the watch is module state, so a second test would depend on running after this one.
+    const recorded: string[] = [];
+    const ignored: string[] = [];
+    installLifecycleBreadcrumbs(event => recorded.push(event));
+    installLifecycleBreadcrumbs(event => ignored.push(event));
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("beforeunload"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(recorded).toEqual(["pagehide", "beforeunload", "visibilitychange:visible"]);
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(recorded[recorded.length - 1]).toBe("visibilitychange:hidden");
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    expect(ignored).toEqual([]);
   });
 });
