@@ -80,6 +80,26 @@ export function slugForRoute(routePath: string): string {
   return slug || "root";
 }
 
+/**
+ * A device/project id as one filesystem- and artifact-safe path segment. Android's BrowserStack SDK project names
+ * contain a colon (`chrome-Samsung Galaxy S23 Ultra:13.0-browserstack-mobile`), which actions/upload-artifact@v4
+ * refuses; the report's own device id stays the real provider name, only the path segment is slugged.
+ */
+export function slugForDevice(deviceId: string): string {
+  const slug = String(deviceId ?? "").replace(/[^a-zA-Z0-9._-]/g, "_");
+  return slug || "device";
+}
+
+/** The screenshot path for one device and route: the device segment is slugged, the route segment as before. */
+export function deviceScreenshotPath(outDir: string, deviceId: string, routePath: string): string {
+  return path.join(outDir, slugForDevice(deviceId), `${slugForRoute(routePath)}.png`);
+}
+
+/** The per-device JSON report path under the matrix output directory, with a colon-free device segment. */
+export function deviceReportPath(outDir: string, deviceId: string): string {
+  return path.join(outDir, `${slugForDevice(deviceId)}.json`);
+}
+
 /** Visit one route and record everything a reader needs to judge it. Never throws: a broken page is a reading. */
 export async function measureRoute(
   page: Page,
@@ -136,7 +156,7 @@ export async function measureRoute(
 
   // The screenshot is the record, so it is the full page rather than the first screen. A full-page capture that the
   // device refuses falls back to the viewport rather than leaving no picture at all.
-  const screenshot = path.join(outDir, options.deviceId, `${slugForRoute(route.path)}.png`);
+  const screenshot = deviceScreenshotPath(outDir, options.deviceId, route.path);
   mkdirSync(path.dirname(screenshot), { recursive: true });
   const captured = await page
     .screenshot({ path: screenshot, fullPage: true, timeout: 25_000 })
@@ -246,7 +266,7 @@ export function loadExpectations(file = path.join(HERE, "matrixExpectations.json
 }
 
 export function writeDeviceReport(report: DeviceReport, outDir = MATRIX_OUT_DIR): string {
-  const file = path.join(outDir, `${report.device}.json`);
+  const file = deviceReportPath(outDir, report.device);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
   return file;
