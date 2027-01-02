@@ -26,3 +26,15 @@ Push to `main` only when everything is green (D-082): `main`'s latest CI, the fu
 
 
 Scoped Oct 23 founder exception for one manual claim only: see docs/DECISIONS.md, section "Scoped founder manual-claim exception, Oct 23, 2026". Applies only to PICKER-review-independence by Forge · fd06 after the attestation is committed and published; reviews and every other hold remain unchanged.
+
+## Keep going: the next row is the default (owner, 3 Jan 2027)
+
+The end of a task is not the end of a run. After any handoff - a pull request, a landing, a report, a review verdict, a fix -
+claim the next row with `node scripts/next-task.mjs --claim "<your session name>"` and start it; the owner never types `build`
+again for you. A run ends for exactly three reasons, and your last line says which: the queue is empty, you are blocked and the
+blocker is recorded where the next session reads it (`--report blocked`), or you need a decision, a credential or an approval
+only the owner or Instinct can give and you have asked in writing. A landing slot held by another lane, a row claimed by another
+builder whose claim moved inside the last 2 hours, a red `main`, a failed `git pull`, or an issue someone else filed are not
+reasons to stop: take the next eligible row. A failed pull is recovered, not reported (`git fetch origin`, then
+`git reset --hard origin/main`, keeping your own commits on `<name>-wip` first). Filing an issue is not finishing the work: if
+you reproduced a defect and have the failing test, fix it and open the pull request.

@@ -138,9 +138,14 @@ describe("PICKER-landing-wait-fallthrough", () => {
     expect(JSON.stringify(result)).not.toContain('"id":"R2"');
   });
 
-  it("separate case: an own LAND waiting on the slot stays an honest WAIT even though N is eligible", () => {
+  it("an own LAND waiting on the slot falls through to N like everyone else's, and is the wait only when nothing is eligible (3 Jan 2027)", () => {
+    // Ported: this used to assert the WAIT with N sitting eligible beside it, which is the shape that sent a live run
+    // to a CEO review for 24 minutes. The own landing now behaves as another session's landing already did: N is built,
+    // the slot is untouched, and with nothing else eligible the wait naming the holder is unchanged (the case below).
     const own: [string, Branch] = ["agent/queue/m", { tipSha: "a".repeat(40), tipMs: NOW - 3 * HOUR, merged: false, markers: [{ verb: "Claim", id: "M", who: ME }] }];
     expect(pick([task("M"), task("N")], { branches: [own, slotHeld()], prs: [pr("M")], prCi: [greenPr("M")] }))
+      .toMatchObject({ kind: "build", task: { id: "N" } });
+    expect(pick([task("M")], { branches: [own, slotHeld()], prs: [pr("M")], prCi: [greenPr("M")] }))
       .toMatchObject({ kind: "wait", landing: true, holder: HOLDER });
   });
 

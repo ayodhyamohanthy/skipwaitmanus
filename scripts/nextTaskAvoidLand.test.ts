@@ -107,9 +107,12 @@ describe("PICKER-avoid-land", () => {
     expectHonestNone(pick([M()], { branches: [builtM, freshPass], claimant: REVIEWER, avoid: ["M"] }), [{ id: "M", reason: `review passed; ${REVIEWER} lands it` }]);
   });
 
-  it("keeps the landing-slot exclusion: a slot held by another session still makes a land wait", () => {
+  it("keeps the landing-slot exclusion: a slot held by another session postpones the land, and the eligible N is built (3 Jan 2027)", () => {
     const slot: [string, Branch] = ["agent/queue/landing", { tipSha: "a".repeat(40), tipMs: NOW - 0.1 * HOUR, merged: false, markers: [{ verb: "Land claim", id: "Q", who: OTHER }] }];
+    // Ported: the reviewer's own land used to be answered with the slot WAIT while N was eligible; it now takes N.
     expect(pick([M(), N()], { branches: [builtM, freshPass, slot], claimant: REVIEWER }))
+      .toMatchObject({ kind: "build", task: { id: "N" } });
+    expect(pick([M()], { branches: [builtM, freshPass, slot], claimant: REVIEWER }))
       .toMatchObject({ kind: "wait", landing: true, holder: OTHER });
     expect(pick([M(), N()], { branches: [builtM, freshPass, slot], claimant: REVIEWER, avoid: ["M"] }))
       .toMatchObject({ kind: "build", task: { id: "N" } });

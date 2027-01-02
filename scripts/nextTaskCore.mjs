@@ -1801,6 +1801,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   const slot = landingSlot(branches, now);
   const slotBusyFor = cl => Boolean(slot.holder && slot.holder !== cl && !slot.quiet);
   const waitLanding = () => ({ kind: "wait", landing: true, holder: slot.holder, task: slot.task, reason: `landing slot ${LAND_SLOT} is held by ${slot.holder} (landing ${slot.task})` });
+  // PICKER-own-landing-fallthrough: the own landing a held slot postpones, kept for the answer only when nothing else is eligible.
+  let ownLandingWait = null;
 
   // A Tier 1 pull request: its review lock decides; a reviewer's report never takes the fix away from the fix stage.
   const tier1 = v => {
@@ -2133,8 +2135,11 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // prevents another independent issue from being repaired.
   let bugPending = null;
   let bugNew = null;
+  // PICKER-own-landing-fallthrough (owner, 3 Jan 2027): an own landing that a held slot postpones does not stop the
+  // scan at the claimant's own row - the rows below it are exactly the work it takes meanwhile.
+  const ownLandingPostponed = Boolean(mine && mine.of === "land" && slotBusyFor(claimant));
   for (let i = 0; i <= lastRow; i++) {
-    if (mine && i >= mine.at) break;
+    if (mine && i >= mine.at && !ownLandingPostponed) break;
     const holder = heldBy(view[i]);
     if (holder && !view[i].done) { heldIds.set(view[i].task.id, holder); skip(view[i], `waits for red or blocked ${holder} (same lane or depends on it)`); continue; }
     // --avoid: a session that may not take a task (its own instruction or a missing tool) is handed something else;
@@ -2177,11 +2182,17 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   }
   if (only) return restrictedPick();
   // Your own work: a red priority above it whose owner is on it does not stop you (your hands cannot help it),
-  // and neither does another session's landing that waits for the slot (D-315). Your own landing needs the slot.
+  // and neither does another session's landing that waits for the slot (D-315).
+  // PICKER-own-landing-fallthrough (owner, 3 Jan 2027: "Why are the agents ending like this"): an own landing that
+  // waits for the slot no longer ends the pick either. It is remembered and handed again the moment the slot frees;
+  // meanwhile the session takes the next eligible row, exactly as it does while main is red (D-324). The slot is never
+  // touched and no concurrent landing is handed out.
   if (mine) {
-    if (mine.of === "land" && slotBusyFor(claimant)) return waitLanding();
-    const { at, ...pick } = mine;
-    return withHold(pick);
+    if (mine.of === "land" && slotBusyFor(claimant)) ownLandingWait = waitLanding();
+    else {
+      const { at, ...pick } = mine;
+      return withHold(pick);
+    }
   }
   if (bugPending) return bugPending;
   if (bugNew) return bugNew;
@@ -2202,6 +2213,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   }
   // Nothing at all was eligible: the honest answer is red main's wait, or the landing wait with the slot holder.
   if (mainHold) return mainHold;
+  if (ownLandingWait) return ownLandingWait;
   if (landingWait) return landingWait;
   if (ownBlocked) { const { at, ...wait } = ownBlocked; return wait; }
   // A Claude Code session that raised a block waits like anyone else; it never gets the CEO review telling it to clear its own block.
@@ -2871,8 +2883,9 @@ export function pickNextTask(input) {
       const pick = pickWithin({ ...ordered, avoid, noAhead: !ahead && level !== "P0" });
       if (pick?.kind === "stop") return pick;
       if (pick && WORK_KINDS.has(pick.kind)) return withPriority(holding(pick), levels);
-      // Your own landing at this level waits for the landing slot: that wait is the answer, as it was, not lower work.
-      if (pick?.kind === "wait" && pick.landing && own.find(h => levelOf(h.task.id) === level)?.of === "land") return pick;
+      // PICKER-own-landing-fallthrough (owner, 3 Jan 2027): an own landing waiting on the landing slot is not the answer
+      // while a lower level has eligible work. Keep looking; pickWithin returns the slot wait at the end when nothing is.
+      if (pick?.kind === "wait" && pick.landing && own.find(h => levelOf(h.task.id) === level)?.of === "land") continue;
     }
   }
   // Nothing to hand out: the honest answer over the whole queue (a wait, a stop, the CEO review or nothing to pick).

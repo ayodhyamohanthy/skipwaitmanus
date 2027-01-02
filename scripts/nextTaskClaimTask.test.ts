@@ -87,8 +87,10 @@ const observed = () => ({
 });
 
 describe("PICKER-claim-task: the restricted pick hands that task's own stage", () => {
-  it("control: the full pick answers the observed landing-slot WAIT for ME's own GATE-rc landing", () => {
-    expect(pick(observed().tasks, observed())).toMatchObject({ kind: "wait", landing: true, holder: SLOT_HOLDER });
+  it("the full pick now hands the pending SIGNIN fix instead of ME's own landing-slot WAIT (3 Jan 2027)", () => {
+    // Ported: the full pick used to answer the slot WAIT here, which is the same shape the --task case below was
+    // written to escape. An own landing postponed by another lane's slot no longer ends the pick.
+    expect(pick(observed().tasks, observed())).toMatchObject({ kind: "fix", task: { id: "SIGNIN" } });
   });
 
   it("observed bug: --task SIGNIN hands the findings FIX of SIGNIN, not the unrelated landing-slot wait", () => {
