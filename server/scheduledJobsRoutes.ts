@@ -15,7 +15,7 @@ import { ENV } from "./_core/env";
 import { verifyJobsTickToken } from "./jobsTickAuth";
 import { createMysqlJobRunStore, JobRunStoreUnavailableError, type JobRunRecord, type JobRunStore } from "./jobRunStore";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
-import { runScheduledJobs, type JobCapture, type ScheduledJobDefinition } from "./scheduledJobRunner";
+import { runScheduledJobs, JOBS_TICK_BUDGET_MS, type JobCapture, type JobTickDeferral, type ScheduledJobDefinition } from "./scheduledJobRunner";
 import { createTickHeartbeat, tickHeartbeatOutcome, type TickHeartbeat } from "./scheduledJobHeartbeat";
 import { captureServerError } from "./sentry";
 import { closeAbandonedCheckouts, type AbandonedCheckoutResult } from "./abandonedCheckouts";
@@ -157,7 +157,20 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
     const tick = heartbeat(scope);
     tick.start();
     try {
-      const results = await runScheduledJobs(tickJobs, { store, now, capture });
+      const results = await runScheduledJobs(tickJobs, {
+        store, now, capture,
+        // JOBS-tick-budget (2 Jan 2027): one budget for the whole tick. A job whose worst case no longer fits is left for
+        // the next tick instead of being started and killed, and the deferral is logged so a starved tail is visible in
+        // the container's console instead of only as overdue rows.
+        budgetMs: JOBS_TICK_BUDGET_MS,
+        onDefer: (deferrals: readonly JobTickDeferral[]) => {
+          console.warn("[jobs] tick budget spent", {
+            budgetMs: JOBS_TICK_BUDGET_MS,
+            remainingMs: deferrals[0]?.remainingMs ?? 0,
+            deferred: deferrals.map(entry => entry.job),
+          });
+        },
+      });
       tick.finish(tickHeartbeatOutcome(results));
       // OPS-run-record-honest (D-707): a run's notes are recorded where a person can read them, one bounded row per job.
       for (const result of results) {
