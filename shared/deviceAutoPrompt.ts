@@ -107,13 +107,20 @@ export function isPhoneViewport(width: number, height: number, coarsePointer = f
 }
 
 /**
- * Whether Google's One Tap prompt may be asked for at this viewport. The prompt still has to fit
- * (ONE-TAP-narrow-phone), and on a phone it is asked for only once the visitor has asked to sign in - by tapping
- * Sign in, or by being on the sign-in page itself.
+ * Whether Google's One Tap prompt may be asked for at this viewport.
+ *
+ * The two conditions protect different things and are not both about the same path (owner, 2 Jan 2027):
+ *  - the fit floor (ONE-TAP-narrow-phone) exists because an UNPROMPTED 240px overlay covered the hero at 320 and 360.
+ *    With tap-first there is no unprompted overlay on a phone, so the floor now guards the automatic prompt only,
+ *    where nothing has been asked for yet. A visitor who tapped Sign in asked for this, and a tap is intent.
+ *  - the phone rule (ONE-TAP-phone-tap-first) is what makes a phone wait for that tap in the first place.
+ *
+ * So: sign-in intent allows the prompt at any width; without it, the prompt has to fit and the device must not be a
+ * phone.
  */
 export function oneTapPromptAllowed(width: number, height: number, signInIntent: boolean, coarsePointer = false): boolean {
-  if (!oneTapFitsViewport(width)) return false;
-  return signInIntent || !isPhoneViewport(width, height, coarsePointer);
+  if (signInIntent) return true;
+  return oneTapFitsViewport(width) && !isPhoneViewport(width, height, coarsePointer);
 }
 
 /** Audience only: device support proves neither a saved passkey nor provider eligibility. */
