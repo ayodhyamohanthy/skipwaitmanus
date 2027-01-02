@@ -464,12 +464,19 @@ export async function fetchWorkdayJobBoard(
     pageBudget?: number;
     /** Test seam: never actually sleep. */
     sleep?: (ms: number) => Promise<void>;
+    /**
+     * JOBS-admission-reprobe (owner, 3 Jan 2027): the sweep sets this for one read of a host whose refusal is a
+     * challenge, once the re-probe interval has passed. It passes that refusal and nothing else - a robots or
+     * page_count refusal is refused with or without it - and the outcome decides whether the host stays admitted.
+     */
+    probeAdmission?: boolean;
   } = {}
 ): Promise<FetchJobBoardResult> {
   const target = workdayTargetOf(source.boardToken);
   const url = target ? workdaySearchUrl(target) : null;
   if (!target || !url) return { ok: false, reason: "invalid_input" };
-  if (!workdayTargetAdmitted(target) || !isSourceAdmitted("workday", `${target.host}/${target.site}`)) return { ok: false, reason: "invalid_input" };
+  const probe = opts.probeAdmission === true ? { probe: true } : {};
+  if (!workdayTargetAdmitted(target, probe) || !isSourceAdmitted("workday", `${target.host}/${target.site}`, probe)) return { ok: false, reason: "invalid_input" };
   const pages = Math.max(1, Math.min(opts.maxPages ?? WORKDAY_MAX_PAGES, WORKDAY_MAX_PAGES));
   const budget = Math.max(1, Math.min(opts.pageBudget ?? WORKDAY_SWEEP_PAGE_BUDGET, pages));
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));

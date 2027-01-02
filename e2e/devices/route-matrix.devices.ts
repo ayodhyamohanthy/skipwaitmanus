@@ -15,6 +15,7 @@ import {
   loadExpectations,
   loadMatrixRoutes,
   measureRoute,
+  slugForDevice,
   writeDeviceReport,
   type DeviceReport,
   type RouteReading,
@@ -84,7 +85,7 @@ test("every route loads, holds the device width, and leaves a screenshot", async
     };
     writeDeviceReport(report);
     console.log(deviceSummaryLine(report));
-    await info.attach(`matrix-${device.id}.json`, { body: JSON.stringify(report, null, 2), contentType: "application/json" });
+    await info.attach(`matrix-${slugForDevice(device.id)}.json`, { body: JSON.stringify(report, null, 2), contentType: "application/json" });
     const failures = gateFailures(report, { discovery: DISCOVERY_DEVICES.includes(device.id), expected404 });
     if (failures.length) {
       const names = failures.map(reading => `${reading.path} (${reading.loaded ? `overflow ${reading.overflowPx}px` : `HTTP ${reading.status ?? "none"}${reading.error ? `, ${reading.error}` : ""}`})`);

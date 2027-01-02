@@ -345,6 +345,9 @@ export function refusedSourceHost(boardToken: string): RefusedCareerHost | null 
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
 let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
+// A test that supplies its own list is exercising the reader against a tenant production refuses, so the refusal table
+// steps aside for that list. Production never calls the seam, so a refusal still beats every allowlist, token and seed.
+let admittedWorkdayTargetsOverridden = false;
 
 /**
  * Test seam only: the reader's own tests exercise a target that production does not admit, because no Workday tenant
@@ -352,14 +355,130 @@ let admittedWorkdayTargets: readonly string[] = ADMITTED_WORKDAY_TARGETS;
  */
 export function setAdmittedWorkdayTargetsForTests(targets: readonly string[] | null): void {
   admittedWorkdayTargets = targets ?? ADMITTED_WORKDAY_TARGETS;
+  admittedWorkdayTargetsOverridden = targets !== null;
+}
+
+/**
+ * JOBS-admission-reprobe (owner, 3 Jan 2027): a refusal used to be permanent. A host that is not on an allowlist is
+ * refused before any request, so nothing ever asks it again - and the measurements say these refusals are not one
+ * thing. browserstack answered 200 with 20 postings on 2 Jan and 429 `cf-mitigated: challenge` on 3 Jan; accenture
+ * answered a cold 200 on 27 Dec and 429 on 29 Dec; citi's robots.txt disallows the site its token names on every day;
+ * and a 2,000-posting board is 100 pages whatever the host answers that morning. So a refusal carries a class, and only
+ * the class whose answer genuinely changes by the day is asked again:
+ *   challenge   the host answers or challenges by the day. Re-probed once ADMISSION_REFUSAL_REPROBE_MS has passed.
+ *   robots      the site itself forbids the path. Never probed: a probe is the request the file exists to prevent.
+ *   page_count  the board cannot be read whole in the windows the host allows, which no day changes. Never probed.
+ * A probe is one request and no paging. A host that keeps refusing costs exactly that, once an interval, and nothing
+ * else: it is not parked harder, escalated, or closed by hand. A probe that comes back with postings admits the host
+ * for the rest of the process, so the next sweep reads it normally.
+ */
+export type RefusalClass = "challenge" | "robots" | "page_count";
+
+/** One clock for "the host said no": the same 20 hours a failed read is retried on (JOB_CATALOG_FAILING_RETRY_MS). */
+export const ADMISSION_REFUSAL_REPROBE_MS = 20 * 60 * 60_000;
+
+export type RefusedWorkdayTarget = { target: string; refusal: RefusalClass; reason: string; measured: string };
+
+/** Every Workday tenant refused with its measured reason and the class that reason belongs to. */
+export const REFUSED_WORKDAY_TARGETS: readonly RefusedWorkdayTarget[] = [
+  {
+    target: "citi.wd5.myworkdayjobs.com/2",
+    refusal: "robots",
+    reason: "robots.txt disallows the very site the token names (Disallow: /2/), so no request may be made at all",
+    measured: "2026-12-27",
+  },
+  {
+    target: "target.wd5.myworkdayjobs.com/targetcareers",
+    refusal: "page_count",
+    reason: "exactly one 200 at 13:26:35 on 27 Dec between 429s, and about 100 pages at 20 a page: more than a read window holds whatever the host answers that day",
+    measured: "2026-12-27",
+  },
+  {
+    target: "workday.wd5.myworkdayjobs.com/Workday",
+    refusal: "page_count",
+    reason: "200 at 13:24:14 on 27 Dec then 429 on all four attempts through 13:27:26, and about 17 pages",
+    measured: "2026-12-27",
+  },
+  {
+    target: "ghr.wd1.myworkdayjobs.com/lateral-us",
+    refusal: "challenge",
+    reason: "challenged to the catalog client on 27 Dec; nothing about the board is unreadable, only the day it is asked",
+    measured: "2026-12-27",
+  },
+  {
+    target: "accenture.wd103.myworkdayjobs.com/AccentureCareers",
+    refusal: "page_count",
+    reason: "cold 200 with total 2000 on 27 Dec and 429 on the first request on 29 Dec; either way 2000 openings at 20 a page is 100 pages",
+    measured: "2026-12-29",
+  },
+];
+
+/** The refusal entry that covers a Workday target, or null. */
+export function refusedWorkdayTarget(target: { host: string; site: string | null }): RefusedWorkdayTarget | null {
+  if (!target.site) return null;
+  const wanted = `${target.host}/${target.site}`.toLowerCase();
+  return REFUSED_WORKDAY_TARGETS.find(entry => entry.target.toLowerCase() === wanted) ?? null;
+}
+
+/** Hosts that came back on a probe in this process: `${provider}:${token}`, lowercased. */
+const probeAdmitted = new Set<string>();
+const probeKey = (provider: string, token: string): string => `${keyOf(provider)}:${String(token ?? "").trim().toLowerCase()}`;
+
+/** Records that a probe of this host came back with postings, so it is read normally until the process restarts. */
+export function noteAdmissionProbeSuccess(provider: string, token: string): void {
+  probeAdmitted.add(probeKey(provider, token));
+}
+
+/** Whether a probe already brought this host back in this process. */
+export function admissionProbeAdmitted(provider: string, token: string): boolean {
+  return probeAdmitted.has(probeKey(provider, token));
+}
+
+/** Tests only: forget every probed host. */
+export function resetAdmissionProbesForTests(): void {
+  probeAdmitted.clear();
+}
+
+/**
+ * Whether a refused source is due a probe. Only a challenge refusal is ever probed, and only once the interval has
+ * passed since the last attempt - so a host that keeps refusing is asked exactly once per interval, not every sweep.
+ */
+export function admissionProbeDue(row: { refusal: RefusalClass | null; lastAttemptAt: Date | null }, now: Date): boolean {
+  if (row.refusal !== "challenge") return false;
+  if (row.lastAttemptAt === null) return true;
+  const at = row.lastAttemptAt instanceof Date ? row.lastAttemptAt.getTime() : Date.parse(String(row.lastAttemptAt));
+  if (!Number.isFinite(at)) return true;
+  return now.getTime() - at >= ADMISSION_REFUSAL_REPROBE_MS;
+}
+
+/**
+ * The refusal class that covers a stored source, or null when nothing refuses it. A terms refusal is never probed, so it
+ * answers null here rather than a class: no interval re-opens a site that told us not to read it.
+ */
+export function refusalClassFor(provider: string, boardToken: string): RefusalClass | null {
+  const token = String(boardToken ?? "").trim();
+  if (keyOf(provider) === "workday") {
+    const slash = token.indexOf("/");
+    const target = slash < 0 ? { host: token, site: null } : { host: token.slice(0, slash), site: token.slice(slash + 1) };
+    return refusedWorkdayTarget(target)?.refusal ?? null;
+  }
+  const host = token.split("/")[0].toLowerCase();
+  const refused = refusedCareerHost(host);
+  return refused && refused.kind === "bot_challenge" ? "challenge" : null;
 }
 
 /** Admitted only on an exact host+site match: no suffix match, no wildcard, no bare host, no extra segment. */
-export function workdayTargetAdmitted(target: { host: string; site: string | null }): boolean {
+export function workdayTargetAdmitted(target: { host: string; site: string | null }, opts: { probe?: boolean } = {}): boolean {
   if (!target.site) return false;
+  const refused = admittedWorkdayTargetsOverridden ? null : refusedWorkdayTarget(target);
+  if (refused) {
+    // A challenge refusal is the only one a probe may pass, and only for that one read.
+    return refused.refusal === "challenge" && (opts.probe === true || admissionProbeAdmitted("workday", `${target.host}/${target.site}`));
+  }
   if (refusedCareerHost(target.host)) return false;
   const wanted = `${target.host}/${target.site}`.toLowerCase();
-  return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
+  return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted)
+    || admissionProbeAdmitted("workday", wanted);
 }
 /**
  * JOBS-careers-page-provider (D-1211, 24 Dec 2026): employer sites we do not read at all, by their own terms or by the
@@ -465,7 +584,7 @@ export function dispositionOf(provider: string): SourceAdmission | undefined {
  * decision has added). Unknown keys and every NO disposition answer false, so
  * callers must deny before any provider I/O.
  */
-export function isSourceAdmitted(provider: string, host?: string): boolean {
+export function isSourceAdmitted(provider: string, host?: string, opts: { probe?: boolean } = {}): boolean {
   const key = keyOf(provider);
   // JOBS-careers-page (owner, 22 Dec 2026): the same own-domain interface the discovered-jobs pipeline already
   // reads under the "schema" admission, so it adds no permission of its own - only a provider an administrator
@@ -479,8 +598,14 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   if (key === "phenom") return typeof host === "string" && phenomHostAdmitted(host);
   // D-1033: the provider name carries no blanket permission; only an admitted tenant does.
   if (key === "successfactors") return typeof host === "string" && successFactorsHostAdmitted(host);
-  // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does.
-  if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
+  // D-1033 applied to Workday: the provider name carries no permission, only an admitted host/site does. The answer
+  // comes from workdayTargetAdmitted so the refusal classes and the probe rule live in one place.
+  if (key === "workday") {
+    if (typeof host !== "string") return false;
+    const slash = host.indexOf("/");
+    const target = slash < 0 ? { host, site: null } : { host: host.slice(0, slash), site: host.slice(slash + 1) };
+    return workdayTargetAdmitted(target, opts);
+  }
   // JOBS-sitemap: the same per-host rule, asked about the host the sitemap lives on.
   if (key === "sitemap") return typeof host === "string" && sitemapHostAdmitted(host.toLowerCase());
   // JOBS-radancy: the same per-host rule again.

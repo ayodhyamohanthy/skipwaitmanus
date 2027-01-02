@@ -23,6 +23,10 @@ import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/ver
 import type { GivingCardOwnerResponse, GivingCardPublicResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
 import { referrerRecordResponseSchema, type ReferrerRecordResponse } from "../shared/referrerRecord";
+import {
+  REFERRER_CONTINUITY_ENABLED, continuityOperationIdSchema, continuityOperationResponseSchema, continuityStateSchema,
+  type ContinuityOperationResponse, type ContinuityState,
+} from "../shared/referrerContinuity";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_REFERRAL_LIMITS,
@@ -1187,6 +1191,19 @@ export type SeekerAgentRouteDeps = {
    */
   referrerRecord?: {
     load: (userId: number) => Promise<ReferrerRecordResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-continuity: the grant owner's own D-057 referral continuity record
+   * and one owned continuity operation, through the same `readContinuityState` and strict
+   * `continuityStateSchema` / `continuityOperationResponseSchema` the person's
+   * `/api/account/referrer-continuity` routes use, always on the grant owner's own user id. Read-only:
+   * all writes (personal-login linking, employment change, gap, cancel) stay person-only. Optional
+   * so an older caller answers 503.
+   */
+  referrerContinuity?: {
+    enabled?: () => boolean;
+    readState: (userId: number) => Promise<ContinuityState>;
+    readOperation: (userId: number, operationId: string) => Promise<ContinuityOperationResponse | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
@@ -9090,6 +9107,69 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "referrerRecordUnavailable");
       return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerRecordUnavailable, AGENT_ERROR.referrerRecordUnavailable));
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-continuity (D-443 (2)): the grant owner's own referral continuity record ----
+  // The same `readContinuityState` and strict `continuityStateSchema` the person's own
+  // GET /api/account/referrer-continuity route and Settings panel read, always on the grant owner's
+  // own id, and the owner's own continuity operation in `continuityOperationResponseSchema`. Read-only:
+  // any live grant reads; no scope is needed; linking a personal login, changing employment, recording
+  // a gap and cancelling need the person's own email or Google proof and stay person-only. Off (agent
+  // switch or REFERRER_CONTINUITY_ENABLED) answers 404 before identity or store work. The audit events
+  // carry only the outcome — never an email, company, proof or operation detail.
+  const referrerContinuityLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerContinuityOn = () => (deps.referrerContinuity?.enabled ? deps.referrerContinuity.enabled() : REFERRER_CONTINUITY_ENABLED);
+
+  app.get("/api/agent/v1/referrer-continuity", referrerContinuityLimit, async (req, res) => {
+    const action = "agent.referrer_continuity_read";
+    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerContinuity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "continuityUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
+    }
+    try {
+      const state = continuityStateSchema.parse(await deps.referrerContinuity.readState(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(state);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "continuityUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
+    }
+  });
+
+  app.get("/api/agent/v1/referrer-continuity/operations/:operationId", referrerContinuityLimit, async (req, res) => {
+    const action = "agent.referrer_continuity_operation_read";
+    if (!deps.enabled() || !referrerContinuityOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const operationId = continuityOperationIdSchema.safeParse(req.params.operationId);
+    if (!operationId.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid operation id" });
+      return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
+    }
+    if (!deps.referrerContinuity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "continuityUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
+    }
+    try {
+      const operation = await deps.referrerContinuity.readOperation(grant.userId, operationId.data);
+      if (!operation) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json(agentErrorBody("not_available", "not_available"));
+      }
+      const answer = continuityOperationResponseSchema.parse(operation);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(answer);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "continuityUnavailable");
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.continuityUnavailable, AGENT_ERROR.continuityUnavailable));
     }
   });
 
