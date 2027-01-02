@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerAt, registerIds } from "./decision-id-assign.mjs";
+import { assignPendingFiles, assignPendingIds, createIdAllocator, pendingDecisionFiles, pendingRows, readHighWater, registerAt, registerIds, writeHighWater } from "./decision-id-assign.mjs";
 import { decisionIdViolations } from "./decision-id-check.mjs";
-import { parseDecisionFile, unassignableDecisionIds } from "./nextTaskCore.mjs";
+import { parseDecisionFile } from "./nextTaskCore.mjs";
 
 const HEADER = "| ID | Date | Decision |\n|---|---|---|\n";
 const row = (id: string, text: string) => `| ${id} | 2026-12-22 | ${text} |`;
@@ -156,19 +156,35 @@ describe("decision id assignment for decision files", () => {
   });
 });
 
-// PROCESS-decision-id-assign-refuses (owner, 2 Jan 2027): the assigner invented ids - D-1000...000 with hundreds
-// of zeros - and renamed other lanes' pending decision files, because "highest id" is meaningless over a register
-// holding base36 names. It now refuses before touching anything, and this is the predicate that decides.
-describe("unassignableDecisionIds", () => {
-  it("accepts a numeric id and refuses everything the assigner cannot compare", () => {
-    expect(unassignableDecisionIds(["D-001", "D-7663", "D-999999"])).toEqual([]);
-    expect(unassignableDecisionIds(["D-1000", "D-zavzvlsy0bshq", "D-1000000", "not-an-id", "D-"])).toEqual([
-      "D-zavzvlsy0bshq", "D-1000000", "not-an-id", "D-",
-    ]);
+// PROCESS-decision-id-high-water (owner, 2 Jan 2027): the assigner takes its next number from a mark and skips names
+// that already exist, instead of adding one to whatever it reads as the register's highest id. The census behind that
+// change - 386 padding ids above 4000, including pi and e - is in docs/decisions/ID_HIGH_WATER.json.
+describe("the high-water mark and the name check", () => {
+  it("skips a number whose file name is already taken, and never repeats one it handed out", () => {
+    const taken = new Set(["D-4001.md", "D-4002.md"]);
+    const allocate = createIdAllocator(4001, taken);
+    expect(allocate()).toBe("D-4003");
+    expect(allocate()).toBe("D-4004");
   });
 
-  it("names the absurd id that was actually produced, so the refusal is recognisable", () => {
-    const invented = `D-1${"0".repeat(300)}`;
-    expect(unassignableDecisionIds([invented])).toEqual([invented]);
+  it("steps over a run of padding rather than stopping at it", () => {
+    const taken = new Set(["D-5000.md", "D-10000.md", "D-100000.md"]);
+    const allocate = createIdAllocator(4999, taken);
+    expect(allocate()).toBe("D-4999");
+    expect(allocate()).toBe("D-5001");
+  });
+
+  it("reads a mark, refuses a missing or unreadable one, and writes the next value back with its provenance kept", () => {
+    const dir = mkdtempSync(join(tmpdir(), "high-water-"));
+    const file = join(dir, "ID_HIGH_WATER.json");
+    expect(readHighWater(file)).toBeNull();
+    writeFileSync(file, JSON.stringify({ highWater: 4001, seededAt: "2027-01-02", seededFrom: "test" }));
+    expect(readHighWater(file)).toBe(4001);
+    writeHighWater(4002, file);
+    expect(readHighWater(file)).toBe(4002);
+    expect(JSON.parse(readFileSync(file, "utf8")).seededFrom).toBe("test");
+    writeFileSync(file, JSON.stringify({ highWater: "not a number" }));
+    expect(readHighWater(file)).toBeNull();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

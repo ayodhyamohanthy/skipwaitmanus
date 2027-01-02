@@ -1100,33 +1100,6 @@ export function decisionIdMagnitude(value) {
   return digits === null ? 0n : BigInt(digits);
 }
 
-/**
- * PROCESS-decision-id-assign-refuses (owner, 2 Jan 2027): the assigner invents ids instead of refusing.
- *
- * `nextDecisionId` takes the highest id in the register and adds one. When the register contains ids that are not
- * numeric - and 316 of 867 files did on 2 Jan 2027, mostly base36 names and `D-1000...000` with hundreds of zeros -
- * "highest" is a meaningless comparison, and the next id it produced was `D-1000...000` plus one. Running the
- * assigner then renamed other lanes' pending decision files as a side effect. A shared register rewritten by a tool
- * that cannot read it is worse than a tool that stops.
- *
- * So the assigner asks this first: an id is assignable only when it is `D-` and digits, and not absurdly long. A
- * register with anything else is refused, with the offenders named, and the land path stops until a person decides
- * what those ids are. The fix is not to renumber them here - that is the owner's call - and not to skip them, which
- * would hand out an id that already exists in spirit.
- */
-export const DECISION_ID_MAX_DIGITS = 6;
-
-/** The ids in `ids` that cannot be compared as numbers, so no next id can be derived from them. */
-export function unassignableDecisionIds(ids) {
-  const bad = [];
-  for (const id of ids) {
-    const text = String(id ?? "");
-    const match = /^D-(\d+)$/.exec(text);
-    if (!match || match[1].replace(/^0+(?=\d)/, "").length > DECISION_ID_MAX_DIGITS) bad.push(text);
-  }
-  return bad;
-}
-
 export function mergeDecisionRegister(entries) {
   const seen = new Set();
   for (const entry of entries) {
