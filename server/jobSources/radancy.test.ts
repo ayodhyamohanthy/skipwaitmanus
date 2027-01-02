@@ -208,6 +208,50 @@ describe("Radancy's second template (Intuit, measured 22 Dec 2026)", () => {
     });
   });
 
+  // JOBS-intuit-path-locale (3 Jan 2027): the board serves the same rows under two spellings of the posting path.
+  // Measured on jobs.intuit.com/search-jobs at 00:13 IST with `/job/...` (577 results, 39 pages, 15 rows) and at
+  // 00:09 IST with `/en/job/...`. Pinned to one spelling, the other read as 577 postings and none of them - which is
+  // exactly the "reports 577, parsed none" failure the sweep refuses to publish. The rows below are copied from that
+  // response; only the locale segment differs between the two pages.
+  it("reads the same postings whichever way the board spells the posting path (live markup, 3 Jan 2027)", () => {
+    const rows = [
+      `<li data-remote="25610" data-count="0" data-intuit-jobid="25610" data-category-id="68355" data-category='Sales' data-orig-location=""> <a href="PREFIXfrisco/account-management-senior-associate-hunter/27595/104729650304" data-job-id="25610" class="sr-item" data-wa-link="" data-object="content" data-action="interacted" data-ui-object="link" data-ui_object_detail="Account Management Senior Associate (Hunter)" data-ui-action="clicked" data-object-detail="job-tile" data-title="Account Management Senior Associate (Hunter)"> <h2>Account Management Senior Associate (Hunter)</h2> <span class="job-location">Frisco, Texas</span> </a> </li>`,
+      `<li data-remote="25446" data-count="0" data-intuit-jobid="25446" data-category-id="68351" data-category='Sales' data-orig-location=""> <a href="PREFIXcharlotte/sr-staff-product-manager-credit-ecosystem/27595/105134583552" data-job-id="25446" class="sr-item" data-wa-link="" data-object="content" data-action="interacted" data-ui-object="link" data-ui_object_detail="Sr Staff Product Manager - Credit Ecosystem" data-ui-action="clicked" data-object-detail="job-tile" data-title="Sr Staff Product Manager - Credit Ecosystem"> <h2>Sr Staff Product Manager - Credit Ecosystem</h2> <span class="job-location">Multiple Locations</span> </a> </li>`,
+    ];
+    const page = (prefix: string) => `<html><body><div id="job-search-form" data-total-results="577" data-total-pages="39">
+      <section id="search-results-list" class="search-results-list-wrapper"><ul class="search-list">
+      ${rows.map(row => row.replace(/PREFIX/g, prefix)).join("\n")}
+      </ul></section></div></body></html>`;
+    const bare = parseRadancySearchPage(page("/job/"), radancyShape(INTUIT));
+    const localised = parseRadancySearchPage(page("/en/job/"), radancyShape(INTUIT));
+    expect(bare.total).toBe(577);
+    expect(bare.totalPages).toBe(39);
+    expect(bare.jobs.map(job => job.externalId)).toEqual(["104729650304", "105134583552"]);
+    // Same postings either way: the spelling of the path changes the path, not the read.
+    expect(localised.jobs.map(job => job.externalId)).toEqual(bare.jobs.map(job => job.externalId));
+    expect(localised.jobs.map(job => [job.title, job.location])).toEqual(bare.jobs.map(job => [job.title, job.location]));
+    // The apply URL is the link the board served, not a path this reader built from one spelling.
+    expect(radancyJobOf(INTUIT, localised.jobs[0])?.applyUrl)
+      .toBe("https://jobs.intuit.com/en/job/frisco/account-management-senior-associate-hunter/27595/104729650304");
+    expect(radancyJobOf(INTUIT, bare.jobs[0])?.applyUrl)
+      .toBe("https://jobs.intuit.com/job/frisco/account-management-senior-associate-hunter/27595/104729650304");
+  });
+
+  // The locale tolerance is only for a locale segment. A link that is not a posting stays out, whichever template
+  // serves it, so a broader path match cannot turn navigation into postings.
+  it("still drops links that are not postings", () => {
+    const html = `<div data-total-results="577" data-total-pages="39">
+      <a href="/search-jobs" class="sr-item"> <h2>Search</h2> </a>
+      <a href="/en/search-jobs" class="sr-item"> <h2>Search, localised</h2> </a>
+      <a href="/category/sales-jobs/27595/68355/1" class="sr-item"> <h2>Sales jobs</h2> </a>
+      <a href="/saved-jobs" class="sr-item"> <h2>Saved jobs</h2> </a>
+      <a href="/en/saved-jobs" class="sr-item"> <h2>Saved jobs, localised</h2> </a>
+      <a href="/job/frisco/account-management-senior-associate-hunter/27595/104729650304" class="sr-item"> <h2>Account Management Senior Associate (Hunter)</h2> <span class="job-location">Frisco, Texas</span> </a>
+    </div>`;
+    expect(parseRadancySearchPage(html, radancyShape(INTUIT)).jobs.map(job => job.externalId)).toEqual(["104729650304"]);
+    expect(parseRadancySearchPage(html, radancyShape(FORD)).jobs).toEqual([]);
+  });
+
   // Live 31 Dec 2026 09:31Z: jobs.intuit.com/search-jobs served 583 postings in this markup, and the sweep's own
   // read published none of them - the row's lastFailure is "invalid_payload - the board reports 585 postings and this
   // read parsed none". The rows below are copied from that response. This test goes through the reader the sweep

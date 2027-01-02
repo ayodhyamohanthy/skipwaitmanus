@@ -66,11 +66,18 @@ export function radancyHost(token: string): string | null {
  *   title   <h2> inside the link;  location  <span class="job-location">Mountain View, California</span> inside the link
  * On Intuit's template `data-job-id` on the row link is a different, legacy id (24581) from the posting id in the path
  * (102181804480), so the id is read from the path's last segment: it is the id the posting URL itself carries.
+ *
+ * JOBS-intuit-path-locale (3 Jan 2027): the same board spells its posting paths both ways. Measured on
+ * jobs.intuit.com/search-jobs: `/job/<city>/<slug>/<employerId>/<jobId>` at 23:02 IST on 22 Dec 2026 and again at
+ * 00:13 IST on 3 Jan 2027 (577 results, 39 pages, 15 rows), and `/en/job/...` for the same rows at 00:09 IST that
+ * morning. Pinned to one spelling, the other spelling read as a full page of rows with no postings in it - 577
+ * reported, 0 read, which the sync rightly refuses to publish. So a posting path is matched with the locale segment
+ * removed as well as as written, and a board that flips between the two cannot empty a page.
  */
 export type RadancyShape = {
   /** The search page's path, without the page parameter. */
   searchPath: string;
-  /** Every posting link starts with this path. */
+  /** A posting link's path with any leading locale segment removed: `/en/job/` and `/job/` are the same posting. */
   jobPathPrefix: string;
   /** The class token on a row's own link; the parser splits one row from the next on it. */
   rowClassToken: string;
@@ -133,6 +140,18 @@ const intAttr = (html: string, name: string): number | null => {
 };
 
 /**
+ * Whether a link is a posting path. The locale segment is optional in this template: Ford serves `/en/job/...` and
+ * Intuit has served both `/job/...` and `/en/job/...` for the same rows within a week (see the note on the shape).
+ * Compared both as written and with a leading two-letter locale removed, so neither spelling empties a page. A path
+ * that is not a posting (`/search-jobs`, `/category/...`, `/saved-jobs`) matches neither and is still dropped.
+ */
+function isJobPath(shape: RadancyShape, path: string): boolean {
+  if (path.startsWith(shape.jobPathPrefix)) return true;
+  const withoutLocale = path.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/i, "");
+  return withoutLocale !== path && withoutLocale.startsWith(shape.jobPathPrefix);
+}
+
+/**
  * One search page: the totals it reports and the postings it lists. A row is read from the job link (id, path, title)
  * and the location list item that follows it; a row without a link or a title is dropped rather than guessed.
  */
@@ -163,7 +182,7 @@ export function parseRadancySearchPage(html: string, shape: RadancyShape = FORD_
       ? cleanText(/<h2[^>]*>([\s\S]{0,400}?)<\/h2>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "")
       : cleanText(/>([\s\S]{0,400}?)<\/a>/i.exec(chunk.slice(0, 1_200))?.[1] ?? "");
     // A title with no letter or digit is a placeholder in the source ("-"), not a posting title: dropped, not guessed.
-    if (!path.startsWith(shape.jobPathPrefix) || path.includes("..") || !externalId || !LETTER_OR_DIGIT.test(title)) continue;
+    if (!isJobPath(shape, path) || path.includes("..") || !externalId || !LETTER_OR_DIGIT.test(title)) continue;
     if (seen.has(externalId)) continue;
     seen.add(externalId);
     const locationMatch = /class="[^"]*job-location[^"]*"[^>]*>([\s\S]{0,300}?)<\/(?:li|span|div)>/i.exec(chunk);
@@ -176,7 +195,7 @@ export function parseRadancySearchPage(html: string, shape: RadancyShape = FORD_
 /** One listing row as a catalog job. The list carries no date and no work mode, so none is invented. */
 export function radancyJobOf(host: string, job: RadancyListJob): NormalizedCatalogJob | null {
   const title = job.title.trim();
-  if (!title || !job.path.startsWith(radancyShape(host).jobPathPrefix)) return null;
+  if (!title || !isJobPath(radancyShape(host), job.path)) return null;
   return {
     externalId: job.externalId,
     title,
