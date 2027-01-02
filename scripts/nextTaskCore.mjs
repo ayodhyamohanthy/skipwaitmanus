@@ -804,14 +804,25 @@ export function classifyPushError(stderr) {
 /** Newest-first CI runs (main, or one pull request's branch) -> green | red | running | running-after-red | unknown. */
 export function ciStateFromRuns(runs) {
   const newest = runs[0];
-  const done = runs.find(r => r.status === "completed" && r.conclusion !== "cancelled" && r.conclusion !== "skipped");
+  const doneIndex = runs.findIndex(r => r.status === "completed" && r.conclusion !== "cancelled" && r.conclusion !== "skipped");
+  const done = doneIndex >= 0 ? runs[doneIndex] : null;
   if (!newest || !done) return { state: "unknown" };
   const red = RED.has(done.conclusion);
-  const running = newest.status !== "completed";
-  const state = running ? (red ? "running-after-red" : "running") : (red ? "red" : "green");
   const at = Date.parse(done.updated_at ?? "");
   // PICKER-gate-red-review-route (D-291): the run id rides along so the picker can read a red run's jobs.
-  return { state, sha: done.head_sha, url: done.html_url, ...(Number.isSafeInteger(done.id) ? { runId: done.id } : {}), ...(Number.isFinite(at) ? { at } : {}) };
+  const base = { sha: done.head_sha, url: done.html_url, ...(Number.isSafeInteger(done.id) ? { runId: done.id } : {}), ...(Number.isFinite(at) ? { at } : {}) };
+  // PICKER-no-verdict (owner, 2 Jan 2027): a run in flight, or a superseded one newer than the last conclusion, means
+  // nothing has concluded about this tip - and nothing concluding is not a failure. Measured on main on 2 Jan 2027:
+  // every push shares one ci-main group, so a newer pending run replaces the older pending one and GitHub records the
+  // replaced one as cancelled. Reading the newest completed run regardless left the picker reporting an old failure as
+  // "main is red right now" while a fresh run was in flight, which held landings for a reason no check showed.
+  if (newest.status !== "completed") {
+    // A rerun of a known-red tip is a real state and stays distinguishable from a tip nobody has judged.
+    if (red && done.head_sha === newest.head_sha) return { state: "running-after-red", ...base };
+    return { state: "running", ...base };
+  }
+  if (doneIndex > 0) return { state: "no_verdict", ...base };
+  return { state: red ? "red" : "green", ...base };
 }
 
 /**
