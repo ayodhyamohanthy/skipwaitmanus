@@ -37,7 +37,15 @@ export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. Kept well
  * above the batch so the demand ranking still has a choice to make (SEO-company-capacity, 1 Jan 2027).
  */
-export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
+export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
+/**
+ * SEO-refresh-capacity-guard (owner, 2 Jan 2027): capacity that is too small does not fail, it lapses quietly - a copy
+ * drops out of the sitemap between two runs and nothing says why. So the window above is deliberately wider than the
+ * validity it has to cover: 1,200 / 180 = 6.7 hours against a 6-hour window, which means a full window is itself the
+ * alarm. At the old 200 the widest cycle the run could observe was 200 / 180 = 1.1 hours, so a guard could never fire
+ * however far behind the queue was; the wider read costs one index scan an hour and no upstream request at all.
+ */
+export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
 /**
  * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): a copy is renewed while it is still current, not after it lapses. The
  * lead is 90 minutes - longer than the hourly interval plus a run's own worst case (180 items x 12 s / 2 concurrent =
@@ -135,6 +143,14 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
         cycleHoursAtThisDepth: Number((candidates.length / COMPANY_SEO_REFRESH_BATCH).toFixed(1)),
       });
     }
+    // SEO-refresh-capacity-guard: a cycle longer than the validity is not a slow run, it is a configuration that cannot
+    // keep the directory current - every copy made before the queue's tail lapses first. The run still does its work; it
+    // reports a job-level failure so the alarm fires instead of the sitemap quietly shrinking again.
+    const cycleHours = candidates.length / COMPANY_SEO_REFRESH_BATCH;
+    const overCapacity = cycleHours > COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS;
+    const capacityError = overCapacity
+      ? new Error(`company SEO refresh queue implies a ${cycleHours.toFixed(1)}h cycle against a ${COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS}h validity: ${candidates.length} due in a ${COMPANY_SEO_REFRESH_CANDIDATES}-row window, batch ${COMPANY_SEO_REFRESH_BATCH}`)
+      : undefined;
     let due: string[];
     if (deps.demandOf && candidates.length > 0) {
       try {
@@ -203,6 +219,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // D-707: informational notes naming the identities behind a bare count - a lapsed publication still expired at the
     // end of the run and any domain that failed this run - bounded to 20 lines of 300 characters. A clean run says nothing.
     const notes: string[] = [];
+    if (overCapacity) notes.push(`capacity: ${candidates.length} due in the window implies a ${cycleHours.toFixed(1)}h cycle against a ${COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS}h validity - copies will lapse before the queue reaches them`);
     // A row that was already lapsed when the run read it is named as expired; one that was still current is named as
     // expiring, so the line says which failure happened rather than leaving it to the reader.
     const lapsedAtRead = new Set(expiring.filter(row => row.expiresAtMs <= nowMs).map(row => row.domain));
@@ -216,7 +233,11 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     }
     for (const { domain, result } of failedDomains) notes.push(`failed: ${domain} (${result})`);
     const boundedNotes = notes.slice(0, 20).map(line => line.slice(0, 300));
-    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }), ...(boundedNotes.length ? { notes: boundedNotes } : {}) };
+    return {
+      processed, failed: overCapacity ? 1 : 0, itemFailures,
+      ...(capacityError !== undefined ? { firstError: capacityError } : firstError === undefined ? {} : { firstError }),
+      ...(boundedNotes.length ? { notes: boundedNotes } : {}),
+    };
   };
 }
 
