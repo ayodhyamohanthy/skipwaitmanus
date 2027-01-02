@@ -1,6 +1,6 @@
 # ADMIN-flow-health-net: the admin flow-health, revenue and funnel reads say plain words, not the browser's raw network error, when the connection drops
 
-**Registration · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zavzvlsy0bshqea28tt1ohcgus0595nptr7i08p27woa4bp1sne1h0fm5v774huahfmt7rnyrpus1w4ilsk45ymq3tq4md3927h3h4vpd8ylarrax4j1sexc99kz654towsefacnexnmrnfrwsuvvc55gkte5nw9xvlkqpzlq5dgil6dl0z388qb8o0qli8kraz0c2f91q5yghrsv4ahab3o09smqji6dvlguzlofbc3x8bjakwebr04xs.md) · `agent/queue/admin-flow-health-net` · no dependencies.
+**Registration · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zy7hrskqttlwft03tyntagjdfqe8tl4peczzwz72r2gpbi3tpwlqiq9e0e9g5gjmfyroep73pnx8eqvxmk3zqcdtpezftd3da0a2u5b3ja2fsifhndkomdov5m47ijjm5goii8t6pr9w5w40z9nffil2mgkf1dqr8v4fjnel7yg669mwi3jmd3q7r4sevhbhj5j92hsgfbhjj5khtlmcetedl2f29ldpznk3c7lq68u54qrm6mkk33fda8.md) · `agent/queue/admin-flow-health-net` · no dependencies.
 
 **Human:** the administrator opens `/admin/flow-health` — the D-018 panel with the D-054 activation funnel and the plan/extra-referral revenue numbers — and the connection drops while its two reads are in flight. The error title reads the browser's own string — "Failed to fetch" on Chrome, "Load failed" on Safari — instead of the plain sentence the other admin layer already uses: "We could not reach skipwait.me. Check your connection and try again."
 
