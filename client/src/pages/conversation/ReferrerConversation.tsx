@@ -271,7 +271,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   const rulesPost = request.rulesPost === true;
   let reason: string;
   if (steppedBack) reason = rulesPost ? "They’ve been told kindly. This request stays with its poster alone, so it is closed and does not open to your colleagues. No fault." : "They’ve been told kindly, and the request is open to your colleagues. No fault.";
-  else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
+  else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays open and costs nothing; if another verified employee there joins, they can see it. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
   // REFER-conversation-decision-deadline (D-038-A): the pending preview now serves decisionDueAt for the
   // viewer's own claim or allocation; the queue's deadline line renders beside the heading below.

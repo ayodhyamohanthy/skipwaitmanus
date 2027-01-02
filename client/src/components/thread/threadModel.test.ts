@@ -40,9 +40,9 @@ describe("seekerWaitingCopy", () => {
 
   it("tells the seeker an anonymous employee passed and what happens next (FIRSTVISIT-inbox-alerts)", () => {
     expect(seekerWaitingCopy({ ...base, referrerId: null, passedAt: new Date(now - 3600_000).toISOString() }, now))
-      .toBe("A verified Acme referrer passed on your request. It stays active for other verified employees at Acme; you can leave it open or withdraw it.");
+      .toBe("A verified Acme referrer passed on your request. It stays open and costs nothing; if another verified employee at Acme joins, they can see it. You can leave it open or withdraw it.");
     expect(seekerWaitingCopy({ ...base, companyDomain: "skipwait.me", companyName: null, companyInitials: null, referrerId: null, passedAt: new Date(now).toISOString() }, now))
-      .toBe("A verified referrer passed on your request. It stays active for other verified employees; you can leave it open or withdraw it.");
+      .toBe("A verified referrer passed on your request. It stays open and costs nothing; if another verified employee joins, they can see it. You can leave it open or withdraw it.");
   });
 });
 

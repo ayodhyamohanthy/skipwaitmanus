@@ -87,6 +87,10 @@ export function referrerRequestEmailMessage(input: { origin: string; role: strin
       "",
       "Open your referrer page to accept or pass:",
       referrerRequestEmailLink(input.origin, arrival),
+      "",
+      // SHARE-note (owner, 3 Jan 2027): the ask landing is the one moment sharing pays the referrer, so the
+      // email points at the post on their page. The page is the tool; this is the prompt.
+      "If you are happy to take more requests, your referrer page has a post you can paste on LinkedIn, X or WhatsApp.",
     ].join("\n"),
   });
 }

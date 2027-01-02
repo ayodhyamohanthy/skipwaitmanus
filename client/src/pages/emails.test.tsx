@@ -79,7 +79,7 @@ describe("Public Emails template gallery", () => {
     const passed = screen.getByRole("article", { name: "Referral passed" });
     expect(screen.queryByRole("article", { name: "Work-email code" })).toBeNull();
     expect(passed.textContent).toContain("skipwait.me <noreply@skipwait.me>");
-    expect(passed.textContent).toMatch(/request stays active for other employees/i);
+    expect(passed.textContent).toMatch(/request stays open and costs nothing/i);
     expect(within(passed).getByText("Find another referrer")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "New message" }));

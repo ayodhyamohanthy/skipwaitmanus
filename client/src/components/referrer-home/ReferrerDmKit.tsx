@@ -24,6 +24,7 @@ const COPY_NOUN: Record<DmKitSnippet["id"], string> = {
   dm_reply: "DM auto-reply",
   bio_line: "bio",
   signature_status: "signature",
+  share_post: "post",
 };
 const copyFailedText = (id: DmKitSnippet["id"]) => `Couldn’t copy the ${COPY_NOUN[id]}. Select the text above and copy it.`;
 const copiedText = (id: DmKitSnippet["id"]) => `Copied the ${COPY_NOUN[id]}.`;

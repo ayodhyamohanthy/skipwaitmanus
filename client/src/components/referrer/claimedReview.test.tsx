@@ -224,7 +224,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   it("records a private pass on goal controls without a second black action", () => {
     render(<DecisionRecorded decision="passed" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
     expect(screen.getByText("You passed privately.")).toBeTruthy();
-    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their request stays open and costs nothing; if another verified employee there joins, they can see it.")).toBeTruthy();
     expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
