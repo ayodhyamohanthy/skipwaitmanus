@@ -108,7 +108,8 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     const text = kit();
     expect(FREE_ALLOWANCE_LINE).toContain("no card");
     expect(text).toContain(FREE_ALLOWANCE_LINE);
-    expect(text).toContain(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
+    // FIRST-REQUEST-FREE: the chip ends with a full stop now, so the join is a space rather than a semicolon.
+    expect(text).toContain(`${FREE_ASKS_CHIP} Extra referral requests use your balance.`);
     expect(text).toContain(SHORT);
     expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
     expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");

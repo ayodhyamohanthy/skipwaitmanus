@@ -69,7 +69,7 @@ const JOB_REFERRAL_PLATFORMS: Guide = {
         "Is the first referral request private? You may be employed and searching quietly. On skipwait.me your name stays hidden until a referrer accepts.",
         "Can anyone buy a referral? Paid yes-answers are worth little. On skipwait.me referrers are never paid, and a verified employee can always pass.",
         "What happens if nobody picks it up? You should not pay for silence. On skipwait.me a referral is used only when a verified employee can see your request, and a request nobody has picked up can be withdrawn.",
-        `What does it cost? Know before you send. On skipwait.me the cost is shown before you send. First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. See the pricing page.`,
+        `What does it cost? Know before you send. On skipwait.me, your first referral request is free, no card, and a verified card starts the monthly allowance. The cost of a request is shown before you send. See the pricing page.`,
       ],
     },
     {

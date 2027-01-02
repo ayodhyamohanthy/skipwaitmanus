@@ -246,7 +246,7 @@ If an onboarded referrer turns out to sell referrals: suspend them at https://sk
 | Help | https://skipwait.me/help | Find an answer, or contact support at https://skipwait.me/support. Leaving the company: pass on your open referral requests, then contact support. |
 
 Known gaps (not fixed by this kit; tell an agent):
-- **Money wording.** Use the current shared sentences (`shared/moneyCopy.ts`, D-173, D-180, D-219): "First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Referrers are never paid and never ask you for money." Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Never call the buyer unit anything but a referral, never promise a refund for a passed request, and never call referral requests simply "free". Legal pages are owner-controlled text.
+- **Money wording.** Use the current shared sentences (`shared/moneyCopy.ts`, D-173, D-180, D-219): "First referral request free, no card. Extra referral requests use your balance. Referrers are never paid and never ask you for money." Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Never call the buyer unit anything but a referral, never promise a refund for a passed request, and never call referral requests simply "free". Legal pages are owner-controlled text.
 - **Referral-link requests are invisible to admin.** No admin view counts referral requests sent through referral links, so the move-2 link numbers are self-reported for now.
 
 ## 8. Reviews
