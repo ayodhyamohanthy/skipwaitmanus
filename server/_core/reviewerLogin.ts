@@ -3,6 +3,7 @@ import type { Express, Request, Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { COOKIE_NAME } from "@shared/const";
 import { employerAccounts, profiles, users } from "../../drizzle/schema";
+import { ensureQaEmployerFixtureGrant, QA_FIXTURE_COMPANY_NAME } from "../employerQaFixture";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
@@ -78,7 +79,13 @@ async function provision(role: ReviewerRole, email: string): Promise<Provisioned
   else if (role === "employer") {
     await handle.insert(profiles).values({ userId: account.id, accountType: "employer", isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "employer", isOnboarded: true } });
     const existing = (await handle.select({ id: employerAccounts.id }).from(employerAccounts).where(eq(employerAccounts.userId, account.id)).limit(1))[0];
-    if (!existing) await handle.insert(employerAccounts).values({ userId: account.id, companyName: "Demo Employer (review account)", billingEmail: email, approvalStatus: "approved", approvedAt: new Date() });
+    if (!existing) await handle.insert(employerAccounts).values({ userId: account.id, companyName: QA_FIXTURE_COMPANY_NAME, billingEmail: email, approvalStatus: "approved", approvedAt: new Date() });
+    // QA-FIXTURE-employer-claimed-item (2 Jan 2027): the reviewer employer holds one marked starter pack so a
+    // served-bytes check can claim a talent item. Idempotent, refuses any account that is not this reviewer
+    // employer, and never blocks the sign-in: a fixture that cannot be granted is a QA problem, not a door.
+    await ensureQaEmployerFixtureGrant(handle, { userId: account.id, email }).catch(error => {
+      console.warn("[ReviewerLogin] QA employer fixture grant skipped", error instanceof Error ? error.message : "unknown");
+    });
   } else if (role === "seeker") {
     await handle.insert(profiles).values({ userId: account.id, accountType: "job_seeker", isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "job_seeker", isOnboarded: true } });
   } else if (role === "admin") {
