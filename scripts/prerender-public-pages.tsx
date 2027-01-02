@@ -44,6 +44,7 @@ import { ES_GUIDES } from "../client/src/content/guidesEs";
 import { PT_BR_GUIDES } from "../client/src/content/guidesPtBr";
 import { GlobalLandingTrust } from "../client/src/pages/goal/home/GlobalLandingTrust";
 import { LandingHeader, LandingHero } from "../client/src/pages/goal/home/GlobalLandingHero";
+import { LandingAfterAsk } from "../client/src/pages/goal/home/LandingAfterAsk";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } from "./prerenderSeo";
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
@@ -236,6 +237,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // PERF-hero-static-island: the header and the hero live in the island (landingIsland), not in #root.
   // What stays here is everything below them, which React still renders and may replace freely.
   const story = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingTrust /></LandingContentProvider>);
+  const afterAsk = renderToStaticMarkup(<LandingContentProvider value={content}><LandingAfterAsk /></LandingContentProvider>);
   const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><LandingFaq /></LandingContentProvider>);
   const footerCols = content.footerCols.map(col =>
     `<nav aria-label="${escapeHtml(col.title)}"><h3 class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(col.title)}</h3><ul class="mt-4 space-y-2.5">${col.links.map(([href, label]) => `<li><a href="${href}" class="text-g-small opacity-70 hover:opacity-100">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>`
@@ -267,7 +269,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // inherit the document's language: on /es and /pt-br that made a screen reader read ~45 English link
   // labels with Spanish phonetics. lang="en" on the block is the own-language rule, not a missing translation.
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only" lang="en"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only" lang="en">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
+  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}${afterAsk}</main>${faqSection}${footer}${crawlerLinks}</div>`;
   if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
   // 23 Dec 2026): the two halves are mutually exclusive by width (the desktop one is inside `hidden gdesk:block`,
@@ -370,7 +372,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/plans",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="plans"><h1>Plans and credits.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. More credits are sold on the credits page, and a credit you buy never expires. ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/premium">Buy credits</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`
-        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}; no carry-forward, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
+        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>Your first referral request is free, no card${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? `, then ${FREE_PLAN.creditsPerMonth} a month with a verified card and no carry-forward` : ""}; up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
     },
     {
       route: "/referrer",

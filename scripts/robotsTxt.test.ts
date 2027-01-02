@@ -121,4 +121,15 @@ describe("robots.txt welcomes search and AI crawlers", () => {
       expect(crawlerMayRead(path), path).toBe(false);
     }
   });
+
+  // AGENT-READ-card (D-443, D-153, D-557): the opt-in public giving card's three public reads are open to agents
+  // while the private /me and /request reads and every other /api path stay closed.
+  it("opens the public giving-card reads while keeping /me, /request and other /api paths closed", () => {
+    for (const path of ["/api/giving-card/link/abc", "/api/giving-card/vanity/acme/alias", "/api/giving-card/profile/asha-r"]) {
+      expect(crawlerMayRead(path), path).toBe(true);
+    }
+    for (const path of ["/api/giving-card/me", "/api/giving-card/request/1", "/api/giving-card/link", "/api/giving-card/vanity", "/api/giving-card/profile", "/api/agent/v1/giving-card"]) {
+      expect(crawlerMayRead(path), path).toBe(false);
+    }
+  });
 });

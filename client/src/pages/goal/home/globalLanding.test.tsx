@@ -91,6 +91,39 @@ describe("global landing hero", () => {
     expect(GLOBAL_LANDING.createAccountNote).toMatch(/sign in to send/i);
   });
 
+  // LANDING-after-you-ask (owner, 2 Jan 2027): three reviews asked how a referrer is verified, how long it takes and
+  // what happens after a request is sent. The section answers all three on the page, in the served HTML too.
+  it("answers what happens after you ask, how a referrer is verified and how long it takes", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const section = container.querySelector('[data-testid="landing-what-happens"]');
+    expect(section?.querySelector("h2")?.textContent).toBe(GLOBAL_LANDING.afterH2);
+    expect(section?.querySelectorAll("li")).toHaveLength(GLOBAL_LANDING.afterSteps.length);
+    for (const step of GLOBAL_LANDING.afterSteps) expect(section?.textContent).toContain(step);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterWaiting);
+    // Owner, 2 Jan 2027: the section says what a visitor can see before an account exists, not only the landing's
+    // own "Explore before signing in".
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterBrowse);
+    for (const fact of [GLOBAL_LANDING.afterVerify, GLOBAL_LANDING.afterTiming, GLOBAL_LANDING.afterWhere, GLOBAL_LANDING.afterCost]) {
+      expect(section?.textContent).toContain(fact);
+    }
+    // The privacy page is linked, never restated.
+    expect(section?.querySelector('a[href="/privacy"]')).not.toBeNull();
+    expect(section?.querySelector('a[href="/pricing"]')).not.toBeNull();
+    // The two claims the reviews got wrong are named, not implied.
+    expect(GLOBAL_LANDING.afterTiming).toMatch(/no matching queue/i);
+    expect(GLOBAL_LANDING.afterVerify).toMatch(/not a job title, a team or seniority/i);
+    // Nothing promises a reply time or an outcome.
+    expect(`${GLOBAL_LANDING.afterTiming} ${GLOBAL_LANDING.afterWhere}`).not.toMatch(/\b(usually|typically|within \d+ (hours|days))\b/i);
+  });
+
+  it("serves the after-you-ask section in the initial HTML, not only after the bundle runs", () => {
+    const doc = servedLanding();
+    const section = doc.querySelector('[data-testid="landing-what-happens"]');
+    expect(section?.querySelector("h2")?.textContent).toBe(GLOBAL_LANDING.afterH2);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterWaiting);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterVerify);
+  });
+
   it("serves the lead and the account note in the initial HTML, not only after the bundle runs", () => {
     const doc = servedLanding();
     expect(doc.querySelector('[data-testid="landing-bar-lead"]')?.textContent).toBe(GLOBAL_LANDING.barLead);

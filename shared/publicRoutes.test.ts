@@ -3,13 +3,15 @@ import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { PUBLIC_ROUTES } from "./publicRoutes";
 
 /** A route description that states the monthly free allowance ("3 free a month", "3 free referrals a month" or "free referral requests"). */
-const FREE_ALLOWANCE_DESCRIPTION = /(?:3 free (?:referrals )?a month|free referral (?:request|referral)s?)/i;
+const FREE_ALLOWANCE_DESCRIPTION = /(?:3 free (?:referrals )?a month|free referral (?:request|referral)s?|first referral request)/i;
 
-// MONEY-free-card-claims (D-150000, D-219 (3), D-079, D-1259): production unlocks the free allowance only after a
-// verified card, so no route's search description may state the allowance without that condition while the
-// production mirror requires it.
-describe("public route descriptions state the verified-card free allowance (D-150000)", () => {
-  it("carries the condition in every description that states the free allowance while the mirror is on", () => {
+// FIRST-REQUEST-FREE (2 Jan 2027, owner): the free thing is the first referral request and it needs no card, so the rule
+// this suite enforces is inverted from D-150000's: every route description that states the free offer must say the first
+// request is free with no card, and none may state the old carded allowance. The old rule required the card clause; it is
+// rewritten rather than deleted, because the invariant it protects - a description never states the offer without the
+// condition attached to it - is still the right one.
+describe("public route descriptions state the free first request with no card", () => {
+  it("states the free first request in every description that mentions the free offer", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     const freeDescriptions = PUBLIC_ROUTES.filter(entry => FREE_ALLOWANCE_DESCRIPTION.test(entry.description));
     expect(freeDescriptions.map(entry => entry.route)).toEqual(
@@ -24,8 +26,9 @@ describe("public route descriptions state the verified-card free allowance (D-15
       ]),
     );
     for (const entry of freeDescriptions) {
-      expect(entry.description, entry.route).toMatch(/with a verified card/);
-      expect(entry.description, entry.route).not.toMatch(/no card needed/i);
+      expect(entry.description, entry.route).toMatch(/first referral request/i);
+      expect(entry.description, entry.route).toMatch(/no card/i);
+      expect(entry.description, entry.route).not.toMatch(/verified card/i);
     }
   });
 
@@ -34,8 +37,8 @@ describe("public route descriptions state the verified-card free allowance (D-15
   it("states the monthly count and the verified-card condition on the message-template route while the mirror is on", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     const description = PUBLIC_ROUTES.find(entry => entry.route === "/referral-request-message-template")?.description ?? "";
-    expect(description).toContain("3 free referrals a month");
-    expect(description).toContain("with a verified card");
+    expect(description).toContain("first referral request");
+    expect(description).toContain("no card");
     expect(description).not.toMatch(/Free referral requests/i);
   });
 });
