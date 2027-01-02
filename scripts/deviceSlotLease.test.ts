@@ -66,7 +66,12 @@ describe("the real-device workflows share one BrowserStack slot (BUG-8179 contra
       expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toContain(acquire);
       expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toContain(`id: slot`);
       expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toMatch(/contents: write/);
-      expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toContain("outputs:\n      acquired: ${{ steps.slot.outputs.acquired }}");
+      // The job's gate: the acquire step for the journey lanes, the deciding step for the matrix. MATRIX-DROP (3 Jan
+      // 2027) moved it there because that step is what turns a moved build into a skip; an acquired lease must not reach
+      // a device when the build it would measure is already gone.
+      const outputStep = workflow.name === "device-matrix.yml" ? "decide" : "slot";
+      expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toContain("outputs:\n      acquired: ${{ steps." + outputStep + ".outputs.acquired }}");
+      expect(acquireJob, `${workflow.name} ${ACQUIRE_JOB}`).toContain(`id: ${outputStep}`);
 
       // The job that opens provider sessions waits for that acquire job and is gated on the slot being held.
       expect(provider, `${workflow.name} ${providerJob}`).toContain('needs.device-slot-lease.outputs.acquired == \'true\'');
