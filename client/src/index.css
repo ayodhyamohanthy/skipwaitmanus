@@ -265,6 +265,11 @@ input, textarea { caret-color: var(--g-ink); }
 
 /* The bar: one field, one primary action, one quiet line under it. */
 .sw-landing .sw-bar { max-width: 560px; margin-top: 30px; }
+/* LANDING-explain-above-field (owner, 2 Jan 2027): what the product does, above the field; and the account
+   door's one sentence under its row, which names the step the account is for. The note spans the bar so the
+   field's own error and hint lines keep the whole row. */
+.sw-landing .sw-bar-lead { margin: 0 0 10px; font-size: 16px; line-height: 23px; font-weight: 600; letter-spacing: -.01em; color: var(--sw-ink); text-wrap: pretty; }
+.sw-landing .sw-account-note { margin: 2px 0 0; max-width: 560px; font-size: 13px; line-height: 19px; color: var(--sw-muted); text-wrap: pretty; }
 .sw-landing .sw-bar .sw-search-form { margin: 0; max-width: none; }
 .sw-landing .sw-bar .sw-search-bar { gap: 4px; padding: 5px 5px 5px 16px; transition: border-color 150ms ease; }
 .sw-landing .sw-bar .sw-search-bar[data-drop] { border-color: var(--sw-ink); }
@@ -374,6 +379,8 @@ input, textarea { caret-color: var(--g-ink); }
   .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100vh - 416px - var(--sw-consent-height, 0px)))); width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
+  .sw-landing .sw-bar-lead { font-size: 15px; line-height: 21px; margin-bottom: 8px; }
+  .sw-landing .sw-account-note { font-size: 12.5px; line-height: 18px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
   /* A phone: the commit is the arrow; its words stay as its name. */
   .sw-landing .sw-bar .sw-primary, .sw-landing .sw-bar[data-mode="search"] .sw-primary { width: 44px; min-width: 44px; padding: 0; }

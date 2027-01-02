@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/LANDING-explain-above-field.md",
+  "syncedTo": "D-1190",
+  "status": "in-review",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "LANDING-explain-above-field",
+  "title": "The landing explains itself above the field and says which step needs an account",
+  "lane": "landing-explain-above-field",
+  "branch": "agent/instinct/landing-explain-above-field",
+  "owns": [
+    "shared/landingContent.ts",
+    "shared/landingContentEs.ts",
+    "shared/landingContentPtBr.ts",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "client/src/pages/goal/home/LandingBar.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "client/src/index.css",
+    "docs/plans/LANDING-explain-above-field.md"
+  ],
+  "note": "Owner review of the public landing, 2 Jan 2027 10:00 IST (phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): 'I had to read below the search box to understand what skipwait actually does. Try putting \"Find a job and ask a verified employee for a referral\" above the field. Beside \"Create a free account,\" explain which step needs an account and what I'll see after signing up.' Two strings: GLOBAL_LANDING.barLead as the first element of the search block (owner's words verbatim, above the input), and GLOBAL_LANDING.createAccountNote on the line under the door row, naming the send step and what follows it. es and pt-BR twins in the same commit; two CSS rules; pinned red-first in globalLanding.test.tsx, the three landingContent tests and home.snapshotParity.test.tsx. No heading, field label, placeholder, button, route, server, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+}
