@@ -52,4 +52,4 @@ The full evidence is in the decision, recorded on origin/main `933b9e8730` (2 Ja
 
 ## Status
 
-- ADMIN-revenue-employer: registered by CEO review (D-085, D-515 stand-in, the money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check) on `docs/ceo-review-admin-revenue-employer-20270102`. `todo`, no claim or build yet.
+- ADMIN-revenue-employer: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ca55 — 2027-01-02 — branch agent/queue/admin-revenue-employer. Registered by CEO review (D-085, D-515 stand-in, the money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check) in decision D-202701021300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.
