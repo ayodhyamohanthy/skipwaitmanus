@@ -21,6 +21,7 @@ const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInv
 const ReconfirmRequest = lazy(() => import("@/components/requests/ReconfirmRequest").then(module => ({ default: module.ReconfirmRequest })));
 const InterestedInYou = lazy(() => import("@/components/requests/InterestedInYou").then(module => ({ default: module.InterestedInYou })));
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL } from "./goal/useConsentBand";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalListSection } from "@/components/goal/GoalListRow";
 import { GoalNum } from "@/components/goal/GoalNum";
@@ -298,13 +299,18 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
 
   if (!isSignedIn) {
     return shell(
-      <div data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] max-gdesk:[@media(max-height:640px)]:[&>header]:pt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
-        <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
+        <section
+          aria-labelledby="requests-sign-in"
+          className={`mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4 ${CONSENT_BAND_RESERVE}
+            max-gdesk:[@media(max-height:640px)]:mt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]
+            max-gdesk:[@media(max-height:640px)]:pt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]`}
+        >
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
           <h2 id="requests-sign-in" className="mt-3 text-g-heading text-g-ink">See the real status.</h2>
           <p className="mt-1 text-g-meta text-g-ink-2">Return to your private referral updates. We show routing, claim, and real decisions only.</p>
-          <GoalButton variant="primary" className="mt-4" onClick={() => openSignIn()}>Secure sign in</GoalButton>
+          <GoalButton variant="primary" className={`mt-4 ${CONSENT_BAND_SCROLL}`} onClick={() => openSignIn()}>Secure sign in</GoalButton>
         </section>
       </div>,
     );

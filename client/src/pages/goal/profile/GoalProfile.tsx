@@ -12,6 +12,7 @@ import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, TextField, discoverability, requestJson, type ProfileRole } from "./profileParts";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL } from "../useConsentBand";
 
 type Profile = { headline: string | null; company: string | null; workEmailDomain: string | null; workEmailVerifiedAt: string | null; handle: string | null; profileVisibility: string };
 type ProfilePayload = { displayName?: string; profile?: Profile | null; error?: string };
@@ -19,6 +20,8 @@ type ProfilePayload = { displayName?: string; profile?: Profile | null; error?: 
 const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const LINE = "Share the minimum a referrer needs for a useful introduction. You decide what opens, and when.";
+const SIGN_IN_SPACING = `max-gdesk:[@media(max-height:640px)]:pt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]
+  max-gdesk:[@media(max-height:640px)]:[&>header>p]:mt-[max(0.25rem,calc(0.75rem-var(--sw-consent-height,0px)))]`;
 export const GOAL_PAGE = { goalLine: GOAL_LINE } as const;
 
 function PrivacyRow({ title, hint }: { title: string; hint: string }) {
@@ -109,7 +112,7 @@ export default function GoalProfile() {
   };
 
   const shell = (children: React.ReactNode, screen = "profile") => (
-    <div data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="profile" className={`g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 ${isSignedIn ? "" : SIGN_IN_SPACING}`}>
       <GoalHeader line={LINE} />
       {children}
     </div>
@@ -117,9 +120,13 @@ export default function GoalProfile() {
 
   if (!isSignedIn) {
     return shell(
-      <div className="mt-6 max-w-[620px]">
+      <div className={`mt-6 max-w-[620px] ${CONSENT_BAND_RESERVE}
+        max-gdesk:[@media(max-height:640px)]:mt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]
+        max-gdesk:[@media(max-height:640px)]:[&>section]:pt-[max(0.5rem,calc(1rem-var(--sw-consent-height,0px)))]`}>
         <GoalNextStep reason="Sign in to control what you share on your profile.">
-          <div className="mt-4"><SignInButton><GoalButton variant="primary" touch="large">Sign in</GoalButton></SignInButton></div>
+          <div className="mt-4 max-gdesk:[@media(max-height:640px)]:mt-[max(0.5rem,calc(1rem-var(--sw-consent-height,0px)))]">
+            <SignInButton><GoalButton variant="primary" touch="large" className={CONSENT_BAND_SCROLL}>Sign in</GoalButton></SignInButton>
+          </div>
         </GoalNextStep>
         {/* D-716: a referrer arriving from /verify, /referrer-home or /referrer-setup gets the work-email-only sign-in too. */}
         <div className="mt-4 flex flex-wrap items-center gap-3">
