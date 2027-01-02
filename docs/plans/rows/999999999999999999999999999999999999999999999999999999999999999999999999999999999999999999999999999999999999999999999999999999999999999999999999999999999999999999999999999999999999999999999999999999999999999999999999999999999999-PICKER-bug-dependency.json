@@ -1,0 +1,23 @@
+{
+  "id": "PICKER-bug-dependency",
+  "title": "A row cannot depend on a bug-issue row (BUG-<issue>): validateAssignments refuses any dependsOn id that is not a row file, so D-509's 'a dependency of a P1 row is P1' never reaches the bug fix a P1 row waits on - on 2 Jan 2027 QA-live-chat-money-guard (P1) and AUDIT-chat-money-guard (P1) waited on green, clean, free bug PR #7910 while BUG-7875 ranked P2 behind 42 P1 rows and was never handed out; accept BUG-<n> in dependsOn, count it met when fixed or gone, and let priority inheritance follow",
+  "row": "PICKER-priority",
+  "packet": "docs/plans/PICKER-bug-dependency.md",
+  "tier": 2,
+  "lane": "picker-bug-dependency",
+  "branch": "agent/queue/picker-bug-dependency",
+  "status": "todo",
+  "syncedTo": "D-3305000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002",
+  "dependsOn": [],
+  "epic": "PICKER-priority",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskPriority.mjs",
+    "scripts/nextTask.test.ts",
+    "scripts/nextTaskPriority.test.ts",
+    "docs/plans/PICKER-priority.md",
+    "docs/plans/PICKER-bug-dependency.md",
+    "docs/plans/rows/999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-PICKER-bug-dependency.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in), 2 Jan 2027, origin/main c729da08ff. Evidence in the packet: the validator refuses bug-row edges (scripts/nextTaskCore.mjs:1253-1255), docs/plans/PICKER-priority.md:55 records that bug rows stay P2, and the QA-live-chat-money-guard chain waited about 19 hours on a green, clean, unclaimed fix PR (#7910, merged 2027-01-02T05:20Z) and cost two blocked reports and an unblock ruling (PR #8131); a per-case ruling naming BUG-7875 for a 14-day P1 (PR #8173) was closed unmerged. The same PR gives the BUG-<issue> edge to any open row still waiting on a bug row that is not done."
+}
