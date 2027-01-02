@@ -53,7 +53,9 @@ export function activeExploreFilterCount(filters: ExploreJobFilters): number {
  * in the one URL shape /jobs already parses. No new endpoint, no new request.
  */
 export function exploreJobsHref(query: string, location: string, filters: ExploreJobFilters): string {
+  // `parse` returns the parsed query itself, not a { data } envelope - that envelope belongs to `safeParse`. Reading
+  // `.data` off it yielded undefined and every URL this function built came out as a bare "/jobs".
   const parsed = jobsResultsQuerySchema.parse({ q: query, loc: location, ...filters });
-  const { offset: _offset, ...rest } = parsed.data;
+  const { offset: _offset, ...rest } = parsed;
   return `/jobs${buildJobsResultsSearch(rest as JobsResultsFilters)}`;
 }
