@@ -6,7 +6,7 @@
 
 ## Evidence
 
-The full evidence is in the decision, recorded on origin/main `b7abb83a20` (2 Jan 2027):
+The full evidence is in the decision, recorded on origin/main `933b9e8730` (2 Jan 2027):
 
 - **The employer slice is live money.** `POST /api/employer/unlock-credits/purchase` (`server/employerRoutes.ts:163`, mounted at `server/_core/index.ts:641`) opens a Razorpay order for `UNLOCK_CREDIT_PACKS` (`server/db.ts:8537-8541`: starter 2900 paise, growth 12900, scale 39900); live probe on 2 Jan 2027: HTTP 401 `{"error":"Sign in to use the employer tools"}`. `fulfillUnlockCreditPurchase` (`server/db.ts:9077-9115`) sets the `employerPaymentFulfillments` row `credited` with `creditedAt` and keeps `amount`/`currency` (`drizzle/schema.ts:2296-2318`); `applyEmployerUnlockRefund` (`server/db.ts:9130-9141`) adds to `refundedAmount`/`refundedCredits` and records `employerPaymentRefunds` rows.
 - **The revenue summary reads only legacy packs and banded intents.** `getRevenueSummary` (`server/db.ts:7664-7682`) sums `paymentFulfillments` (credited/refunded, `:7669-7671`) and `bandedCheckoutIntents` (fulfilled, `:7677`); it reads no `employerPaymentFulfillments` or `employerPaymentRefunds` row and returns `byProvider`, `totalsByCurrency`, `refundedTotalByCurrency`, `banded`, `recordedAt`.
@@ -14,7 +14,7 @@ The full evidence is in the decision, recorded on origin/main `b7abb83a20` (2 Ja
 - **The D-018 panel shows only those fields.** `GoalAdminFlowHealth.tsx:240-297`: the panel renders banded blocks and legacy credit-pack blocks; its content shows only when `hasBanded || revenue.totalsByCurrency.length > 0 || revenue.byProvider.length > 0` (`:241`), otherwise `No revenue recorded yet` (`:287`). The subtitle (`:240`) and refunds note (`:290`) name only banded and legacy payments.
 - **The client schema omits the block.** `adminApi.ts:58-63` (`bandedRevenueSchema`); `adminOpsApi.ts:158-166` (`EMPTY_BANDED_REVENUE`, `revenueSummarySchema`, `RevenueSummary`); `loadFlowHealth` (`:172-189`).
 - **Tests pin the current shape.** `server/adminRevenueBanded.test.ts:111` pins the summary's exact keys; `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx:112-130,183,515,647,699-719` pins the panel's sections and its empty state.
-- Not covered (2 Jan 2027, origin/main `b7abb83a20`; `docs/plans/rows/`, `docs/decisions/` and every open pull request's files checked): `ADMIN-revenue-banded` (D-604) added only the banded block; `ADMIN-revenue-legacy-site` (D-1550) fixed only the legacy billing-site filter; `MONEY-check-employer-unlock-payments` (D-64300000000, done) and `MONEY-check-employer-credit-spend` (D-9000000000000001, done) added daily-money-check findings only; no row, packet, decision or open pull request names `employerPaymentFulfillments` in the admin revenue summary or panel.
+- Not covered (2 Jan 2027, origin/main `933b9e8730`; `docs/plans/rows/`, `docs/decisions/` and every open pull request's files checked): `ADMIN-revenue-banded` (D-604) added only the banded block; `ADMIN-revenue-legacy-site` (D-1550) fixed only the legacy billing-site filter; `MONEY-check-employer-unlock-payments` (D-64300000000, done) and `MONEY-check-employer-credit-spend` (D-9000000000000001, done) added daily-money-check findings only; no row, packet, decision or open pull request names `employerPaymentFulfillments` in the admin revenue summary or panel.
 
 ## What to do (`owns`)
 
