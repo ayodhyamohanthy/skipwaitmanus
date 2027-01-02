@@ -389,6 +389,17 @@ input, textarea { caret-color: var(--g-ink); }
      841 in an 844 fold, where it sat at 813 before the line and would sit at 859 without this. */
   .sw-landing .sw-hero { padding-top: 0; }
   .sw-landing .sw-hero-grid { gap: 6px; }
+  /* LANDING-explain-above-field (2 Jan 2027): on a short phone the globe cannot carry its six cards. Measured with
+     the served stylesheet at 360x640 and 375x667, the cards near the top of the 680x660 viewBox are cropped by the
+     stage (MongoDB and OpenAI disappear) and the rest draw at about 6px of type, so the composition stops reading
+     as companies; at 390x844 the same six sit cleanly. The trigger is the globe's own budget rather than a width:
+     when the height leaves it small, the globe is dropped and the headline takes its size and the space back. The
+     company names in the story band below still carry "real companies", and the first screen keeps the field and
+     both doors with about 100px of slack. */
+  @media (max-height: 820px) {
+    .sw-landing .sw-hero-grid .sw-globe-stage { display: none; }
+    .sw-landing .sw-heading { font-size: clamp(32px, 10.26vw, 54px); line-height: 1.125; }
+  }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
   /* A phone: the commit is the arrow; its words stay as its name. */
   .sw-landing .sw-bar .sw-primary, .sw-landing .sw-bar[data-mode="search"] .sw-primary { width: 44px; min-width: 44px; padding: 0; }

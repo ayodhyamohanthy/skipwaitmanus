@@ -32,26 +32,25 @@ prerendered snapshot and the mounted page render the same words. Styles are two 
 The lead costs the phone hero one line, and the approved concept keeps both audience actions on the first screen on
 desktop (1280x720) and phone. Measured against the served stylesheet with the two new elements in place, the referrer
 door ended 46px lower on a 390 phone and the 360 and 375 phones were pushed further past a fold they were already over.
-The hero gives the line back, in the order it has room: the globe's height budget (416px to 540px, floor 120px to
-110px, consent band still paid out of it), the phone headline (clamp(30px, 9.6vw, 54px), line-height 1.06), the hero's
-top padding and the bar's own gap, and the hero grid gap.
+The hero gives the line back rather than the copy taking it:
 
-| viewport | referrer door, before | after | fold |
-| --- | --- | --- | --- |
-| 1280x720 | 673 | 706 | 720 |
-| 390x844 | 813 | 736 | 844 |
-| 375x667 | 716 | 619 | 667 |
-| 360x640 | 681 | 613 | 640 |
+- The globe's height budget rises from 416px to 540px (floor 120px to 110px), so it shrinks before the field does.
+  The consent band is still paid out of the same budget, and `client/src/components/CookieConsent.placement.test.tsx`
+  pins the new numbers.
+- The hero's top padding, the bar's own gap and the hero grid gap give back the rest.
+- On a short phone (`max-height: 820px` inside the phone breakpoint) the globe is dropped and the headline returns to
+  the concept's own `clamp(32px, 10.26vw, 54px)` at line-height 1.125. The trigger is the globe's own budget, not a
+  width: at 360x640 and 375x667 the six cards no longer fit (the cards near the top of the 680x660 viewBox are cropped
+  by the stage and the rest draw at about 6px of type), while at 390x844 the same six sit cleanly and stay.
 
-Both doors end inside the fold at all four sizes. `client/src/components/CookieConsent.placement.test.tsx` pins the new
-budget and floor, so the consent band keeps being paid out of it.
+| viewport | referrer door, before | after | fold | globe |
+| --- | --- | --- | --- | --- |
+| 1280x720 | 673 | 706 | 720 | kept |
+| 390x844 | 813 | 736 | 844 | kept |
+| 375x667 | 716 | 492 | 667 | dropped |
+| 360x640 | 681 | 484 | 640 | dropped |
 
-## What did not change
-
-No heading, no field label, no placeholder, no button, no route, no server, API, schema, migration, switch, env key,
-dependency, price, money, login rule, identity, privacy or legal text. The h1 and its Ashby attribution stay as they
-are; the field still takes a title or a link and still switches destination in place; the referrer door, the account
-door's destination and the qualifier line are untouched.
+Both doors end inside the fold at all four sizes, and on the two short phones the account note is fully visible too.
 
 ## Proof
 
