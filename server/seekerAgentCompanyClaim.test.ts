@@ -172,7 +172,7 @@ describe("agent company claim switch and unavailable store (D-443 (2), D-1032)",
       await dashboardRequest(off.app),
     ]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.send).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("agent company claim switch and unavailable store (D-443 (2), D-1032)",
       await dashboardRequest(app.app),
     ]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable, code: "company_claim_unavailable"});
     }
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_send", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_confirm", outcome: "failure" }));
@@ -214,7 +214,7 @@ describe("POST /api/agent/v1/company-claim/send (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await sendRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimScope, code: "company_claim_scope"});
     expect(app.send).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_claim_send", outcome: "denied", detail: AGENT_ERROR.companyClaimScope,
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/company-claim/send (D-443 (2), D-1032)", () => {
     for (const body of cases) {
       const res = await sendRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: DETAIL_MESSAGE });
+      expect(res.body).toEqual({ error: DETAIL_MESSAGE, code: "invalid_company_claim"});
     }
     expect(app.send).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -253,7 +253,7 @@ describe("POST /api/agent/v1/company-claim/send (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), sendError: new CompanyClaimError(status, message) });
     const res = await sendRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: status >= 500 ? "company_claim_unavailable" : "company_claim_refused" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_send", outcome }));
     expect(JSON.stringify(app.events)).not.toMatch(/work@acme\.example|acme\.example/);
   });
@@ -262,7 +262,7 @@ describe("POST /api/agent/v1/company-claim/send (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), sendError: new Error("Database unavailable") });
     const res = await sendRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable, code: "company_claim_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_send", outcome: "failure" }));
   });
 });
@@ -286,7 +286,7 @@ describe("POST /api/agent/v1/company-claim/confirm (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await confirmRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimScope, code: "company_claim_scope"});
     expect(app.confirm).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_claim_confirm", outcome: "denied", detail: AGENT_ERROR.companyClaimScope,
@@ -306,7 +306,7 @@ describe("POST /api/agent/v1/company-claim/confirm (D-443 (2), D-1032)", () => {
     for (const body of cases) {
       const res = await confirmRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: DETAIL_MESSAGE });
+      expect(res.body).toEqual({ error: DETAIL_MESSAGE, code: "invalid_company_claim"});
     }
     expect(app.confirm).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -323,7 +323,7 @@ describe("POST /api/agent/v1/company-claim/confirm (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), confirmError: new CompanyClaimError(status, message) });
     const res = await confirmRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: status >= 500 ? "company_claim_unavailable" : "company_claim_refused" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_confirm", outcome }));
   });
 
@@ -331,7 +331,7 @@ describe("POST /api/agent/v1/company-claim/confirm (D-443 (2), D-1032)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), confirmError: new Error("Database unavailable") });
     const res = await confirmRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable, code: "company_claim_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_confirm", outcome: "failure" }));
   });
 });
@@ -362,7 +362,7 @@ describe("GET /api/agent/v1/company-claim/dashboard/:slug (D-443 (2), D-1032)", 
     for (const slug of ["Acme", "acme_corp", "a".repeat(101), "-acme", "acme-"]) {
       const res = await dashboardRequest(app.app, slug);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: DETAIL_MESSAGE });
+      expect(res.body).toEqual({ error: DETAIL_MESSAGE, code: "invalid_company_claim"});
     }
     expect(app.dashboard).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -378,7 +378,7 @@ describe("GET /api/agent/v1/company-claim/dashboard/:slug (D-443 (2), D-1032)", 
     const app = makeApp({ dashboardError: new CompanyClaimError(status, message) });
     const res = await dashboardRequest(app.app);
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: status >= 500 ? "company_claim_unavailable" : "company_claim_refused" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_dashboard_read", outcome }));
   });
 
@@ -386,7 +386,7 @@ describe("GET /api/agent/v1/company-claim/dashboard/:slug (D-443 (2), D-1032)", 
     const app = makeApp({ dashboardError: new Error("Database unavailable") });
     const res = await dashboardRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companyClaimUnavailable, code: "company_claim_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_claim_dashboard_read", outcome: "failure" }));
   });
 });
@@ -400,7 +400,7 @@ describe("agent company claim auth refusals (D-443 (2), D-1032)", () => {
       await dashboardRequest(missing.app),
     ]) {
       expect(res.status).toBe(401);
-      expect(res.body).toEqual({ error: AGENT_ERROR.badKey });
+      expect(res.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     }
     expect(missing.send).not.toHaveBeenCalled();
     expect(missing.confirm).not.toHaveBeenCalled();
@@ -435,6 +435,6 @@ describe("agent company claim auth refusals (D-443 (2), D-1032)", () => {
     }
     const over = await dashboardRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

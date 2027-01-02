@@ -172,7 +172,7 @@ describe("POST /api/agent/v1/employer/account switches and keys (D-800000000, D-
     const app = makeApp({ enabled: false });
     const res = await openAccountReq(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.openAccount).not.toHaveBeenCalled();
     expect(app.primaryEmail).not.toHaveBeenCalled();
@@ -212,7 +212,7 @@ describe("POST /api/agent/v1/employer/account switches and keys (D-800000000, D-
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await openAccountReq(app.app)).status).toBe(201);
     const over = await openAccountReq(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -227,7 +227,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp({ grant: grantFor(scopes) });
       const res = await openAccountReq(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "employer_account_scope"});
       expect(app.openAccount).not.toHaveBeenCalled();
       expect(app.primaryEmail).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "denied", userId: 7, grantId: 1 }));
@@ -240,7 +240,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp(options);
       const res = await openAccountReq(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_account_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.openAccount).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "failure", userId: 7, grantId: 1 }));
@@ -253,7 +253,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp();
       const res = await openAccountReq(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "employer_account_invalid"});
       expect(app.openAccount).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "denied", userId: 7, grantId: 1 }));
     }
@@ -262,7 +262,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp();
       const res = await openAccountReq(app.app, { companyName });
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: BAD_NAME });
+      expect(res.body).toEqual({ error: BAD_NAME, code: "employer_name_required"});
       expect(app.openAccount).not.toHaveBeenCalled();
     }
   });
@@ -271,28 +271,28 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
     const mismatched = makeApp();
     const mismatchRes = await openAccountReq(mismatched.app, { companyName: COMPANY, billingEmail: "other@northwind.test" });
     expect(mismatchRes.status).toBe(400);
-    expect(mismatchRes.body).toEqual({ error: BAD_EMAIL });
+    expect(mismatchRes.body).toEqual({ error: BAD_EMAIL, code: "employer_email_required"});
     expect(mismatched.openAccount).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const noEmail = makeApp({ primaryEmailResult: null });
     const noEmailRes = await openAccountReq(noEmail.app);
     expect(noEmailRes.status).toBe(400);
-    expect(noEmailRes.body).toEqual({ error: BAD_EMAIL });
+    expect(noEmailRes.body).toEqual({ error: BAD_EMAIL, code: "employer_email_required"});
     expect(noEmail.openAccount).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const malformed = makeApp({ primaryEmailResult: "not-an-email" });
     const malformedRes = await openAccountReq(malformed.app);
     expect(malformedRes.status).toBe(400);
-    expect(malformedRes.body).toEqual({ error: BAD_EMAIL });
+    expect(malformedRes.body).toEqual({ error: BAD_EMAIL, code: "employer_email_required"});
     expect(malformed.openAccount).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const failing = makeApp({ primaryEmailError: new Error("connection ETIMEDOUT") });
     const failingRes = await openAccountReq(failing.app);
     expect(failingRes.status).toBe(503);
-    expect(failingRes.body).toEqual({ error: UNAVAILABLE });
+    expect(failingRes.body).toEqual({ error: UNAVAILABLE, code: "employer_account_unavailable"});
     expect(failing.openAccount).not.toHaveBeenCalled();
     expect(JSON.stringify(failing.events)).not.toMatch(/ETIMEDOUT/);
   });
@@ -333,7 +333,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp({ openError: new Error(refusal) });
       const res = await openAccountReq(app.app);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: refusal });
+      expect(res.body).toEqual({ error: refusal, code: "invalid_employer_account"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "denied", userId: 7, grantId: 1 }));
     }
     for (const failure of ["Database unavailable", "connection ETIMEDOUT"]) {
@@ -341,7 +341,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
       const app = makeApp({ openError: new Error(failure) });
       const res = await openAccountReq(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_account_unavailable"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "failure", userId: 7, grantId: 1 }));
       expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable|ETIMEDOUT/);
     }
@@ -351,7 +351,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
     const app = makeApp({ openResult: undefined });
     const res = await openAccountReq(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_account_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_opened", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -360,7 +360,7 @@ describe("POST /api/agent/v1/employer/account scope, validation and opening (D-8
     for (let i = 0; i < 30; i += 1) expect((await request(app.app).post(URL).send({ companyName: COMPANY })).status).toBe(401);
     const over = await request(app.app).post(URL).send({ companyName: COMPANY });
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(app.openAccount).not.toHaveBeenCalled();
   });

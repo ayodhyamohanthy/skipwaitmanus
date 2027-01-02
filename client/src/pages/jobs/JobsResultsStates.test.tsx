@@ -105,6 +105,36 @@ describe("jobs-results loading and recovery", () => {
     expect(fallback.textContent).toContain("We could not load the job results");
   });
 
+  // SEEKER-jobs-results-net: a dropped request rejects with the browser's own TypeError ("Failed to fetch" Chrome,
+  // "Load failed" Safari) while navigator.onLine stays true; the alert names it in plain words, never the raw string.
+  it("names a dropped results request in plain words instead of the browser's raw network error", async () => {
+    vi.stubGlobal("fetch", routed(() => Promise.reject(new TypeError("Failed to fetch"))));
+    mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Unable to reach the server. Please check your connection and try again.");
+    expect(alert.textContent).not.toContain("Failed to fetch");
+    expect(screen.queryByText("No jobs match this search.")).toBeNull();
+    cleanup(); client.clear();
+
+    vi.stubGlobal("fetch", routed(() => Promise.reject(new TypeError("Load failed"))));
+    mount();
+    const safari = await screen.findByRole("alert");
+    expect(safari.textContent).toContain("Unable to reach the server. Please check your connection and try again.");
+    expect(safari.textContent).not.toContain("Load failed");
+  });
+
+  it("names a results request that drops after the connection goes away as offline", async () => {
+    vi.stubGlobal("fetch", routed(() => {
+      // navigator.onLine turns false while the request is in flight, before the browser's offline event fires.
+      online = false;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }));
+    mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("You are currently offline. Check your connection and try again.");
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+
   it("does not reinterpret a malformed response as empty results", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ jobs: [], total: 0 })));
     mount(); await screen.findByRole("alert");

@@ -166,11 +166,11 @@ describe("agent company suggestions switch and unavailable store (D-443 (2), D-8
     const app = makeApp({ grant: grantFor({ canSend: true }), companySuggestionsDep: false });
     const list = await listRequest(app.app);
     expect(list.status).toBe(503);
-    expect(list.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(list.body).toEqual({ error: LIST_UNAVAILABLE, code: "company_suggestions_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestions_list", outcome: "failure" }));
     const create = await createRequest(app.app, { companyName: "Acme Corp" });
     expect(create.status).toBe(503);
-    expect(create.body).toEqual({ error: SAVE_UNAVAILABLE });
+    expect(create.body).toEqual({ error: SAVE_UNAVAILABLE, code: "company_suggestion_create_unavailable" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestion_create", outcome: "failure" }));
   });
 });
@@ -220,7 +220,7 @@ describe("GET /api/agent/v1/company-suggestions (D-443 (2), D-874)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await listRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(res.body).toEqual({ error: LIST_UNAVAILABLE, code: "company_suggestions_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestions_list", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -264,7 +264,7 @@ describe("POST /api/agent/v1/company-suggestions (D-443 (2), D-874)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await createRequest(app.app, { companyName: "Acme Corp" });
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.companySuggestionScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.companySuggestionScope, code: "company_suggestion_scope"});
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_suggestion_create", outcome: "denied", detail: AGENT_ERROR.companySuggestionScope,
@@ -287,7 +287,7 @@ describe("POST /api/agent/v1/company-suggestions (D-443 (2), D-874)", () => {
     for (const [body, message] of cases) {
       const res = await createRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: message });
+      expect(res.body).toEqual({ error: message, code: "invalid_company_suggestion"});
     }
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestion_create", outcome: "denied", detail: "invalid input" }));
@@ -303,7 +303,7 @@ describe("POST /api/agent/v1/company-suggestions (D-443 (2), D-874)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new Error(message) });
     const res = await createRequest(app.app, { companyName: "Acme Corp", website: "https://acme.example", jobFunction: "Design" });
     expect(res.status).toBe(status);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: "invalid_company_suggestion"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestion_create", outcome, detail: "rejected" }));
     expect(JSON.stringify(app.events)).not.toMatch(/Acme|acme\.example|Design/);
   });
@@ -312,7 +312,7 @@ describe("POST /api/agent/v1/company-suggestions (D-443 (2), D-874)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new Error("Database unavailable") });
     const res = await createRequest(app.app, { companyName: "Acme Corp" });
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: SAVE_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SAVE_UNAVAILABLE, code: "company_suggestion_create_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.company_suggestion_create", outcome: "failure" }));
   });
 });
@@ -346,6 +346,6 @@ describe("agent company suggestions auth refusals (D-443 (2), D-874)", () => {
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

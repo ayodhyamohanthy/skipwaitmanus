@@ -109,7 +109,7 @@ describe("agent ATS receipt-proof routes: switches and grant checks (D-443 (2), 
     const h = makeApp({ enabled: false });
     for (const res of [await getProof(h.app), await postProof(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.status).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("agent ATS receipt-proof routes: switches and grant checks (D-443 (2), 
     const h = makeApp({ atsEnabled: false });
     for (const res of [await getProof(h.app), await postProof(h.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.status).not.toHaveBeenCalled();
@@ -152,10 +152,10 @@ describe("agent ATS receipt-proof routes: switches and grant checks (D-443 (2), 
     const h = makeApp({ atsProofDep: false });
     const res = await getProof(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "ats_proof_unavailable"});
     const up = await postProof(h.app);
     expect(up.status).toBe(503);
-    expect(up.body).toEqual({ error: UNAVAILABLE });
+    expect(up.body).toEqual({ error: UNAVAILABLE, code: "ats_proof_unavailable" });
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -165,7 +165,7 @@ describe("agent ATS receipt-proof routes: switches and grant checks (D-443 (2), 
     for (let i = 0; i < 30; i += 1) expect((await getProof(h.app)).status).toBe(200);
     const over = await getProof(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -189,7 +189,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT-
     for (const id of ["0", "abc", "1.5", "-1", "99999999999999999999"]) {
       const res = await getProof(h.app, id);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid referral request" });
+      expect(res.body).toEqual({ error: "Invalid referral request", code: "invalid_referral_request"});
     }
     expect(h.status).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_status", outcome: "denied" }));
@@ -199,12 +199,12 @@ describe("GET /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT-
     const notFound = makeApp({ statusError: new AtsProofServiceError(404, "This receipt status is not available") });
     const res404 = await getProof(notFound.app);
     expect(res404.status).toBe(404);
-    expect(res404.body).toEqual({ error: "This receipt status is not available" });
+    expect(res404.body).toEqual({ error: "This receipt status is not available", code: "request_not_found"});
     expect(notFound.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_status", outcome: "denied" }));
     const unavailable = makeApp({ statusError: new AtsProofServiceError(503, "This referral request is unavailable right now") });
     const res503 = await getProof(unavailable.app);
     expect(res503.status).toBe(503);
-    expect(res503.body).toEqual({ error: UNAVAILABLE });
+    expect(res503.body).toEqual({ error: UNAVAILABLE, code: "ats_proof_unavailable" });
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_status", outcome: "failure" }));
   });
 
@@ -213,7 +213,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT-
     const h = makeApp({ statusError: new Error("driver failed at secret-provider-token") });
     const res = await getProof(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "ats_proof_unavailable"});
     expect(JSON.stringify(res.body)).not.toContain("secret-provider-token");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("secret-provider-token");
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_status", outcome: "failure" }));
@@ -225,7 +225,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postProof(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.atsProofScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.atsProofScope, code: "ats_proof_scope"});
     expect(h.upload).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_upload", outcome: "denied" }));
   });
@@ -268,15 +268,15 @@ describe("POST /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT
     const digest = makeApp({ uploadResult: { outcome: "error", status: 409, error: "This receipt cannot be used for this referral" } });
     const res409 = await postProof(digest.app);
     expect(res409.status).toBe(409);
-    expect(res409.body).toEqual({ error: "This receipt cannot be used for this referral" });
+    expect(res409.body).toEqual({ error: "This receipt cannot be used for this referral", code: "ats_receipt_conflict"});
     const notYours = makeApp({ uploadResult: { outcome: "error", status: 404, error: "This referral request is not available" } });
     const res404 = await postProof(notYours.app);
     expect(res404.status).toBe(404);
-    expect(res404.body).toEqual({ error: "This referral request is not available" });
+    expect(res404.body).toEqual({ error: "This referral request is not available", code: "request_not_found" });
     const context = makeApp({ uploadResult: { outcome: "error", status: 400, error: "We could not check a receipt for this referral request" } });
     const res400 = await postProof(context.app);
     expect(res400.status).toBe(400);
-    expect(res400.body).toEqual({ error: "We could not check a receipt for this referral request" });
+    expect(res400.body).toEqual({ error: "We could not check a receipt for this referral request", code: "invalid_ats_receipt" });
     expect(digest.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_upload", outcome: "denied" }));
   });
 
@@ -284,13 +284,13 @@ describe("POST /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT
     const h = makeApp();
     const badId = await postProof(h.app, "0");
     expect(badId.status).toBe(400);
-    expect(badId.body).toEqual({ error: "Invalid referral request" });
+    expect(badId.body).toEqual({ error: "Invalid referral request", code: "invalid_referral_request"});
     const empty = await postProof(h.app, REQUEST_ID, null);
     expect(empty.status).toBe(400);
-    expect(empty.body).toEqual({ error: "Upload an ATS email receipt (.eml)" });
+    expect(empty.body).toEqual({ error: "Upload an ATS email receipt (.eml)", code: "ats_receipt_required"});
     const json = await postProof(h.app, REQUEST_ID, { note: "not an email" });
     expect(json.status).toBe(400);
-    expect(json.body).toEqual({ error: "Upload an ATS email receipt (.eml)" });
+    expect(json.body).toEqual({ error: "Upload an ATS email receipt (.eml)", code: "ats_receipt_required"});
     expect(h.upload).not.toHaveBeenCalled();
   });
 
@@ -298,7 +298,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT
     const h = makeApp();
     const res = await postProof(h.app, REQUEST_ID, BIG_EMAIL);
     expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: "That email is too large" });
+    expect(res.body).toEqual({ error: "That email is too large", code: "email_too_large"});
     expect(h.upload).not.toHaveBeenCalled();
   });
 
@@ -307,7 +307,7 @@ describe("POST /api/agent/v1/requests/:requestId/ats-proof (D-443 (2), AGENT-ACT
     const h = makeApp({ uploadError: new Error("driver failed at secret-provider-token") });
     const res = await postProof(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "ats_proof_unavailable"});
     expect(JSON.stringify(res.body)).not.toContain("secret-provider-token");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("secret-provider-token");
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.ats_proof_upload", outcome: "failure" }));
