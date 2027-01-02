@@ -890,7 +890,8 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("POST /api/agent/v1/requests/<id>/ats-consent");
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same accepted-request, field-list, digest and consent rules as the person's own conversation block");
-    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+    expect(line).not.toContain("stays referrer-session-only");
   });
 
   it("documents the agent ATS receipt-proof routes on the grant REST surface and the truthful acting sentence (D-443, AGENT-ACT-ats-proof)", () => {
@@ -909,14 +910,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("raw original `.eml` bytes (up to 1 MB, `Content-Type: message/rfc822`)");
     expect(line).toContain("same owner scope, accepted-request rule, block check, DKIM and template verifier, globally unique digest and four-field record as the person's own conversation badge");
     expect(line).toContain("the audit log records only the request id and outcome or refusal reason, never the raw email bytes");
-    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+    expect(line).not.toContain("stays referrer-session-only");
   });
 
   it("documents the referrer ATS-submit route on the grant REST surface and the truthful acting sentence (D-443, D-710000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
       expect(acting).toBeDefined();
-      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface (verified work email required; read-only, never sending)");
+      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface and sending the grant owner's own accepted referral to the employer's connected ATS through the grant surface (verified work email required; sending needs the `send` scope)");
       expect(acting).toContain("never acts as a referrer");
       const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/ats-consent/withdraw"));
       expect(line).toBeDefined();
@@ -929,9 +931,14 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("403 when the grant owner has no verified work email");
       expect(line).toContain("neutral 404 for a malformed, foreign or blocked request");
       expect(line).toContain("typed 503 when the service is unavailable");
-      expect(line).toContain("read-only with no scope, never sending");
+      expect(line).toContain("the GET route stays read-only with no scope");
       expect(line).toContain("the audit log records only the outcome and the request id, never the label, company, provider, preview fields or receipt");
-      expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/ats-submit` needs the `send` scope and a verified work email");
+      expect(line).toContain("calls the same `sendReferral` service as the person's `POST /api/company-referrals/<id>/ats-submit`");
+      expect(line).toContain("(owning referrer, accepted request, active attributed Greenhouse/Ashby connection with required scopes, seeker-approved exact fields bound by digest, idempotent lease and provider reconciliation)");
+      expect(line).toContain("answers `200 { receipt }` (`state`, `errorCode`, `sentAt`, `provider`, `providerReference`) and the stored receipt on replay");
+      expect(line).toContain("with the closed 400/403/404/409/503 `{ error, code }` refusals");
+      expect(line).not.toContain("stays referrer-session-only");
     }
   });
 
