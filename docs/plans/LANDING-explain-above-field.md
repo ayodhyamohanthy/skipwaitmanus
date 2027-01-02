@@ -27,6 +27,25 @@ Both strings live in `shared/landingContent.ts` and its es and pt-BR twins, so t
 prerendered snapshot and the mounted page render the same words. Styles are two rules in `client/src/index.css`
 (`.sw-bar-lead`, `.sw-account-note`).
 
+## The phone first screen
+
+The lead costs the phone hero one line, and the approved concept keeps both audience actions on the first screen on
+desktop (1280x720) and phone. Measured against the served stylesheet with the two new elements in place, the referrer
+door ended 46px lower on a 390 phone and the 360 and 375 phones were pushed further past a fold they were already over.
+The hero gives the line back, in the order it has room: the globe's height budget (416px to 540px, floor 120px to
+110px, consent band still paid out of it), the phone headline (clamp(30px, 9.6vw, 54px), line-height 1.06), the hero's
+top padding and the bar's own gap, and the hero grid gap.
+
+| viewport | referrer door, before | after | fold |
+| --- | --- | --- | --- |
+| 1280x720 | 673 | 706 | 720 |
+| 390x844 | 813 | 736 | 844 |
+| 375x667 | 716 | 619 | 667 |
+| 360x640 | 681 | 613 | 640 |
+
+Both doors end inside the fold at all four sizes. `client/src/components/CookieConsent.placement.test.tsx` pins the new
+budget and floor, so the consent band keeps being paid out of it.
+
 ## What did not change
 
 No heading, no field label, no placeholder, no button, no route, no server, API, schema, migration, switch, env key,
