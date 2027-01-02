@@ -3,7 +3,10 @@ import request from "supertest";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ resolve: vi.fn(), save: vi.fn(), createSessionToken: vi.fn(), recordAuthEvent: vi.fn(), inserts: [] as unknown[], updates: [] as unknown[] }));
 const chain = (rows: unknown[] = []): any => new Proxy(() => undefined, { get: (_t, k) => k === "then" ? undefined : (...a: unknown[]) => { if (k === "values") m.inserts.push(a[0]); if (k === "set") m.updates.push(a[0]); return k === "limit" ? Promise.resolve(rows) : chain(rows); } });
-vi.mock("../db", () => ({ resolveLoginIdentity: m.resolve, saveVerifiedWorkEmail: m.save, getDb: async () => ({ insert: () => chain(), select: () => chain(), update: () => chain() }) }));
+// QA-FIXTURE-employer-claimed-item: the employer branch now calls the fixture grant, which reads the pack
+// catalogue from ../db. The grant itself is exercised in employerQaFixture.test.ts; here it only has to exist
+// so the sign-in path is the same one production runs, and the fake chain makes it a no-op.
+vi.mock("../db", () => ({ resolveLoginIdentity: m.resolve, saveVerifiedWorkEmail: m.save, UNLOCK_CREDIT_PACKS: { starter: { credits: 10 } }, getDb: async () => ({ insert: () => chain(), select: () => chain(), update: () => chain() }) }));
 vi.mock("./sdk", () => ({ sdk: { createSessionToken: m.createSessionToken }, SESSION_ACCESS_TTL_MS: 1000 }));
 vi.mock("./cookies", () => ({ getSessionCookieOptions: () => ({}) }));
 vi.mock("./trustedClientIp", () => ({ resolveTrustedClientIp: () => "203.0.113.9" }));
@@ -51,7 +54,9 @@ describe("reviewer sign-in", () => {
   it("creates an approved demo employer account and no admin rights for the employer", async () => {
     const res = await post(app(), "employer@reviewer.skipwait.me", "employer-pass-1");
     expect(res.body.redirectTo).toBe("/employer");
-    expect(m.inserts).toContainEqual(expect.objectContaining({ approvalStatus: "approved", companyName: "Demo Employer (review account)" }));
+    // QA-FIXTURE-employer-claimed-item: the reviewer employer is labelled a fixture in the column the admin
+    // employer list already selects, so it cannot be mistaken for a real employer with real credits.
+    expect(m.inserts).toContainEqual(expect.objectContaining({ approvalStatus: "approved", companyName: "Demo Employer - QA fixture (not a real company)" }));
     expect(m.updates).not.toContainEqual(expect.objectContaining({ role: "admin" }));
   });
   it("refuses the admin demo account unless REVIEWER_ALLOW_ADMIN is true (never on prod)", async () => {
