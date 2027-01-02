@@ -1,26 +1,29 @@
 // @vitest-environment jsdom
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { referrerAccessKey, useReferrerAccess, type ReferrerAccessState } from "./useReferrerAccess";
+import { HomeSignedIn } from "@/pages/goal/home/HomeSignedIn";
 
 const { authState } = vi.hoisted(() => ({ authState: { isSignedIn: true, userId: "12" as string | null } }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ ...authState, getToken: vi.fn().mockResolvedValue("t") }) }));
+vi.mock("wouter", () => ({ useLocation: () => ["/", vi.fn()] }));
 
 const VERIFIED = { verifiedCompanyAccess: true, workEmailDomain: "skipwait.me", companyName: "skipwait.me", companyInitials: "SW" };
 const UNVERIFIED = { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null };
 let reply: { status: number; body: unknown };
-const fetchMock = vi.fn(async () => ({ ok: reply.status < 400, status: reply.status, json: async () => reply.body }));
+const fetchReply = async () => ({ ok: reply.status < 400, status: reply.status, json: async () => reply.body });
+const fetchMock = vi.fn(fetchReply);
 
-function renderAccess(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderAccess(client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })) {
   const seen: ReferrerAccessState["status"][] = [];
   const view = renderHook(() => { const state = useReferrerAccess(); seen.push(state.status); return state; }, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   return { ...view, seen, client };
 }
 
-beforeEach(() => { authState.isSignedIn = true; authState.userId = "12"; reply = { status: 200, body: VERIFIED }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { authState.isSignedIn = true; authState.userId = "12"; reply = { status: 200, body: VERIFIED }; fetchMock.mockReset(); fetchMock.mockImplementation(fetchReply); vi.stubGlobal("fetch", fetchMock); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("useReferrerAccess", () => {
   it("reports signed-out without asking the server", () => {
@@ -114,5 +117,60 @@ describe("useReferrerAccess", () => {
     await waitFor(() => expect(view.result.current.status).toBe("verified"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(seen[0]).toBe("checking");
+  });
+});
+
+describe("useReferrerAccess dropped-connection copy (REFER-access-net)", () => {
+  const NETWORK_SENTENCE = "Unable to reach the server. Please check your connection and try again.";
+  const OFFLINE_SENTENCE = "You are currently offline. Check your connection and try again.";
+
+  it("turns a dropped connection into the plain network sentence, never the browser's raw message", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result, seen } = renderAccess();
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 4000 });
+    if (result.current.status !== "error") throw new Error("expected the error state");
+    expect(result.current.error.message).toBe(NETWORK_SENTENCE);
+    expect(seen).not.toContain("unverified");
+  });
+
+  it("turns Safari's 'Load failed' rejection into the same plain sentence", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Load failed"));
+    const { result } = renderAccess();
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 4000 });
+    if (result.current.status !== "error") throw new Error("expected the error state");
+    expect(result.current.error.message).toBe(NETWORK_SENTENCE);
+  });
+
+  it("says the person is offline when navigator.onLine is false", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderAccess();
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 4000 });
+    if (result.current.status !== "error") throw new Error("expected the error state");
+    expect(result.current.error.message).toBe(OFFLINE_SENTENCE);
+  });
+
+  it("leaves an AbortError from the query signal untouched", async () => {
+    fetchMock.mockRejectedValue(Object.assign(new Error("The operation was aborted."), { name: "AbortError" }));
+    const { result } = renderAccess();
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 4000 });
+    if (result.current.status !== "error") throw new Error("expected the error state");
+    expect(result.current.error.name).toBe("AbortError");
+    expect(result.current.error.message).toBe("The operation was aborted.");
+  });
+
+  it("keeps a malformed reply on the fallback sentence", async () => {
+    reply = { status: 200, body: { verifiedCompanyAccess: "yes" } };
+    const { result } = renderAccess();
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 4000 });
+    if (result.current.status !== "error") throw new Error("expected the error state");
+    expect(result.current.error.message).toBe("We could not check your work-email verification.");
+  });
+
+  it("shows the plain sentence on the signed-in home access-error panel", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><HomeSignedIn /></QueryClientProvider>);
+    expect(await screen.findByText(NETWORK_SENTENCE, {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByText("Failed to fetch")).toBeNull();
   });
 });
