@@ -52,3 +52,4 @@ On origin/main `291263d7ac`, `GoalHowItWorks.tsx` and `Ask.tsx` contain zero `--
 ## Status
 
 - CONSENT-320-ask-how: registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone) — 2 Jan 2027.
+- CONSENT-320-ask-how: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 0a4c — 2027-01-02 — branch agent/queue/consent-320-ask-how; phone band classes on `/how-it-works` (hero top spacing, GoalNextStep block, commit scroll margin) and `/ask` (page/heading/form margins, AskFields card padding, job-link field scroll margin); red-first tests 4/4 pass; local 320x568 probe: 0% overlap on both (was 67%/100%), centre elementFromPoint is the control, 390x844/390x664 first-visit and 320 stored-choice layouts unchanged; gate pending.
