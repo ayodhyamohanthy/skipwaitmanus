@@ -1,6 +1,6 @@
 # BEDROCK-ai-provider-release: the Bedrock AI provider (PR #8010) cannot receive its configuration in the container
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zwnzmteu0zdh76u6qhf51g1ekc0frgz5h9mi0q36nq0ucz35dy64f1auhllldhivgawfnazwb5kc5odjtdochvw6bh6dv39r6mfafen43qvrwb9wrdl5d8s0rsqxifeh2qd79v1y8sywaybbqeknm0fgdqg6gzottmsq85yt6g4djrj4r2x9oq6xq027sipq9wx1079r56hvdhbelcvfuxb00tdw7mij5msekyt19y0broylvqp6z90ete.md)
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zwnzmteu0zdh76u6qhf51g1ekc0frgz5h9mi0q36nq0ucz35dy64f1auhllldhivgawfnazwb5kc5odjtdochvw6bh6dv39r6mfafen43qvrwb9wrdl5d8s0rsqxifeh2qd79v1y8sywaybbqeknm0fgdqg6gzottmsq85yt6g4djrj4r2x9oq6xq027sipq9wx1079r56hvdhbelcvfuxb00tdw7mij5msekyt19y0broylvqp6z90etf.md)
 
 **Human:** SkipWait's AI features (Skippy, the request-quality coach, proofreading) were switched to Amazon Bedrock on the owner's decision (PR #8010, `f6b5800923`, merged 2 Jan 2027). The code landed, but the six environment keys it reads are declared nowhere in `.env.example` and are not forwarded to the API container by `src/worker.ts` `CONTAINER_ENV_KEYS`, so `bedrockConfig()` in `server/_core/bedrock.ts` can never return a config there and the feature stays dark in production. Nobody notices because a missing provider quietly falls back.
 
