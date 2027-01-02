@@ -7,7 +7,7 @@
 // first moves - a broken site means stop and fix the commit, a broken pipeline means the site is fine and the gate is
 // not.
 //
-// So the gate reports one of five kinds, and every one of them except `passed` is a refusal with its own reason:
+// So the gate reports one of five kinds, plus one that names the gate's own scope, and every one of them except `passed` is a refusal with its own reason:
 //   passed             - journeys ran on this commit's image and all of them passed;
 //   journeys-failed    - journeys ran and at least one failed: the commit is broken, the site is not;
 //   gate-could-not-run - no journey verdict exists: the image was not built, a database never started, a shard stopped
@@ -24,6 +24,10 @@ export const GATE_VERDICT = Object.freeze({
   JOURNEYS_FAILED: "journeys-failed",
   COULD_NOT_RUN: "gate-could-not-run",
   RAN_NOTHING: "gate-ran-nothing",
+  // GATE-scope-as-a-class (owner, 1 Jan 2027): the journeys ran, and every failure was on a route this gate cannot
+  // represent - a Pages document the container never serves. That is not the commit and it is not the pipeline either:
+  // it is the gate's own scope, and it says so rather than borrowing a verdict it has not earned.
+  SCOPE_GAP: "gate-cannot-represent",
 });
 
 const infraStage = stage => {
@@ -38,7 +42,13 @@ const infraStage = stage => {
 export function journeyGateVerdict({ imageResult, journeysResult, outcomes = [] } = {}) {
   const rows = [...(Array.isArray(outcomes) ? outcomes : [])]
     .filter(row => row && Number.isFinite(Number(row.shard)))
-    .map(row => ({ shard: Number(row.shard), stage: String(row.stage ?? "not-started"), journeysRan: Number(row.journeysRan) || 0 }))
+    .map(row => ({
+      shard: Number(row.shard),
+      stage: String(row.stage ?? "not-started"),
+      journeysRan: Number(row.journeysRan) || 0,
+      failed: Number(row.failed) || 0,
+      scope: Number(row.scope) || 0,
+    }))
     .sort((a, b) => a.shard - b.shard);
   const ran = rows.reduce((total, row) => total + row.journeysRan, 0);
   const shards = rows.length
@@ -64,9 +74,22 @@ export function journeyGateVerdict({ imageResult, journeysResult, outcomes = [] 
         shards,
       };
     }
+    const failed = rows.reduce((total, row) => total + row.failed, 0);
+    const scope = rows.reduce((total, row) => total + row.scope, 0);
+    const onContainer = Math.max(0, failed - scope);
+    // Every failure the guard caused: the run has no verdict about the site, and saying "the commit is broken" would be
+    // the same lie in the other direction.
+    if (failed > 0 && onContainer === 0) {
+      return {
+        kind: GATE_VERDICT.SCOPE_GAP,
+        reason: `${ran} journey${ran === 1 ? "" : "s"} ran across ${rows.length} shard${rows.length === 1 ? "" : "s"}; every failure (${scope}) was on a route this gate cannot represent, so no journey failed on a container route and ${scope} could not be measured here`,
+        ran,
+        shards,
+      };
+    }
     return {
       kind: GATE_VERDICT.JOURNEYS_FAILED,
-      reason: `the journeys ran and failed: ${rows.filter(row => row.stage === "journeys").map(row => `shard ${row.shard} (${row.journeysRan} journey${row.journeysRan === 1 ? "" : "s"})`).join(", ")}; the commit is broken, not the gate`,
+      reason: `the journeys ran and failed: ${rows.filter(row => row.stage === "journeys").map(row => `shard ${row.shard} (${row.journeysRan} journey${row.journeysRan === 1 ? "" : "s"})`).join(", ")}; ${onContainer} failed on container routes and ${scope} could not be measured here; the commit is broken, not the gate`,
       ran,
       shards,
     };
@@ -87,6 +110,7 @@ export function gateAnnotation({ kind, reason }) {
   if (kind === GATE_VERDICT.JOURNEYS_FAILED) return `::error title=Journeys failed on this commit (site)::${reason}`;
   if (kind === GATE_VERDICT.COULD_NOT_RUN) return `::error title=Gate could not run (pipeline, not a journey failure)::${reason}`;
   if (kind === GATE_VERDICT.RAN_NOTHING) return `::error title=Gate ran no journey::${reason}`;
+  if (kind === GATE_VERDICT.SCOPE_GAP) return `::error title=Gate cannot represent these routes (scope, not a verdict about the site)::${reason}`;
   return "";
 }
 

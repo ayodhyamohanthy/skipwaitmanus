@@ -39,6 +39,11 @@ on:
         description: The commit this deploy resolved. The image and the journeys are both this sha.
         required: true
         type: string
+      scope_mode:
+        description: refuse (default) refuses a document production serves from Pages and reports it as scope. record serves it from the container and logs it, so a complete route inventory can be collected. Never the default.
+        required: false
+        type: string
+        default: refuse
       target:
         description: The target name the deploy resolved (api), for the evidence line only.
         required: false
@@ -50,11 +55,11 @@ on:
       CLOUDFLARE_ACCOUNT_ID:
         required: true
     outputs:
-      # The caller ships this reference instead of letting wrangler build a second image, so the image the journeys
-      # ran is the image production runs. Empty when the build failed, and the caller refuses on empty.
-      reference:
-        description: The digest-pinned registry reference of the image the journeys ran against.
-        value: ${{ jobs.image.outputs.reference }}
+      # GATE-reference-not-an-output (31 Dec 2026): there is deliberately no `reference` output. The registry
+      # reference contains the Cloudflare account id, a registered secret, so GitHub refuses to publish it across a
+      # job boundary ("Skip output 'reference' since it may contain secret") and redacts it wherever it appears - the
+      # shards received an empty string and docker exited 125. It is deterministic from two values every job already
+      # has, the account id and the sha, so it is built where it is used instead.
       # What the gate found, for the caller's decision (scripts/journeyGateDeployDecision.mjs): passed, journeys-failed,
       # gate-could-not-run, gate-ran-nothing. Empty when the gate never reached its evidence step.
       kind:
@@ -69,9 +74,6 @@ jobs:
     name: build the image this deploy would serve
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      reference: ${{ steps.build.outputs.reference }}
-      sha: ${{ steps.build.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -136,20 +138,61 @@ jobs:
           TARGET_SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          # The tag carries the sha, so an image built for one commit can never be read as another's.
-          tag="skipwait-api-gate:${TARGET_SHA:0:12}"
+          # The tag carries the whole sha, so an image built for one commit can never be read as another's, and the
+          # reference the shards build from the same sha names this tag exactly. Truncating to 12 here and using the
+          # full sha there is how the two drift apart.
+          tag="skipwait-api-gate:${TARGET_SHA}"
           echo "building $tag from $TARGET_SHA"
           npx wrangler containers build -p -t "$tag" . 2>&1 | tee /tmp/image-build.log
-          reference=$(grep -Eo 'registry\.cloudflare\.com/[^[:space:]]+' /tmp/image-build.log | tail -1 || true)
-          if [ -z "$reference" ]; then
-            echo "::error::the build printed no registry reference, so there is no image to test or to ship"
+          # GATE-reference-not-an-output: nothing is scraped here. The old code took the build log's LAST registry
+          # match - the bare repository with no tag - and then tried to carry that string across a job boundary,
+          # where GitHub refused it as a possible secret. The reference the shards use is built from the account id
+          # and this sha, so there is nothing to extract and nothing to extract wrongly. What is checked here is that
+          # the push actually happened, which is the digest line the build prints.
+          if ! grep -qE "digest: sha256:" /tmp/image-build.log; then
+            echo "::error::the build printed no digest line, so the image was not pushed"
             exit 1
           fi
-          echo "image $reference"
-          {
-            echo "reference=$reference"
-            echo "sha=$TARGET_SHA"
-          } >> "$GITHUB_OUTPUT"
+          grep -E "digest: sha256:" /tmp/image-build.log | tail -1
+
+      # GATE-artifact-not-registry (owner, 31 Dec 2026): the shards do not pull from the registry, because a runner
+      # cannot: run 52959183510 proved it with the reference arriving intact end to end and docker refusing with
+      # "no basic auth credentials" (exit 125, stage infra-image, journeysRan 0, all four shards, 40ms in). The fix for
+      # that is a pull-capable credential in every shard, which is a long-lived secret in the widest possible place.
+      # This carries the built image as a build artifact instead: no registry, no login anywhere, and the shards run the
+      # bytes this job built rather than a second pull of them.
+      - name: Save the built image for the shards
+        env:
+          TARGET_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          tag="skipwait-api-gate:${TARGET_SHA}"
+          # wrangler containers build -p pushes through the Cloudflare builder, which may leave nothing in this
+          # runner's daemon. Saving needs a local image, so fall back to one local build of the same Dockerfile and
+          # the same context - the same bytes in, not a different recipe.
+          if docker image inspect "$tag" >/dev/null 2>&1; then
+            echo "the build left $tag in this runner's daemon; saving that image"
+          else
+            echo "::warning title=One local build for the shards::the push kept no local image, so this builds the same Dockerfile and context once to have something to save"
+            docker build -t "$tag" .
+          fi
+          # gzip -1: the shards are the only consumer and they run within the same run, so compression is spent on
+          # artifact transfer size only. A saved image is uncompressed layers, so this is a real multiple, not a few
+          # percent.
+          docker save "$tag" | gzip -1 > "$RUNNER_TEMP/gate-image.tar.gz"
+          bytes=$(stat -c %s "$RUNNER_TEMP/gate-image.tar.gz")
+          echo "gate image archive: $bytes bytes ($(( bytes / 1024 / 1024 )) MiB)"
+          docker image inspect --format 'image size (uncompressed): {{.Size}} bytes' "$tag"
+
+      - name: Publish the image for the shards
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-image-${{ inputs.sha }}
+          path: ${{ runner.temp }}/gate-image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+          # Already gzipped above; compressing a gzip again costs minutes and saves nothing.
+          compression-level: 0
 
   journeys:
     name: journeys (shard ${{ matrix.shard }}/4)
@@ -165,6 +208,28 @@ jobs:
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
+
+      # GATE-harness-from-workflow-ref (1 Jan 2027): this job checks out the target sha, because the journeys have to run
+      # the bytes that ship. That also meant the tree under test carried this gate's own harness only when the harness had
+      # been merged into it - and at run 53080291890's target it had not: scripts/gateRouteGuard.mjs and
+      # scripts/gateHarnessFailure.mjs existed on the dispatching branch and not at main's tip. So the guard could not
+      # start (every browser and API journey got ECONNREFUSED on 3101, 21/13/16/4 of them) and the failure classifier
+      # could not run at all. A harness that depends on the commit it is testing cannot report on that commit, and on the
+      # deploy path it would refuse every target older than the harness itself. The harness therefore comes from the ref
+      # that supplied this workflow file - the same ref that supplied every step around it - while the product tree stays
+      # at the target sha.
+      - name: Take the gate's own harness from the ref this workflow came from
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          ref="${WORKFLOW_REF#*@}"
+          git fetch -q --depth=1 origin "$ref"
+          for script in scripts/gateRouteGuard.mjs scripts/gateHarnessFailure.mjs; do
+            git show "FETCH_HEAD:$script" > "$script"
+            echo "restored $script from $ref ($(wc -c < "$script") bytes)"
+          done
+          echo "the product tree is still $(git rev-parse HEAD), which is the target"
 
       - name: Start MySQL (retry the pull, never fail a shard on the registry)
         id: mysql
@@ -245,18 +310,41 @@ jobs:
           E2E_PORT: "3100"
         run: node scripts/e2e-server.mjs env --out "$RUNNER_TEMP/e2e.env"
 
+      # The image arrives as the artifact the build job published. No registry reference is built here and no
+      # credential is present: the account id is not needed on this runner at all.
+      - name: Take the image the build job produced
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-image-${{ inputs.sha }}
+          path: ${{ runner.temp }}
+
       - name: Run the image this deploy would serve
         id: image
         env:
-          REFERENCE: ${{ needs.image.outputs.reference }}
+          IMAGE_TAG: skipwait-api-gate:${{ inputs.sha }}
         run: |
           set -euo pipefail
           echo "infra-image" > "$RUNNER_TEMP/gate-stage"
+          archive="$RUNNER_TEMP/gate-image.tar.gz"
+          if [ ! -f "$archive" ]; then
+            echo "::error title=Infrastructure, not a journey failure::the build job published no image archive, so there is nothing to run"
+            exit 1
+          fi
+          echo "loading $(stat -c %s "$archive") bytes from the build job's artifact"
+          gunzip -c "$archive" | docker load
+          # The tag came from the artifact, not from this job's own string: if the build job published a different
+          # commit's image, the run below names a tag that does not exist and fails here rather than testing bytes
+          # nobody asked for.
+          if ! docker image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
+            echo "::error title=Infrastructure, not a journey failure::the archive holds no $IMAGE_TAG"
+            docker image ls --format '{{.Repository}}:{{.Tag}}' | head -20
+            exit 1
+          fi
           # --network host so 127.0.0.1 inside the container is the runner: the MySQL above and the port the journeys
           # dial are both on the host. The env file is the harness's own environment, so the container is configured
           # exactly as the local server would be rather than by a second list that can drift.
           docker run -d --name deploy-journeys-api --network host \
-            --env-file "$RUNNER_TEMP/e2e.env" "$REFERENCE"
+            --env-file "$RUNNER_TEMP/e2e.env" "$IMAGE_TAG"
           for i in $(seq 1 60); do
             if curl -fsS "http://127.0.0.1:3100/api/health" >/tmp/health.json 2>/dev/null; then
               echo "the image answers /api/health: $(cat /tmp/health.json)"
@@ -288,6 +376,28 @@ jobs:
           fi
           echo "the image serves $SERVED, which is the resolved target"
 
+      # GATE-fixture-dist (owner, 1 Jan 2027): several journeys start their own `node dist/index.js` from this
+      # checkout on their own port - agent-ask-draft, agent-request-review-state, open-referrals-release,
+      # referrer-search-release, csp-eval-report, bothRolesPromptRelease. The build happens inside the image, so the
+      # runner had no dist at all, and on 1 Jan 2027 every one of those failed with "Cannot find module .../dist/
+      # index.js" or a connection refused to its own port. The gate then reported "the commit is broken" for 62
+      # journeys that had never been given a server.
+      # The image's own dist is copied out rather than rebuilt here: same bytes, the same env the image was built
+      # with, and no second build that could differ from the artifact under test.
+      - name: Give the fixtures the image's own build
+        run: |
+          set -euo pipefail
+          echo "infra-dist" > "$RUNNER_TEMP/gate-stage"
+          # Copy out of the container that is already running, not from a tag: this branch deliberately has no
+          # registry reference output (GATE-reference-not-an-output), and an empty one made `docker create` fail with
+          # "invalid reference format" on the first attempt at this step. The running container is the artifact.
+          docker cp deploy-journeys-api:/app/dist ./dist
+          if [ ! -f dist/index.js ]; then
+            echo "::error title=Gate could not run::the image has no /app/dist/index.js, so the journeys that start their own server cannot run and this shard has no verdict about the site"
+            exit 1
+          fi
+          echo "dist/index.js came from the image: $(du -sh dist | cut -f1), $(find dist -type f | wc -l) files"
+
       - name: Seed the test accounts
         env:
           E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
@@ -301,27 +411,131 @@ jobs:
         env:
           # The browser is pointed at the container, so Playwright does not start its own server (see
           # e2e/playwright.config.ts, E2E_BASE_URL). Without this the gate would test a local build, not the image.
-          E2E_BASE_URL: http://127.0.0.1:3100
+          # GATE-route-guard (31 Dec 2026): the browser talks to the guard, not to the container, so a journey that
+          # navigates to a route production serves from Pages fails with the path and the allowlist named instead of
+          # measuring a document the container never serves. The allowlist is derived from wrangler.jsonc inside the
+          # guard; nothing here restates it.
+          E2E_BASE_URL: http://127.0.0.1:3101
+          # GATE-journeys-database-url (31 Dec 2026): the first run that got this far failed 59 tests with
+          # "Set E2E_DATABASE_URL explicitly for the local bonus-report proof" and "Erasure QA requires an explicit
+          # local E2E_DATABASE_URL" - tests that open the database themselves and refuse to guess which one. ci.yml's
+          # e2e job carries this at job level; the gate passed it to `prepare`, `env` and `seed` but not to the
+          # runner that executes the tests. The pull failure had been masking this: the journeys had never run here.
+          E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+          SCOPE_MODE: ${{ inputs.scope_mode || 'refuse' }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/journeys.json
         run: |
           set -uo pipefail
           echo "journeys" > "$RUNNER_TEMP/gate-stage"
-          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json --reporter=list
-          status=$?
+          # The guard sits in front of the container for the whole run. Its log is printed below whatever the tests do,
+          # because the list of routes this gate cannot represent is the useful output of a first run under it.
+          # GATE-scope-record (owner, 1 Jan 2027): record mode is a dispatch input, never the default. It serves an
+          # out-of-scope document from the container and logs it, so one run can inventory every route the suite needs.
+          guard_flags=""
+          if [ "${SCOPE_MODE:-refuse}" = "record" ]; then
+            guard_flags="--record"
+            echo "::warning title=Gate in record mode::out-of-scope documents are served by the container and logged, so this run cannot give a verdict about the site"
+          fi
+          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 --scope-log "$RUNNER_TEMP/gate-scope.jsonl" $guard_flags > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
+          guard_pid=$!
+          trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS "http://127.0.0.1:3101/api/health" >/dev/null 2>&1; then echo "gate route guard is answering"; guard_answered=1; break; fi
+            sleep 0.5
+          done
+          # GATE-guard-not-answering (1 Jan 2027): run 53080291890 ran the journeys behind a guard that never answered
+          # on 3101, and the result was 21 ECONNREFUSED failures inside the journeys, which reads as a product defect to
+          # anyone who has not read the guard. The guard's own log was to be printed by the code after the tests, and the
+          # tests' exit killed that code first, so the run could not even say why. A guard that does not answer is
+          # infrastructure: name it, print its log here, and give the shard no journey verdict at all.
+          if [ "${guard_answered:-0}" != 1 ]; then
+            echo "infra-guard" > "$RUNNER_TEMP/gate-stage"
+            echo "::error title=Gate could not run::the route guard never answered on 127.0.0.1:3101, so every journey that opens a browser or calls the API would measure a refused connection rather than the site"
+            echo "--- gate route guard log ---"
+            cat "$RUNNER_TEMP/gate-route-guard.log" 2>/dev/null || echo "(the guard wrote nothing)"
+            echo "ran=0" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          # GATE-two-reporters (31 Dec 2026): `--reporter=json --reporter=list` registers the list reporter only - the
+          # second flag replaces the first - so no JSON file was written, RAN read 0, and a shard that ran 199 journeys
+          # and passed reported "journeys ran: 0" into the evidence. That is the green-that-means-nothing shape the gate
+          # exists to refuse, arriving from inside the gate. Playwright's multi-reporter syntax is one comma-separated
+          # flag.
+          # GATE-errexit (1 Jan 2027): the runner executes this script as `bash -e`, and this line used to be a bare
+          # pipeline. A failing shard therefore killed the step right here, so every line written for the failing path -
+          # the journey count, the guard's log, the failure classifier - never ran. Shard 1 of run 53080291890 printed
+          # "128 passed", then "exit code 123", then nothing at all, and the evidence job was told 0 journeys for all
+          # four shards. The classifier was not wrong; it was unreachable. A conditional is the one place bash's errexit
+          # does not apply, so the failure is captured instead of ending the script.
+          #
+          # GATE-real-exit (1 Jan 2027): the plan used to be piped into `xargs playwright`, and xargs reports 123 for any
+          # child failure, so the step recorded 123 whatever playwright actually said and the difference between a failing
+          # journey (1) and a killed run (130+) was discarded. Reading the plan into an array runs the same list and
+          # leaves playwright's own code as the command's status, which is the number printed below.
+          mapfile -t specs < <(node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }})
+          if [ "${#specs[@]}" = 0 ]; then
+            echo "infra-shard-plan" > "$RUNNER_TEMP/gate-stage"
+            echo "::error title=Gate could not run::the shard plan printed no spec files for shard ${{ matrix.shard }}, so there is nothing to run and a green here would mean nothing"
+            echo "ran=0" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "this shard runs ${#specs[@]} spec files"
+          status=0
+          if pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json,list "${specs[@]}"; then
+            status=0
+          else
+            status=$?
+          fi
+          echo "playwright exited $status"
           # How many journeys actually ran. A shard that concludes green having started no browser is the failure this
           # gate exists to stop, so the count is read from Playwright's own report and published, not inferred.
+          # GATE-count-or-failure (31 Dec 2026): a count of zero and an absent count are different facts. The first
+          # version of this read a missing report as zero, which is how a shard that had just passed 199 journeys
+          # published "journeys ran: 0". A missing or unreadable report now fails the step: the shard ran something and
+          # cannot say what, and that is a broken pipeline rather than a journey result.
+          count_status=0
           RAN=$(node -e '
             const fs = require("node:fs");
             const file = process.env.PLAYWRIGHT_JSON_OUTPUT_NAME;
-            const raw = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-            if (!raw.trim().startsWith("{")) { process.stdout.write("0"); process.exit(0); }
-            const report = JSON.parse(raw);
-            const stats = report.stats ?? {};
-            const ran = Number(stats.expected ?? 0) + Number(stats.unexpected ?? 0) + Number(stats.flaky ?? 0);
-            process.stdout.write(String(Number.isFinite(ran) ? ran : 0));
-          ' || echo 0)
+            if (!fs.existsSync(file)) { console.error(`no Playwright report at ${file}`); process.exit(2); }
+            const raw = fs.readFileSync(file, "utf8");
+            if (!raw.trim().startsWith("{")) { console.error(`the report at ${file} is not JSON (${raw.length} bytes)`); process.exit(2); }
+            const stats = (JSON.parse(raw).stats) || {};
+            const ran = Number(stats.expected || 0) + Number(stats.unexpected || 0) + Number(stats.flaky || 0);
+            if (!Number.isFinite(ran)) { console.error(`the report stats are not numbers: ${JSON.stringify(stats)}`); process.exit(2); }
+            process.stdout.write(String(ran));
+          ') || count_status=$?
+          if [ "$count_status" != 0 ]; then
+            echo "::error title=Infrastructure, not a journey failure::the journey count could not be read, which is not the same as zero journeys"
+            echo "ran=unknown" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           echo "journeys ran: $RAN"
           echo "ran=$RAN" >> "$GITHUB_OUTPUT"
+          if [ -s "$RUNNER_TEMP/gate-route-guard.log" ]; then
+            echo "--- gate route guard: routes this gate cannot represent ---"
+            cat "$RUNNER_TEMP/gate-route-guard.log"
+          fi
+          # GATE-harness-failure (owner, 1 Jan 2027): a journey that failed because its own fixture server never
+          # started says nothing about the site. When EVERY failure in this shard is that shape, the shard has no
+          # verdict and the gate must say "could not run" rather than "the commit is broken". One assertion anywhere
+          # keeps it a journey failure, so a broken site can never be excused by a fixture that also failed.
+          if [ $status -ne 0 ]; then
+            verdict=$(node scripts/gateHarnessFailure.mjs "$PLAYWRIGHT_JSON_OUTPUT_NAME" "$RUNNER_TEMP/gate-scope.jsonl" || echo '{"kind":"unknown"}')
+            echo "failure class: $verdict"
+            kind=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).kind||""))}catch{process.stdout.write("")}})')
+            # GATE-scope-as-a-class (owner, 1 Jan 2027): the count of failures the guard itself caused, so the evidence can
+            # say "K could not be measured here" instead of folding them into "the commit is broken".
+            echo "failures=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).failures||0))}catch{process.stdout.write("0")}})')" >> "$GITHUB_OUTPUT"
+            echo "scope=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).scope||0))}catch{process.stdout.write("0")}})')" >> "$GITHUB_OUTPUT"
+            if [ "$kind" = "fixture" ]; then
+              echo "infra-fixture" > "$RUNNER_TEMP/gate-stage"
+              echo "::error title=Gate could not run::$verdict"
+            fi
+            if [ "$kind" = "scope" ]; then
+              echo "::error title=Gate cannot represent these routes (scope, not a verdict about the site)::$verdict"
+            fi
+          fi
           exit $status
 
       - name: Record what this shard actually did
@@ -329,8 +543,10 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           TARGET_SHA: ${{ inputs.sha }}
-          IMAGE_REFERENCE: ${{ needs.image.outputs.reference }}
+          IMAGE_REFERENCE: skipwait-api-gate:${{ inputs.sha }} (from the build job's artifact)
           JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
+          JOURNEYS_FAILED: ${{ steps.journeys.outputs.failures }}
+          JOURNEYS_SCOPE: ${{ steps.journeys.outputs.scope }}
         run: |
           set -uo pipefail
           # The stage file is written before each step that can fail, so it names what was being attempted even when the
@@ -338,7 +554,7 @@ jobs:
           # gate could not run": one is a broken site, the other a broken pipeline.
           stage=$(cat "$RUNNER_TEMP/gate-stage" 2>/dev/null || echo "not-started")
           cat > "$RUNNER_TEMP/gate-outcome.json" <<JSON
-          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}}
+          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}, "failed": ${JOURNEYS_FAILED:-0}, "scope": ${JOURNEYS_SCOPE:-0}}
           JSON
           cat "$RUNNER_TEMP/gate-outcome.json"
 
@@ -377,6 +593,19 @@ jobs:
           ref: ${{ inputs.sha }}
           fetch-depth: 1
 
+      # The verdict module is harness too, and it has the same problem as the guard and the classifier: the tree at the
+      # target sha carries the version that was merged there, not the version this workflow was dispatched with. Read it
+      # from the workflow's own ref so a change to the verdict logic is exercised by the run that dispatches it.
+      - name: Take the verdict module from the ref this workflow came from
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          ref="${WORKFLOW_REF#*@}"
+          git fetch -q --depth=1 origin "$ref"
+          git show "FETCH_HEAD:scripts/journeyGateVerdict.mjs" > scripts/journeyGateVerdict.mjs
+          echo "verdict module from $ref ($(wc -c < scripts/journeyGateVerdict.mjs) bytes)"
+
       - name: Collect what each shard did
         uses: actions/download-artifact@v4
         with:
@@ -389,7 +618,7 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           EXPECTED_SHA: ${{ inputs.sha }}
-          IMAGE: ${{ needs.image.outputs.reference }}
+          IMAGE: skipwait-api-gate:${{ inputs.sha }} (from the build job's artifact)
           JOURNEYS_RESULT: ${{ needs.journeys.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
           OUTCOMES: ${{ runner.temp }}/gate-outcomes
