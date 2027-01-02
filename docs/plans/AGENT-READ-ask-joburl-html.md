@@ -48,3 +48,4 @@
 ## Status
 
 - AGENT-READ-ask-joburl-html: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6697 — 2027-01-02 — branch agent/queue/agent-read-ask-joburl-html-20270102
+  Evidence — AGENT-READ-ask-joburl-html — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6697 — 2027-01-02 · Branch agent/queue/agent-read-ask-joburl-html-20270102 @ f9aba08d9c, merged with origin/main 895bc7c5c8 · Red first: 2 test files failed to import (shared/askJobUrlHtml.test.ts, scripts/askJobUrlFunction.test.ts) before the helpers and /ask function existed · Gate: check 0 · check:worker 0 · token audit OK · migration lint OK · deploy triggers OK · focused vitest 3 files / 49 tests passed · full local vitest 2085 files / 38879 tests passed, 15 env-dependent files / 21 tests failed on this Mac (process hooks, rate limits, a D-PENDING file on main), none in this change · build 0 · Live: pending merge and deploy · Left out / follow-ups: live readback curl after deploy
