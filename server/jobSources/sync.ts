@@ -290,6 +290,7 @@ export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedB
 import { isPerOrgCatalogProvider } from "./cadence";
 import { boardCursorOffset } from "./boardCursor";
 import type { BoardPassEnd } from "./boardCursor";
+import { invalidateDirectorySnapshot } from "../directorySnapshotInvalidation";
 
 export { boardCursorOffset, boardEndedAtCap, boardPassOf, boardReadWholeEver, formatBoardPass, isPartialBoardCursor } from "./boardCursor";
 
@@ -659,6 +660,9 @@ export function createJobCatalogSync(
     // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
     // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
     // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
+    // DIRECTORY-list-cache: a sweep that published boards has just changed what the directory means to a search (a
+    // company's open jobs), so this process drops its snapshot rather than serving the pre-sweep copy for the bound.
+    if (boardsPublished > 0) invalidateDirectorySnapshot("catalog-sync");
     const cause = firstError === undefined ? {} : { firstError };
     const notes = cadenceNotes.length + readNotes.length > 0 ? { notes: [...cadenceNotes, ...readNotes] } : {};
     if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause, ...notes };

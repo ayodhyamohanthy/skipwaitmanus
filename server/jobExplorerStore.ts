@@ -95,8 +95,15 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
 } as const;
 /**
  * JOBS-search-scale (section 4.4): the full-catalog facets cannot meet the 400 ms p95 target on
- * 1M rows, so a normalized query's total and facets are cached for 60 s. The job page and the
- * presence verdict are always read fresh; only the aggregates are reused.
+ * 1M rows, so a normalized query's total and facets are cached for 60 s.
+ *
+ * DIRECTORY-presence-intent (2 Jan 2027): this used to say "the presence verdict is always read fresh". It was not
+ * true of this cache and the code is right rather than the sentence: a cached aggregate keeps the presence set it was
+ * counted with, because a total counted against one presence set and a page filtered by a newer one would disagree
+ * with itself - the page could show rows the total never counted. So for up to this TTL the jobs page can show a
+ * company as having an available referrer after it stopped being true, and that is the deliberate trade rather than an
+ * oversight. The verdict read on its own (presentCompanyIds / presentCompanyIdsAll outside a cached aggregate) is
+ * live, and the search snapshot's own presence read is live per request.
  */
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;

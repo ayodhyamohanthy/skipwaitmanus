@@ -14,6 +14,7 @@ import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { operatorDomains } from "./flowBaseline";
+import { invalidateDirectorySnapshot } from "./directorySnapshotInvalidation";
 
 export class CompanyConflictError extends Error { constructor(message: string) { super(message); this.name = "CompanyConflictError"; } }
 export class CompanyNotFoundError extends Error { constructor() { super("This company could not be found"); this.name = "CompanyNotFoundError"; } }
@@ -71,6 +72,7 @@ export async function createCompany(input: AdminCompanyCreate, now: Date = new D
   // write. Without dropping it the new company is invisible for up to the bound and the caller gets a 404 for a company it
   // just created - which is exactly what the mobile-v2 e2e caught.
   invalidateDirectoryListing();
+  invalidateDirectorySnapshot("admin-create");
   return reread(id);
 }
 
@@ -96,6 +98,7 @@ export async function updateCompany(id: number, patch: AdminCompanyUpdate, now: 
   }
   // Same rule as createCompany: an edit must be visible to the read-back that answers the caller.
   invalidateDirectoryListing();
+  invalidateDirectorySnapshot("admin-update");
   return reread(id);
 }
 
