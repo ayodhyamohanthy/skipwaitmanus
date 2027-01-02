@@ -21,7 +21,7 @@ import {
   VOUCH_AI_BRIEF_INPUT_MAX_CHARS, VOUCH_AI_BRIEF_MAX_TOKENS, VOUCH_AI_BRIEF_TIMEOUT_MS, VOUCH_AI_BRIEF_UNAVAILABLE,
   type VouchAiBrief,
 } from "../shared/vouchEvidence";
-import { routeChat } from "./_core/modelRouter";
+import { aiUnavailableFallback, routeChat } from "./_core/modelRouter";
 import {
   VOUCH_AI_BRIEF_SYSTEM_PROMPT, buildVouchAiBriefUserPrompt, extractVouchResumeText, parseVouchAiBrief,
   runVouchAiBrief, type VouchBriefDeps, type VouchBriefInputs,
@@ -76,7 +76,7 @@ describe("routeChat timeoutMs (VOUCH-backend)", () => {
     const result = await routeChat({
       system: "system", user: "user", fallback: "deterministic fallback", maxTokens: 700, canonicalPersonId: 7, timeoutMs: 25,
     });
-    expect(result).toBe("deterministic fallback");
+    expect(result).toBe(aiUnavailableFallback("deterministic fallback"));
     expect(signal?.aborted).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
   });
