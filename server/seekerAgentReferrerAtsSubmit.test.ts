@@ -316,7 +316,7 @@ describe("person ATS submit route and the agent send route (D-443 (2), D-710000)
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await request(h.app).post(`/api/agent/v1/requests/${REQUEST_ID}/ats-submit`).set("Authorization", `Bearer ${KEY}`).send({});
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSendScope });
+    expect(res.body).toEqual({ code: "referrer_ats_send_scope", error: AGENT_ERROR.referrerAtsSendScope });
     expect(h.get).not.toHaveBeenCalled();
   });
 });

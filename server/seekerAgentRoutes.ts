@@ -8467,13 +8467,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   app.post("/api/agent/v1/requests/:requestId/ats-submit", referrerAtsSubmitLimit, async (req, res) => {
     const action = "agent.referrer_ats_submit_sent";
-    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json({ error: "Not found" });
+    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json(agentErrorBody("not_found", "Not found"));
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
     const requestId = referrerAtsSubmitId(req);
     if (!grant.canSend) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: requestId === null ? "invalid request id" : `request ${requestId}` });
-      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSendScope });
+      return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSendScope, AGENT_ERROR.referrerAtsSendScope));
     }
     if (requestId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
@@ -8483,13 +8483,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerAtsSubmit || typeof send !== "function") {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerAtsSubmitUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
     }
     try {
       const access = await deps.referrerAtsSubmit.access(grant.userId);
       if (!access) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnverified, AGENT_ERROR.referrerAtsSubmitUnverified));
       }
       const receipt = await send(grant.userId, requestId);
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
@@ -8501,7 +8501,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       reportAgentFailure(res, "referrerAtsSubmitUnavailable");
-      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+      return noStore(res).status(503).json(agentErrorBody(AGENT_ERROR_CODE.referrerAtsSubmitUnavailable, AGENT_ERROR.referrerAtsSubmitUnavailable));
     }
   });
 

@@ -2564,6 +2564,7 @@ export const AGENT_ERROR_CODE = {
   referrerAtsSubmitUnverified: "referrer_ats_submit_unverified",
   referrerAtsSubmitNotAvailable: "referrer_ats_submit_not_available",
   referrerAtsSubmitUnavailable: "referrer_ats_submit_unavailable",
+  referrerAtsSendScope: "referrer_ats_send_scope",
   vouchScope: "vouch_scope",
   dmsScope: "dms_scope",
   dmsKey: "dms_key",
