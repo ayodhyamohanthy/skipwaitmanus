@@ -6,7 +6,7 @@
 // point keeps "playwright/test": it connects to the provider itself and needs no injected fixture. Both resolve to the
 // same playwright-core, and the journey module is shared.
 import { test } from "@playwright/test";
-import { runAskAndAccept, runSuspendedSignIn } from "./journeys";
+import { runAskAndAccept, runCatalogSteps, runSuspendedSignIn } from "./journeys";
 import { parseNoShowExpectation, suspendedJourneyRequired } from "./noShowExpectation";
 
 // P0-device-no-show-state (D-1165): missing or invalid NO_SHOW_EXPECTED fails here, before any SDK page is requested.
@@ -20,6 +20,12 @@ test("seeker asks for a referral and the referrer accepts it", async ({ page }, 
     await info.attach("leftovers", { body: leftovers.join("\n"), contentType: "text/plain" });
     console.warn(`device run: ${info.project.name} - ${leftovers.join("; ")}`);
   }
+  if (failure) throw failure;
+});
+
+// QA-device-journey-split (2 Jan 2027): the catalogue readings, on their own budget. See the iOS entry point for why.
+test("the catalogue's jobs screens hold on a real device", async ({ page }, info) => {
+  const { failure } = await runCatalogSteps(page, info);
   if (failure) throw failure;
 });
 

@@ -440,13 +440,26 @@ jobs:
           # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
           serial_args=()
           if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
-          serial_limit=900
-          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_limit=2400; fi
-          timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
-            playwright test "${serial_args[@]}" < /dev/null
-          code=$?
-          echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
-          exit $code
+          # QA-device-journey-split (2 Jan 2027): one budget for the whole suite meant the journey's tail could delete
+          # every step behind it. On 2 Jan the run was killed at exactly 900s after the catalogue steps and before the
+          # ask/accept steps, and a nightly reads that as a red journey rather than as a budget running out. Each
+          # journey now runs in its own invocation with its own limit: the catalogue's four readings get 8 minutes, the
+          # ask/accept journey keeps the 900s it had (2400 when a serial run works two devices), and the suspended
+          # notice gets 8. A limit that kills one journey no longer takes the others' readings with it.
+          status=0
+          run_journey() {
+            local title="$1" limit="$2"
+            echo "--- android journey: ${title} (limit ${limit}s)"
+            timeout --signal=SIGINT --kill-after=30 "$limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+              playwright test "${serial_args[@]}" -g "$title" < /dev/null
+            local code=$?
+            echo "android journey \"${title}\" exit=$code (124 means the ${limit}s limit killed it)"
+            if [ "$code" -ne 0 ]; then status=$code; fi
+          }
+          run_journey "catalogue's jobs screens" 480
+          run_journey "seeker asks for a referral" "$( [ "${DEVICE_SERIAL:-}" = "1" ] && echo 2400 || echo 900 )"
+          run_journey "suspended account" 480
+          exit $status
 
       # BUG-8058: the device phase runs for minutes per runner, so a deploy that begins after the before-read is
       # invisible to every guard above. Read the served sha again after both device runners - with always(), so a
