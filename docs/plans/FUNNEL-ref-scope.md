@@ -48,3 +48,4 @@
 ## Status
 
 - FUNNEL-ref-scope: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check) — 1 Jan 2027, origin/main `b210b26074`; session `DeepSeek V4.1 Flash 1214 · 2aee`.
+- FUNNEL-ref-scope: in progress — DeepSeek V4.1 Flash 1214 · f23a — 2027-01-02 — branch agent/queue/funnel-ref-scope
