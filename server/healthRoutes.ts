@@ -15,10 +15,13 @@ export type DbProbeFacts={maxConnections?:number|string|null;threadsConnected?:n
 /** A connection number the database reported as a string, or null when it reported none. */
 function numOrNull(value:unknown):number|null{const n=typeof value==="string"?Number(value):typeof value==="number"?value:NaN;return Number.isFinite(n)?n:null}
 
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;resolveIdentity?:(req:Request)=>Promise<{account:{id:number;role?:string}}|null|undefined>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;lastAttempt?:()=>{attempt:number;reason:string;dbMs:number|null;connections:number|null}|null;dbPing?:()=>Promise<number|DbProbeFacts|void>;resolveIdentity?:(req:Request)=>Promise<{account:{id:number;role?:string}}|null|undefined>;productProbe?:()=>Promise<{directoryMs:number;pageMs:number}>;readyBudgetMs?:number;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture;poolBusy?:()=>{count:number;sinceMs:number};aiProvider?:()=>"configured"|"unconfigured";aiFailure?:()=>{transport:string;status:number|null;code:string}|null};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
- const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
+ // AI-UNCONFIGURED-LOUD (owner, 1 Jan 2027): a deployment with no AI provider answered every AI surface from a
+ // deterministic fallback and nothing said so. The public body carries one fixed word and no variable names - the
+ // same rule the latency route follows - so an outside probe can see the state without learning our configuration.
+ const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha(),...(deps.poolBusy?{poolBusy:deps.poolBusy()}:{}),...(deps.aiProvider?{aiProvider:deps.aiProvider()}:{})});
  const now = deps.now ?? Date.now;
  const processStartMs = deps.processStartMs ?? JOBS_PROCESS_START_MS;
  const jobs = deps.jobs ?? SCHEDULED_JOBS;
@@ -136,5 +139,8 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   }
   res.status(200).json(body);
  });
- app.get("/api/health",async(_req,res)=>{const ready=deps.isReady();res.set("Cache-Control","no-store").status(200).json({ok:true,...await common(),schemaReconciled:ready,schemaReconcileState:ready?"ready":deps.lastError()?"failed":"validating",containerStartingRetries:containerStartingRetries()})});
+ // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): no lane can read the Worker console, so the last completion failure rides on
+ // this route. It is transport, status and a closed code only - no model id, no provider message, no key, no request
+ // text - which is what lets it sit on a public body. Every other plane stays exactly as it was.
+ app.get("/api/health",async(_req,res)=>{const ready=deps.isReady();res.set("Cache-Control","no-store").status(200).json({ok:true,...await common(),schemaReconciled:ready,schemaReconcileState:ready?"ready":deps.lastError()?"failed":"validating",containerStartingRetries:containerStartingRetries(),...(deps.aiFailure?{aiFailure:deps.aiFailure()}:{})})});
 }

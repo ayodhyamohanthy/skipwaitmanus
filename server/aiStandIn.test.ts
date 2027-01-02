@@ -5,6 +5,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ai from "./ai";
+import { aiUnavailableFallback } from "./_core/modelRouter";
 import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
 import type * as DurableRateLimit from "./_core/durableRateLimit";
 
@@ -213,10 +214,13 @@ describe("server/ai.ts against the stand-in provider", () => {
     expect((await seenRequests()).count).toBe(7);
   });
 
-  it("sends the GPT-5 request shape through the configured provider and the legacy transport", async () => {
+  it("sends the configured provider's own request shape and the legacy GPT-5 shape", async () => {
     await expect(ai.runCareerCopilot({ ...ACTOR, message: "Next step?", context })).resolves.toBe(MOCK_CHAT_TEXT);
     const configured = (await seenRequests()).last;
-    expect(configured).toMatchObject({ model: "stand-in-mini", max_completion_tokens: 700, reasoning_effort: "none" });
+    expect(configured).toMatchObject({ model: "stand-in-mini", max_completion_tokens: 700 });
+    // AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): stand-in-mini is not in a reasoning family, so the configured
+    // body carries no reasoning_effort field. Before this change it carried "none" for every configured model id.
+    expect(configured).not.toHaveProperty("reasoning_effort");
     expect(configured).not.toHaveProperty("max_tokens");
     expect(configured).not.toHaveProperty("temperature");
 
@@ -246,8 +250,10 @@ describe("server/ai.ts against the stand-in provider", () => {
     await control("/__mode", { mode: "slow", delayMs: 1000 });
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => realTimeout(ms >= 1000 ? 150 : ms));
-    await expect(helpers[0].run(ACTOR.canonicalPersonId)).resolves.toEqual(copilotFallback);
-    await expect(helpers[6].run(ACTOR.canonicalPersonId)).resolves.toEqual(pitchFallback);
+    // BEDROCK-ai-provider (1 Jan 2027): a configured provider that times out now answers with the fallback plus the
+    // unavailable notice, so the member is told no model answered instead of receiving a draft that reads like one.
+    await expect(helpers[0].run(ACTOR.canonicalPersonId)).resolves.toBe(aiUnavailableFallback(copilotFallback as string));
+    await expect(helpers[6].run(ACTOR.canonicalPersonId)).resolves.toBe(aiUnavailableFallback(pitchFallback as string));
   });
 
   it("falls back on an empty completion after reasoning", async () => {

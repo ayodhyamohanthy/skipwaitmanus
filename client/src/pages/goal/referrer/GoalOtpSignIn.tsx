@@ -55,7 +55,9 @@ export function GoalOtpSignIn({ onSignedIn, inviteCode = "", passwordEveryoneEna
   const { resendIn, setResendIn } = useCodeResendCountdown();
   const normalizedEmail = email.trim().toLowerCase();
   const finish = () => { if (onSignedIn) onSignedIn(); else window.location.reload(); };
-  const passkeySignedIn = () => { rememberGoalWorkEmail(email, inviteCode); recordReferDoorSignInFinish(); finish(); };
+  // REFER-passkey-remember (D-4002): hand off the address the passkey verify route just confirmed; the typed
+  // field is only a fallback for an older server answer without it.
+  const passkeySignedIn = (verifiedEmail?: string) => { rememberGoalWorkEmail(typeof verifiedEmail === "string" && verifiedEmail.trim() ? verifiedEmail : email, inviteCode); recordReferDoorSignInFinish(); finish(); };
 
   const send = async () => {
     if (busy) return;

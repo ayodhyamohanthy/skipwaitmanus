@@ -12,6 +12,8 @@
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
 import { companyImportRequestSchema } from "../shared/companyImport";
 import { applyCompanyImportPlan, buildCompanyImportPlan, drizzleCompanyImportDeps, type CompanyImportDeps } from "./companyDirectoryImport";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
@@ -86,6 +88,12 @@ const PUBLIC_LIST_CACHE = "public, max-age=60, s-maxage=600, stale-while-revalid
 
 function failure(res: Response, error: unknown, fallback: string) {
   res.set("Cache-Control", "no-store");
+  // POOL-queue-bound (1 Jan 2027): the pool refused this read, so the query never ran and nothing was left half-done.
+  // It answers the retryable 503 carrying the sentence the browser retries on, instead of a 500 nothing retries.
+  if (isPoolQueueFull(error)) {
+    notePoolBusyRefusal();
+    return res.status(503).set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+  }
   if (error instanceof CompanyDirectoryUnavailableError) return res.status(503).json({ error: error.message });
   if (error instanceof CompanyNotFoundError) return res.status(404).json({ error: error.message });
   if (error instanceof CompanyConflictError) return res.status(409).json({ error: error.message });

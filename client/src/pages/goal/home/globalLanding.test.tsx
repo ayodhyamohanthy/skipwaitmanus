@@ -68,6 +68,68 @@ describe("global landing hero", () => {
     expect(link?.textContent).toContain(GLOBAL_LANDING.createAccountLink);
   });
 
+  // Owner review of the public landing, 2 Jan 2027 (phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): "I had to read below the
+  // search box to understand what skipwait actually does", and "Beside 'Create a free account,' explain which step
+  // needs an account and what I'll see after signing up". One line above the field, one under the door row.
+  it("says what the product does above the field, and what the account is for under the door row", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const bar = container.querySelector('[data-testid="landing-bar"]') as HTMLElement;
+    const lead = container.querySelector('[data-testid="landing-bar-lead"]') as HTMLElement;
+    expect(lead.textContent).toBe(GLOBAL_LANDING.barLead);
+    // Above the field: the lead is the bar's first element, and it precedes the input in document order.
+    expect(bar.firstElementChild).toBe(lead);
+    const input = bar.querySelector("input[data-sw-bar-input]") as HTMLElement;
+    expect(lead.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Beside the door: the note follows the create-account link, inside the same bar.
+    const door = container.querySelector('[data-testid="landing-create-account"]') as HTMLElement;
+    const note = container.querySelector('[data-testid="landing-account-note"]') as HTMLElement;
+    expect(note.textContent).toBe(GLOBAL_LANDING.createAccountNote);
+    expect(door.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.closest('[data-testid="landing-bar"]')).toBe(bar);
+    // It names the step the account is for, and what comes after it.
+    expect(GLOBAL_LANDING.createAccountNote).toMatch(/no account needed to search/i);
+    expect(GLOBAL_LANDING.createAccountNote).toMatch(/sign in to send/i);
+  });
+
+  // LANDING-after-you-ask (owner, 2 Jan 2027): three reviews asked how a referrer is verified, how long it takes and
+  // what happens after a request is sent. The section answers all three on the page, in the served HTML too.
+  it("answers what happens after you ask, how a referrer is verified and how long it takes", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const section = container.querySelector('[data-testid="landing-what-happens"]');
+    expect(section?.querySelector("h2")?.textContent).toBe(GLOBAL_LANDING.afterH2);
+    expect(section?.querySelectorAll("li")).toHaveLength(GLOBAL_LANDING.afterSteps.length);
+    for (const step of GLOBAL_LANDING.afterSteps) expect(section?.textContent).toContain(step);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterWaiting);
+    // Owner, 2 Jan 2027: the section says what a visitor can see before an account exists, not only the landing's
+    // own "Explore before signing in".
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterBrowse);
+    for (const fact of [GLOBAL_LANDING.afterVerify, GLOBAL_LANDING.afterTiming, GLOBAL_LANDING.afterWhere, GLOBAL_LANDING.afterCost]) {
+      expect(section?.textContent).toContain(fact);
+    }
+    // The privacy page is linked, never restated.
+    expect(section?.querySelector('a[href="/privacy"]')).not.toBeNull();
+    expect(section?.querySelector('a[href="/pricing"]')).not.toBeNull();
+    // The two claims the reviews got wrong are named, not implied.
+    expect(GLOBAL_LANDING.afterTiming).toMatch(/no matching queue/i);
+    expect(GLOBAL_LANDING.afterVerify).toMatch(/not a job title, a team or seniority/i);
+    // Nothing promises a reply time or an outcome.
+    expect(`${GLOBAL_LANDING.afterTiming} ${GLOBAL_LANDING.afterWhere}`).not.toMatch(/\b(usually|typically|within \d+ (hours|days))\b/i);
+  });
+
+  it("serves the after-you-ask section in the initial HTML, not only after the bundle runs", () => {
+    const doc = servedLanding();
+    const section = doc.querySelector('[data-testid="landing-what-happens"]');
+    expect(section?.querySelector("h2")?.textContent).toBe(GLOBAL_LANDING.afterH2);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterWaiting);
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterVerify);
+  });
+
+  it("serves the lead and the account note in the initial HTML, not only after the bundle runs", () => {
+    const doc = servedLanding();
+    expect(doc.querySelector('[data-testid="landing-bar-lead"]')?.textContent).toBe(GLOBAL_LANDING.barLead);
+    expect(doc.querySelector('[data-testid="landing-account-note"]')?.textContent).toBe(GLOBAL_LANDING.createAccountNote);
+  });
+
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
     const doc = servedLanding();
     expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);

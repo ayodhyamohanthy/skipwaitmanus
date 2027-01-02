@@ -267,6 +267,9 @@ describe("login rule: referrer", () => {
     expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(true);
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
+    // REFER-password: the password sign-in above now remembers the work email and first-sign-in marker; this
+    // test is a fresh visit, so clear the device storage before rendering (expectations unchanged).
+    localStorage.clear();
     window.history.replaceState({}, "", "/sign-in?intent=referrer");
     render(<SignIn />);
     // Referrer surfaces never show a personal email or social login; the work-email password option is

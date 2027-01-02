@@ -911,7 +911,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       return { ok: true, doc };
     } catch (reason) {
       autoUploadRef.current = null;
-      setSendError(reason instanceof Error ? reason.message : "We could not save your selected resume. Try again.");
+      setSendError(askErrorMessage(reason, "We could not save your selected resume. Try again."));
       return { ok: false, doc: null };
     }
   };
@@ -1168,7 +1168,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("saved");
     } catch (reason) {
       setDraftState("idle");
-      setSendError(reason instanceof Error ? reason.message : "We could not save your draft. Try again.");
+      setSendError(askErrorMessage(reason, "We could not save your draft. Try again."));
     }
   };
 
@@ -1198,7 +1198,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       try {
         await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
       } catch (reason) {
-        setSendError(reason instanceof Error ? reason.message : "We could not save your draft. Try again.");
+        setSendError(askErrorMessage(reason, "We could not save your draft. Try again."));
         return;
       }
     }

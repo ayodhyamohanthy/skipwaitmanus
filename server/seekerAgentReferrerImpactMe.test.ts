@@ -129,7 +129,7 @@ describe("agent private impact summary switches and unavailable store (D-443 (2)
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe("agent private impact summary switches and unavailable store (D-443 (2)
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_impact_me_unavailable"});
     expect(app.access).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_impact_me_read", outcome: "failure", userId: 7, grantId: 1 }));
@@ -152,7 +152,7 @@ describe("agent private impact summary switches and unavailable store (D-443 (2)
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_impact_me_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_impact_me_read", outcome: "denied", userId: 7, grantId: 1 }));
@@ -163,7 +163,7 @@ describe("agent private impact summary switches and unavailable store (D-443 (2)
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_impact_me_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_impact_me_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -172,7 +172,7 @@ describe("agent private impact summary switches and unavailable store (D-443 (2)
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_impact_me_unavailable"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_impact_me_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -214,7 +214,7 @@ describe("GET /api/agent/v1/referrer-impact/me (D-443 (2), D-610000)", () => {
     const extra = makeApp({ summary: { ...POPULATED, extra: "never echoed" } as Summary });
     const extraRes = await readRequest(extra.app);
     expect(extraRes.status).toBe(503);
-    expect(extraRes.body).toEqual({ error: UNAVAILABLE });
+    expect(extraRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_impact_me_unavailable"});
     expect(JSON.stringify(extraRes.body)).not.toContain("never echoed");
   });
 
@@ -232,7 +232,7 @@ describe("GET /api/agent/v1/referrer-impact/me (D-443 (2), D-610000)", () => {
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_impact_me_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_impact_me_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -276,7 +276,7 @@ describe("agent private impact summary auth refusals (D-443 (2), D-610000)", () 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -286,7 +286,7 @@ describe("agent private impact summary auth refusals (D-443 (2), D-610000)", () 
     for (let i = 0; i < 30; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

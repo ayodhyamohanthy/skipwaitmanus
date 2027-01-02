@@ -1,6 +1,6 @@
 # DEPLOY-honour-dispatched-head: resolve-target honours the dispatched head or refuses loudly (incident #7856)
 
-**Registration only · 1 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-271828182845904523536.md) · `agent/queue/deploy-honour-dispatched-head` · no dependencies (incident fix).
+**Done · 1 Jan 2027 · `done` · Tier 2 · ROADMAP.** [Decision](../decisions/D-271828182845904523536.md) · `agent/queue/deploy-honour-dispatched-head` · no dependencies (incident fix).
 
 **Human:** on 1 Jan 2027 every Deploy API (Cloudflare Containers) run has been failing the new step `The commit this run was asked for is the commit it shipped` (PR #7840) while still deploying: the latest run, 53113097573, was dispatched for `a988afe1d6` and shipped `4391d026b1` because the resolver picks the newest journey-tested main commit at execution. The owner's fix shape in `docs/deploy-target-mismatch.md` has three steps; only the red verdict (steps 2-3) exists. Production keeps moving but incident #7856 stays open, the board reads `No open incident: red`, and **landings are held** (D-520 (5)).
 
@@ -15,7 +15,7 @@
 
 ## What to build (`owns`)
 
-`.github/workflows/deploy-api.yml`, `scripts/releaseTarget.mjs`, `scripts/releaseTarget.test.ts`, `scripts/deployTargetDecision.mjs`, `scripts/deployTargetDecision.test.ts`, `docs/deploy-target-mismatch.md`, this packet and its row file.
+`.github/workflows/deploy-api.yml`, `scripts/releaseTarget.mjs`, `scripts/releaseTarget.test.ts`, `scripts/deployTargetDecision.mjs`, `scripts/deployTargetDecision.test.ts`, `docs/deploy-target-mismatch.md`, the two workflow shape pins that quote the changed lines (`scripts/deployResolveAnchor.test.ts`, `server/deployTipOnly.test.ts`), the ruling below, this packet and its row file.
 
 - **Decide the pair in the tested decision script.** `scripts/deployTargetDecision.mjs` gains the requested head (`headSha` is already an input of `decideDeployTarget`): when the requested head differs from the resolved target, honour the requested head if it qualifies under the release rule — its own tree executed and passed the required jobs and the journeys, and shipping it does not move production backwards — so `resolve-target` builds that head and `deploy target` equals `deploy requested`; when it does not qualify (no journey evidence, CI not concluded, not on main, production already ahead of it) the run refuses with `blocked` and a reason that names both shas and why, instead of silently shipping a different commit. Production already serving or passing the requested head stays a quiet `nothing owed`.
 - **Keep every guarantee.** Never ship a commit whose own tree has not passed the journeys (`RELEASE-target-journey-tested` stays whole); never downgrade production past a commit it already serves; keep the bounded walk and its budget (`WALK_BUDGET_MS`, `TARGET_CAP`); keep D-1241's blocked on an empty/unreadable target; **do not weaken or remove the red verdict step** (`.github/workflows/deploy-api.yml:554-598`) — it must pass because the run shipped what it was dispatched for.
@@ -23,6 +23,14 @@
 - **Close the incident on proof.** Once a Deploy API run on the merged fix ships the commit it was dispatched for, or is green because nothing was owed, comment on #7856 with the run id, the requested, resolved and answered shas and close it. Update `docs/deploy-target-mismatch.md` with the resolved rule and the closure.
 
 **Not in scope:** the deploy gates and readiness polls, the Cloudflare container build or image, the deploy-pages web resolver, the release gate's own evidence walk, the red verdict's wording beyond what the decision needs, prices, money, login, identity, privacy, legal text or ranking order.
+
+## Built (1 Jan 2027, Claude Code · db76; branch `agent/queue/deploy-honour-dispatched-head`)
+
+- **`requestedHeadVerdict` (`scripts/releaseTarget.mjs`)** judges the one head the run was dispatched for on the walk's and the gate's evidence: `qualified` (its own green run executed the required jobs and the journeys, or an identical tree was tested), `pending` (its own run is still queued or running), `refused` with the run and reason (red, green without journeys, superseded before any verdict, no run at all, not a full sha). `--requested <sha>` prints `requested_state=`/`requested_why=` and always exits 0; a read error is a refusal carrying the error.
+- **`decideDeployTarget` (`scripts/deployTargetDecision.mjs`)** decides about that head when its verdict is passed: `ship what was requested` (production behind it, verdict qualified or pending), `nothing owed` (production runs it or is ahead), `blocked: <reason>` naming the requested head, its reason and the newest journey-tested commit that is not shipped in its place; diverged and unreadable shas stay blocked. `decisionOutputs` adds `target=` and `decision=`. Calls without a verdict keep their old answers.
+- **`resolve-target` (`.github/workflows/deploy-api.yml`)** prints `deploy requested:`, asks for the verdict, runs the journey-tested walk only for a refusal (same cap and budget), computes live-vs-requested ancestry, and takes `target`, `deploy target:` and `decision:` from the decision. The blocked `exit 1`, the notice path, `deployFallbackReport` and the verdict step `The commit this run was asked for is the commit it shipped` are unchanged; the verdict now passes because `target` is the requested head.
+- **Ruling [D-1000…73514](../decisions/D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000073514.md) (8/10):** a head whose own CI is still running ships, because a dispatch can only name main's tip and the catch-up fires exactly when that tip's run starts; refusing it would freeze production, and the release gate already waits for that run and refuses anything but green with the journeys. This narrows the "CI not concluded" example above.
+- **Red first:** 8 verdict pins and the CLI pin in `scripts/releaseTarget.test.ts`, 9 decision pins and 2 workflow-shape pins in `scripts/deployTargetDecision.test.ts` failed before the change (function missing, outputs missing, lines absent) and pass after; all 26 test files that read `deploy-api.yml` pass (783 tests).
 
 ## 10/10 precheck (D-437)
 
@@ -45,4 +53,5 @@
 
 ## Status
 
-- DEPLOY-honour-dispatched-head: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `005b9eeda0`, 1 Jan 2027; packet and row only, no runtime change yet.
+- DEPLOY-honour-dispatched-head: review — Claude Code · db76 — 2027-01-01 — branch agent/queue/deploy-honour-dispatched-head; built red-first, open leg: one real Deploy API run on the merged fix whose requested, resolved and answered shas agree, then close #7856 (registered by CEO review, D-085, D-515 stand-in, on origin/main `005b9eeda0`).
+- DEPLOY-honour-dispatched-head: done — live proof passed — Claude Code · db76 — 2027-01-01 — PR #7924 merged as `b74ddd2765`. Deploy API run 53129474640 (started 11:04 UTC, after the merge) logged `deploy requested:` and `deploy target:` both `032e9501439765c2417e988cd850f091fbc8bd69` with `decision: ship what was requested` (its own CI run 53129078516 was pending, then green, and the release gate waited for it); the step `The commit this run was asked for is the commit it shipped` passed; `/api/health/ready` answered `commitSha` `032e9501439765c2417e988cd850f091fbc8bd69` on three reads at 11:35 UTC. Incident #7856 commented and closed with those shas and the run id.

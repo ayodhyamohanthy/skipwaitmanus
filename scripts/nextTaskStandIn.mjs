@@ -23,11 +23,18 @@ export const STAND_IN_FOCUS = Object.freeze([
   "the D-481 final-version list (docs/plans/FINAL-open-all.md): a switched-off feature with no finishing row",
 ]);
 
+/** Epoch ms from the clock forms callers use: a Date (tests, preview, default) or an epoch-ms number (the picker CLI's `now`). */
+function epochMs(now) {
+  if (now instanceof Date) return now.getTime();
+  if (typeof now === "number" && Number.isFinite(now)) return now;
+  return Date.now();
+}
+
 /** A focus for one session name and UTC hour: the same session keeps its focus within the hour, and rotates each hour. */
 export function standInFocus(who, now = new Date()) {
   let hash = 0;
   for (const ch of String(who ?? "")) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-  const hour = Math.floor(now.getTime() / 3_600_000);
+  const hour = Math.floor(epochMs(now) / 3_600_000);
   return STAND_IN_FOCUS[(hash + hour) % STAND_IN_FOCUS.length];
 }
 

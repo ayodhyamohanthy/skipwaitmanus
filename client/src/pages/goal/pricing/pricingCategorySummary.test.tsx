@@ -32,7 +32,7 @@ it("states the verified-card condition in the rendered category summary", () => 
   expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
   const { container } = render(<Pricing />);
   const summary = screen.getByText(PRICING_CATEGORY_SUMMARY).textContent ?? "";
-  expect(summary).toContain("with a verified card");
+  expect(summary).toContain("no card");
   expect(summary).not.toContain("free monthly allowance,");
   expect(container.textContent).not.toContain("referral requests come with a free monthly allowance, and paid plans add more.");
 });

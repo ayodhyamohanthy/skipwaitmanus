@@ -33,6 +33,26 @@ describe("material API error escalation", () => {
     expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "system.error_alert_sent", outcome: "success", resourceId: "/api/company-referrals" }));
   });
 
+  it("names the page a route failed on, on the same line as the duration", async () => {
+    // ALERT-names-the-page (1 Jan 2027): three 503s on the company directory route carried a duration and nothing
+    // else, so they could be counted but not diagnosed. The page travels with the duration on one line, so a capture
+    // can never carry one without the other.
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.ERROR_ALERT_FROM_EMAIL = "noreply@skipwait.me";
+    const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
+    const recordActivity = vi.fn(async () => undefined);
+    const escalate = createMaterialErrorEscalator({ fetchImpl, recordActivity, now: () => 1_000 });
+
+    await escalate({
+      method: "GET", path: "/api/company-seo/directory/:slug", statusCode: 503, durationMs: 2506.4,
+      detail: { label: "slug", value: "amplitude" },
+    });
+    const payload = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
+    expect(payload.text).toContain("Route: GET /api/company-seo/directory/:slug");
+    expect(payload.text).toContain("Duration: 2506 ms (slug: amplitude)");
+    expect(recordActivity).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ detail: "slug: amplitude" }) }));
+  });
+
   it("redacts bearer tokens from material error emails and activity paths", async () => {
     process.env.RESEND_API_KEY = "re_test";
     process.env.ERROR_ALERT_FROM_EMAIL = "noreply@skipwait.me";

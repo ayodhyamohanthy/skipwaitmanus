@@ -1,4 +1,5 @@
 import { sendTransactionalEmail } from "./emailDelivery";
+import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/adminIdentity";
 // Scheduled job "daily-money-check" (D-065, the payments bar under D-058).
 //
 // Once a day this reads the money tables and emails the owner anything that
@@ -19,7 +20,10 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // profile unlocks and sponsored roles, plus an unlock or sponsorship recorded at a cost
 // other than its fixed price, D-9000000000000001), the agent paid-spend slice (a grant whose
 // lifetime paid counter differs from its spend rows or exceeds its own cap, and an
-// executed agent spend with no referral request behind it, D-30000000000), the supply-reward
+// executed agent spend with no referral request behind it, D-30000000000), the agent checkout-proposal slice
+// (a proposal left creating past a day whose replay then answers 409 forever, an awaiting proposal
+// with no banded checkout intent, a proposal whose quote disagrees with its intent, and a failed proposal
+// whose banded intent is fulfilled or requires_review, MONEY-check-agent-checkout-proposals), the supply-reward
 // slice (each grant against its unlock and spend ledger rows, its state, the joiner decision that
 // unlocked it and the 3-a-month cap, every supply-reward spend against an unlocked grant of the
 // spending person, and the D-457 (3)(c) 10% monthly share, MONEY-check-supply-reward), and any
@@ -33,7 +37,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { agentCheckoutProposals, agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { EMPLOYER_UNLOCK_CREDIT_COST, SPONSOR_TIERS, UNLOCK_CREDIT_PACKS, getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
@@ -69,7 +73,7 @@ export const DELIVERY_SPEND_REFERENCE_BOUND = 32; // a checked limit shared with
 export const FINDINGS_PREVIEW_LIMIT = 50;
 /** The most finding lines one email carries; the subject keeps the full count. */
 export const FINDINGS_EMAIL_LINE_LIMIT = 60;
-const MONEY_CHECK_RECIPIENT = "ayodhya@skipwait.me";
+const MONEY_CHECK_RECIPIENT = FOUNDER_SUPER_ADMIN_EMAIL;
 
 /**
  * D-100.provider-recon: compare Chargebee's recent payments with our receipts once a day.
@@ -174,6 +178,8 @@ export type DailyMoneyCheckDeps = {
   listGroupPlanFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-agent-paid-spend (D-30000000000): reconcile agent grants' lifetime paid counters, caps and executed spends. */
   listAgentPaidSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-agent-checkout-proposals: reconcile agent checkout proposals against their banded checkout intents. */
+  listAgentCheckoutProposalFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice. */
   listEmployerUnlockFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-employer-credit-spend (D-9000000000000001): reconcile each employer account's credits against credited packs, applied refunds, unlocks and sponsorships. */
@@ -892,8 +898,9 @@ export function compareProviderPayments(input: { providerPayments: ProviderPayme
 async function sendMoneyCheckEmail(input: { subject: string; text: string }): Promise<boolean> {
   try {
     const delivery = await sendTransactionalEmail({ to: MONEY_CHECK_RECIPIENT, subject: input.subject, text: input.text });
-    // Copies (D-400 adds the administrator mailbox); best effort, the primary decides success.
-    for (const copy of ["ayodhya@mail.instinct.com", "admin@skipwait.me"]) {
+    // Copies (D-400 adds the administrator seat SKIPWAIT_ADMIN_EMAIL names, and the copy follows a handover);
+    // best effort, the primary decides success.
+    for (const copy of ["ayodhya@mail.instinct.com", ...administratorCopyRecipients()]) {
       try { await sendTransactionalEmail({ to: copy, subject: input.subject, text: input.text }); } catch { /* copy is best effort */ }
     }
     if (!delivery.sent) throw new Error(delivery.reason === "not_configured" ? "Money check email delivery is not configured" : "Money check email delivery failed");
@@ -1032,98 +1039,128 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   }
 
   // 4. Per-level balance reconciliation against ledger lots — every page by id (D-1255).
-  const balances: Array<typeof bandedReferralBalances.$inferSelect> = [];
-  let afterBalanceId = 0;
-  for (;;) {
-    const page = await db.select().from(bandedReferralBalances)
-      .where(gt(bandedReferralBalances.id, afterBalanceId))
-      .orderBy(asc(bandedReferralBalances.id)).limit(MONEY_CHECK_BATCH);
-    if (page.length === 0) break;
-    balances.push(...page);
-    const last = page[page.length - 1];
-    if (!last || page.length < MONEY_CHECK_BATCH) break;
-    afterBalanceId = last.id;
-  }
-  for (const balance of balances) {
-    const purchases = await db
-      .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount })
-      .from(tokenTransactions)
-      .where(and(
-        eq(tokenTransactions.userId, balance.userId),
-        eq(tokenTransactions.role, "job_seeker"),
-        eq(tokenTransactions.kind, "purchase"),
-        eq(tokenTransactions.source, `banded:purchased:${balance.level}`)
-      ));
-    const totalGranted = purchases.reduce((sum, p) => sum + p.tokenCount, 0);
+  // MONEY-check-banded-snapshot: the balance pages and each balance's ledger rows are read on one
+  // committed state, the same repeatable-read read-only snapshot the employer and supply slices use.
+  // The purchase writer updates the balance row and its ledger row in one transaction
+  // (server/bandedGrants.ts:294-316), so a purchase committing between these reads would otherwise
+  // report drift that is not there. The transaction reads only; the comparison and its findings stay
+  // below, so a transaction failure reaches the existing failure path instead of a clean empty read.
+  const reconciliations = await db.transaction(async tx => {
+    const balances: Array<typeof bandedReferralBalances.$inferSelect> = [];
+    let afterBalanceId = 0;
+    for (;;) {
+      const page = await tx.select().from(bandedReferralBalances)
+        .where(gt(bandedReferralBalances.id, afterBalanceId))
+        .orderBy(asc(bandedReferralBalances.id)).limit(MONEY_CHECK_BATCH);
+      if (page.length === 0) break;
+      balances.push(...page);
+      const last = page[page.length - 1];
+      if (!last || page.length < MONEY_CHECK_BATCH) break;
+      afterBalanceId = last.id;
+    }
 
-    const purchaseIds = purchases.map(p => p.id);
-    let totalSpent = 0;
-    let totalRefunded = 0;
-    if (purchaseIds.length > 0) {
-      // MONEY-check-supply-reward: a supply-reward spend's creditGrantId is a supplyRewardGrants id that
-      // can equal a purchase row's id; it never draws from a purchased lot.
-      const debits = (await db
-        .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
+    const rows: Array<{
+      userId: number;
+      level: string;
+      purchasedRemaining: number;
+      expectedPurchased: number;
+      includedRemaining: number;
+      expectedIncluded: number;
+    }> = [];
+    for (const balance of balances) {
+      const purchases = await tx
+        .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount })
         .from(tokenTransactions)
         .where(and(
           eq(tokenTransactions.userId, balance.userId),
           eq(tokenTransactions.role, "job_seeker"),
-          eq(tokenTransactions.kind, "credit_spend"),
-          inArray(tokenTransactions.creditGrantId, purchaseIds)
-        ))).filter(row => !isSupplyRewardSource(row.source));
-      const debitIds = debits.map(d => d.id);
-      let reversedDebits = 0;
-      if (debitIds.length > 0) {
-        const reversals = await db
-          .select({ count: count() })
+          eq(tokenTransactions.kind, "purchase"),
+          eq(tokenTransactions.source, `banded:purchased:${balance.level}`)
+        ));
+      const totalGranted = purchases.reduce((sum, p) => sum + p.tokenCount, 0);
+
+      const purchaseIds = purchases.map(p => p.id);
+      let totalSpent = 0;
+      let totalRefunded = 0;
+      if (purchaseIds.length > 0) {
+        // MONEY-check-supply-reward: a supply-reward spend's creditGrantId is a supplyRewardGrants id that
+        // can equal a purchase row's id; it never draws from a purchased lot.
+        const debits = (await tx
+          .select({ id: tokenTransactions.id, tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
           .from(tokenTransactions)
           .where(and(
             eq(tokenTransactions.userId, balance.userId),
-            inArray(tokenTransactions.reversesTransactionId, debitIds)
-          ));
-        reversedDebits = reversals[0]?.count ?? 0;
+            eq(tokenTransactions.role, "job_seeker"),
+            eq(tokenTransactions.kind, "credit_spend"),
+            inArray(tokenTransactions.creditGrantId, purchaseIds)
+          ))).filter(row => !isSupplyRewardSource(row.source));
+        const debitIds = debits.map(d => d.id);
+        let reversedDebits = 0;
+        if (debitIds.length > 0) {
+          const reversals = await tx
+            .select({ count: count() })
+            .from(tokenTransactions)
+            .where(and(
+              eq(tokenTransactions.userId, balance.userId),
+              inArray(tokenTransactions.reversesTransactionId, debitIds)
+            ));
+          reversedDebits = reversals[0]?.count ?? 0;
+        }
+        totalSpent = debits.length - reversedDebits;
+
+        // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
+        // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
+        // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
+        // no reversal link) take units out of the purchased balance.
+        const refunds = (await tx
+          .select({ tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
+          .from(tokenTransactions)
+          .where(and(
+            eq(tokenTransactions.userId, balance.userId),
+            eq(tokenTransactions.kind, "withdrawal_refund"),
+            isNull(tokenTransactions.reversesTransactionId),
+            inArray(tokenTransactions.creditGrantId, purchaseIds)
+          ))).filter(row => !isSupplyRewardSource(row.source));
+        totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
       }
-      totalSpent = debits.length - reversedDebits;
 
-      // D-1326: a seeker withdrawal or ask expiry return writes a reversal row (reversesTransactionId set,
-      // kind withdrawal_refund / expiry_refund) that reversedDebits already nets above; counting it again
-      // here subtracts the credit twice. Only genuine revocations (provider refunds, group-plan withdrawals:
-      // no reversal link) take units out of the purchased balance.
-      const refunds = (await db
-        .select({ tokenCount: tokenTransactions.tokenCount, source: tokenTransactions.source })
-        .from(tokenTransactions)
-        .where(and(
-          eq(tokenTransactions.userId, balance.userId),
-          eq(tokenTransactions.kind, "withdrawal_refund"),
-          isNull(tokenTransactions.reversesTransactionId),
-          inArray(tokenTransactions.creditGrantId, purchaseIds)
-        ))).filter(row => !isSupplyRewardSource(row.source));
-      totalRefunded = refunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
-    }
+      const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
 
-    const expectedPurchased = Math.max(0, totalGranted - totalSpent - totalRefunded);
-    if (balance.purchasedRemaining !== expectedPurchased) {
-      findings.push(`banded_purchased_balance_mismatch: user #${balance.userId} level ${balance.level} has balance ${balance.purchasedRemaining} but ledger expects ${expectedPurchased}`);
-    }
+      // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
+      // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
+      let expectedIncluded = 0;
+      if (balance.includedCycleKey) {
+        const includedRows = await tx
+          .select({ tokenCount: tokenTransactions.tokenCount })
+          .from(tokenTransactions)
+          .where(and(
+            eq(tokenTransactions.userId, balance.userId),
+            eq(tokenTransactions.role, "job_seeker"),
+            eq(tokenTransactions.source, `banded:included:${balance.level}`),
+            eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
+            inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
+          ));
+        expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+      }
 
-    // D-1385: the plan's included monthly referrals carry their own ledger rows under the balance's
-    // cycle hash (plan_grant, credit_spend, reversals and plan_credit_expiry); compare them too.
-    let expectedIncluded = 0;
-    if (balance.includedCycleKey) {
-      const includedRows = await db
-        .select({ tokenCount: tokenTransactions.tokenCount })
-        .from(tokenTransactions)
-        .where(and(
-          eq(tokenTransactions.userId, balance.userId),
-          eq(tokenTransactions.role, "job_seeker"),
-          eq(tokenTransactions.source, `banded:included:${balance.level}`),
-          eq(tokenTransactions.sourceCycleKey, cycleIdentity(balance.includedCycleKey)),
-          inArray(tokenTransactions.kind, ["plan_grant", "credit_spend", "withdrawal_refund", "expiry_refund", "plan_credit_expiry"])
-        ));
-      expectedIncluded = includedRows.reduce((sum, row) => sum + row.tokenCount, 0);
+      rows.push({
+        userId: balance.userId,
+        level: balance.level,
+        purchasedRemaining: balance.purchasedRemaining,
+        expectedPurchased,
+        includedRemaining: Number(balance.includedRemaining),
+        expectedIncluded,
+      });
     }
-    if (Number(balance.includedRemaining) !== expectedIncluded) {
-      findings.push(`banded_included_balance_mismatch: user #${balance.userId} level ${balance.level} has included balance ${balance.includedRemaining} but ledger expects ${expectedIncluded}`);
+    return rows;
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+
+  for (const row of reconciliations) {
+    if (row.purchasedRemaining !== row.expectedPurchased) {
+      findings.push(`banded_purchased_balance_mismatch: user #${row.userId} level ${row.level} has balance ${row.purchasedRemaining} but ledger expects ${row.expectedPurchased}`);
+    }
+    if (row.includedRemaining !== row.expectedIncluded) {
+      findings.push(`banded_included_balance_mismatch: user #${row.userId} level ${row.level} has included balance ${row.includedRemaining} but ledger expects ${row.expectedIncluded}`);
     }
   }
 
@@ -1390,6 +1427,118 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
     if (!last || grants.length < MONEY_CHECK_BATCH) break;
     if (last.id <= afterGrantId) throw new Error(`agent_paid_spend_grants: the grant page after #${afterGrantId} did not move past it (last #${last.id})`);
     afterGrantId = last.id;
+  }
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
+/**
+ * MONEY-check-agent-checkout-proposals (D-065): read-only reconciliation of the live agent checkout-proposal
+ * slice (AGENT_PAYMENT_GRANTS_ENABLED). A proposal is committed `creating` before the hosted page exists and is
+ * then updated to `awaiting_human_checkout`; a process death between the two leaves it `creating` forever, and
+ * replay answers 409 checkout_in_progress for its key. The proposal and its banded checkout intent store two
+ * copies of the same quote keyed by `(site, checkoutIntentId)`, with nothing comparing them. Reports a proposal
+ * still `creating` a day after its last update, an `awaiting_human_checkout` proposal with no banded intent, a
+ * proposal whose quote fields disagree with its intent, and a `failed` proposal whose intent is `fulfilled` or
+ * `requires_review` (a payment exists though failure was recorded). Pages every proposal by id and reads the
+ * matching intents in MONEY_CHECK_BATCH batches, keeping the newest `limit` findings. Never writes; ids, counts,
+ * currencies and reason codes only.
+ */
+export async function listAgentCheckoutProposalFindings(nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+  const staleCutoffMs = nowMs - STALE_CHECKOUT_AGE_MS;
+  const intentKey = (site: string, checkoutIntentId: string) => `${site}\u0000${checkoutIntentId}`;
+  type IntentRow = {
+    id: number; site: string; checkoutIntentId: string; kind: string; planId: string | null;
+    billingRoute: string; currency: string; expectedTotal: number; status: string;
+  };
+  let afterProposalId = 0;
+  for (;;) {
+    const proposals = await db.select({
+      id: agentCheckoutProposals.id,
+      site: agentCheckoutProposals.site,
+      kind: agentCheckoutProposals.kind,
+      planId: agentCheckoutProposals.planId,
+      billingRoute: agentCheckoutProposals.billingRoute,
+      currency: agentCheckoutProposals.currency,
+      expectedTotal: agentCheckoutProposals.expectedTotal,
+      checkoutIntentId: agentCheckoutProposals.checkoutIntentId,
+      status: agentCheckoutProposals.status,
+      updatedAt: agentCheckoutProposals.updatedAt,
+    }).from(agentCheckoutProposals)
+      .where(gt(agentCheckoutProposals.id, afterProposalId))
+      .orderBy(asc(agentCheckoutProposals.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (proposals.length === 0) break;
+
+    // Read the matching intents by (site, checkoutIntentId) in MONEY_CHECK_BATCH batches.
+    const intents = new Map<string, IntentRow>();
+    for (let start = 0; start < proposals.length; start += MONEY_CHECK_BATCH) {
+      const batch = proposals.slice(start, start + MONEY_CHECK_BATCH);
+      const checkoutIntentIds = Array.from(new Set(batch.map(proposal => proposal.checkoutIntentId)));
+      if (checkoutIntentIds.length === 0) continue;
+      const rows: IntentRow[] = await db.select({
+        id: bandedCheckoutIntents.id,
+        site: bandedCheckoutIntents.site,
+        checkoutIntentId: bandedCheckoutIntents.checkoutIntentId,
+        kind: bandedCheckoutIntents.kind,
+        planId: bandedCheckoutIntents.planId,
+        billingRoute: bandedCheckoutIntents.billingRoute,
+        currency: bandedCheckoutIntents.currency,
+        expectedTotal: bandedCheckoutIntents.expectedTotal,
+        status: bandedCheckoutIntents.status,
+      }).from(bandedCheckoutIntents)
+        .where(inArray(bandedCheckoutIntents.checkoutIntentId, checkoutIntentIds));
+      for (const row of rows) intents.set(intentKey(row.site, row.checkoutIntentId), row);
+    }
+
+    for (const proposal of proposals) {
+      const at = proposal.updatedAt.getTime();
+      const intent = intents.get(intentKey(proposal.site, proposal.checkoutIntentId));
+      if (proposal.status === "creating" && at <= staleCutoffMs) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_stuck_creating: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is still creating with updatedAt ${proposal.updatedAt.toISOString()}; replay answers 409 checkout_in_progress and its approval stays pending`,
+        });
+      }
+      if (!intent) {
+        if (proposal.status === "awaiting_human_checkout") {
+          items.push({
+            at,
+            text: `agent_checkout_proposal_intent_missing: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is awaiting_human_checkout but has no banded checkout intent row`,
+          });
+        }
+        continue;
+      }
+      const quoteFields = [
+        ["kind", proposal.kind, intent.kind],
+        ["planId", proposal.planId, intent.planId],
+        ["billingRoute", proposal.billingRoute, intent.billingRoute],
+        ["currency", proposal.currency, intent.currency],
+        ["expectedTotal", proposal.expectedTotal, intent.expectedTotal],
+      ] as const;
+      const diffs = quoteFields.filter(([, proposalValue, intentValue]) => proposalValue !== intentValue)
+        .map(([field, proposalValue, intentValue]) => `${field} proposal ${String(proposalValue)} vs intent ${String(intentValue)}`);
+      if (diffs.length > 0) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_quote_mismatch: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}) disagrees with banded checkout intent #${intent.id}: ${diffs.join("; ")}`,
+        });
+      }
+      if (proposal.status === "failed" && (intent.status === "fulfilled" || intent.status === "requires_review")) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_failed_but_intent_settled: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is failed but its banded checkout intent #${intent.id} is ${intent.status}`,
+        });
+      }
+    }
+
+    const last = proposals[proposals.length - 1];
+    if (!last || proposals.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterProposalId) throw new Error(`agent_checkout_proposals: the proposal page after #${afterProposalId} did not move past it (last #${last.id})`);
+    afterProposalId = last.id;
   }
   items.sort((a, b) => a.at - b.at);
   return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
@@ -1866,6 +2015,7 @@ export const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listBandedFindings: listBandedMoneyCheckFindings,
   listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
   listAgentPaidSpendFindings,
+  listAgentCheckoutProposalFindings,
   listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
   listEmployerCreditSpendFindings,
   listSupplyRewardFindings,
@@ -2031,6 +2181,12 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listAgentPaidSpendFindings) {
       const agent = await deps.listAgentPaidSpendFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...agent);
+    }
+
+    // MONEY-check-agent-checkout-proposals: reconcile each agent checkout proposal with its banded checkout intent.
+    if (deps.listAgentCheckoutProposalFindings) {
+      const agentCheckoutProposals = await deps.listAgentCheckoutProposalFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...agentCheckoutProposals);
     }
 
     // MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice.

@@ -36,6 +36,28 @@ export const WALL_CAREERS_PICKS_ERROR_CODES = {
 } as const;
 export type WallCareersPicksErrorCode = (typeof WALL_CAREERS_PICKS_ERROR_CODES)[keyof typeof WALL_CAREERS_PICKS_ERROR_CODES];
 
+/**
+ * AGENT-ACT-wall-careers-picks (D-443 (2)): the exact sentences the person's
+ * `/api/wall/careers-jobs*` routes answer, shared so the agent routes carry the
+ * same words for the same outcomes.
+ */
+export const WALL_CAREERS_PICKS_ERROR_MESSAGES = {
+  invalidRequest: "Use only a role search and a location.",
+  invalidJob: "That role reference is not valid.",
+  invalidTickBody: "Choose your employer-policy answer and try again.",
+  employerPolicyNo: "Your employer's policy comes first. Nothing was posted.",
+  notYourCompanyJob: "You can only choose roles at your verified company.",
+  notYourCompanyJobUntick: "You can only change roles at your verified company.",
+  jobNotFound: "This role is no longer available.",
+  jobClosed: "This role has closed and can't be posted.",
+  jobUnavailable: "This role is not available from your company's verified careers source.",
+  openPostCap: `You can keep ${WALL_MAX_OPEN_POSTS} open posts at once. Untick one to add another.`,
+  listUnavailable: "We could not load your company's roles right now. Try again.",
+  tickUnavailable: "We could not save that role right now. Try again.",
+  untickUnavailable: "We could not update that role right now. Try again.",
+  rateLimited: "Too many changes. Wait a minute and try again.",
+} as const;
+
 const httpsUrl = z.string().url().max(2048).refine(value => value.startsWith("https://"), { message: "A posting link must use HTTPS" });
 const workModeSchema = z.enum(["onsite", "hybrid", "remote", "unknown"]);
 

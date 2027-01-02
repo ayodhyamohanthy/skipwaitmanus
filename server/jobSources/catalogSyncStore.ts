@@ -2,7 +2,9 @@ import { and, asc, count, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type C
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
-import { getDb } from "../db";
+// The jobs pool is reached lazily, for the same reason server/_core/seekerEmailCode.ts reaches its lookup that way: a
+// module-level import of ../db puts the whole connection module into the graph of every test that touches this file.
+import type { getJobDb } from "../db";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
@@ -141,7 +143,7 @@ function matchesSnapshot(locked: CatalogSourceRow, expected: CatalogSourceRow): 
     && (locked.lastFetchedAt?.getTime() ?? null) === (expected.lastFetchedAt?.getTime() ?? null);
 }
 
-type CatalogDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type CatalogDb = NonNullable<Awaited<ReturnType<typeof getJobDb>>>;
 type CatalogTx = Parameters<Parameters<CatalogDb["transaction"]>[0]>[0];
 
 async function lockSource(tx: CatalogTx, expected: CatalogSourceRow): Promise<CatalogSourceRow | null> {
@@ -582,8 +584,17 @@ async function readOtherOpenDuplicates(tx: CatalogTx, sourceId: number, companyI
  * A row's lastSeenAt is when its board last returned it (JOBS-last-seen), and updatedAt is when it last changed;
  * an open row was in the source's last complete read (companyJobSources.lastFetchedAt).
  */
-export async function createDrizzleCatalogSyncStore(options: { writeChunk?: number } = {}): Promise<CatalogSyncStore> {
-  const db = await getDb();
+export async function createDrizzleCatalogSyncStore(
+  options: { writeChunk?: number; getDb?: () => Promise<CatalogDb | null> } = {},
+): Promise<CatalogSyncStore> {
+  // POOL-split (1 Jan 2027): the catalog sync is the job that abandons its window, and it is the heaviest reader in the
+  // system. It gets the jobs' pool, so a sweep that saturates its connections fails its own run instead of the site.
+  //
+  // INJECT-db (2 Jan 2027): the pool is a parameter, not an import reached through this module. Five test files each
+  // carried their own copy of a ../db mock only because this call went through that module's export list, and a mock
+  // that answers for one export but not the next is how a suite goes red for a reason that is not in the code under
+  // test. Production passes nothing and gets getJobDb; a test passes its in-memory database and mocks nothing.
+  const db = await (options.getDb ?? (async () => (await import("../db")).getJobDb()))();
   if (!db) throw new Error("database unavailable");
   const writeChunk = Math.max(1, Math.floor(options.writeChunk ?? JOB_CATALOG_WRITE_CHUNK));
   // JOBS-sync-busy-first (D-614): which candidates gained a job recently, two grouped counts over the candidates' jobs.

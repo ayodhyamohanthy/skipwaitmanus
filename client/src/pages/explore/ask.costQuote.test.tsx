@@ -112,7 +112,7 @@ const defaultCatalog = (packsAvailable = true) => planCatalogResponse({
   indiaGstRegistered: false,
 });
 
-function stub(options: { quote?: { status: number; body: QuoteBody | { error: string } } | (() => Promise<unknown>); send?: { status: number; body: unknown }; directory?: CompanyDirectoryResponse | (() => CompanyDirectoryResponse); draftPut?: { status: number; body: unknown }; catalog?: unknown; workItems?: unknown[] } = {}) {
+function stub(options: { quote?: { status: number; body: QuoteBody | { error: string } } | (() => Promise<unknown>); send?: { status: number; body: unknown }; directory?: CompanyDirectoryResponse | (() => CompanyDirectoryResponse); draftPut?: { status: number; body: unknown }; draftPutReject?: Error; catalog?: unknown; workItems?: unknown[] } = {}) {
   let savedDraft: unknown = null;
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
@@ -128,6 +128,7 @@ function stub(options: { quote?: { status: number; body: QuoteBody | { error: st
     if (path === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: savedDraft });
     if (path === "/api/ask-drafts" && method === "PUT") {
+      if (options.draftPutReject) throw options.draftPutReject;
       if (options.draftPut) return json(options.draftPut.status, options.draftPut.body);
       savedDraft = JSON.parse(String(init?.body ?? "{}"));
       return json(200, { draft: savedDraft });
@@ -766,5 +767,52 @@ describe("slot-cap nudge once per session", () => {
     expect(within(drawer).queryByText(/could not price/i)).toBeNull();
     const add = within(drawer).getByRole("link", { name: "Add referrals" });
     expect(add.getAttribute("href")).toBe("/plans#packs");
+  });
+});
+
+// SEEKER-ask-draft-net-copy: the composer already translates a dropped connection on Send via
+// askErrorMessage, but Save draft, the top-up save and the resume-reference save passed the
+// browser's raw "Failed to fetch" / "Load failed" through. All three must show the plain sentence.
+describe("SEEKER-ask-draft-net-copy: a dropped connection reads plain words, not the browser's raw error", () => {
+  const NETWORK = "We couldn't reach skipwait.me. Check your connection and try again.";
+
+  it("Save draft: a dropped connection shows the network sentence, not 'Failed to fetch'", async () => {
+    stub({ draftPutReject: new TypeError("Failed to fetch") });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const alert = await screen.findByTestId("ask-send-error");
+    expect(alert.textContent).toBe(NETWORK);
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+
+  it("top-up save: a dropped connection shows the network sentence and does not navigate", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "true");
+    stub({
+      quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } },
+      draftPutReject: new TypeError("Failed to fetch"),
+    });
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
+    await invokeTopUpRecovery();
+    const alert = await screen.findByTestId("ask-send-error");
+    expect(alert.textContent).toBe(NETWORK);
+    expect(alert.textContent).not.toContain("Failed to fetch");
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("resume-reference save: a dropped upload shows the network sentence, not 'Failed to fetch'", async () => {
+    stub();
+    uploadResumeMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderPage(<Ask />);
+    await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    pickCustomResume();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const alert = await screen.findByTestId("ask-send-error");
+    expect(alert.textContent).toBe(NETWORK);
+    expect(alert.textContent).not.toContain("Failed to fetch");
   });
 });

@@ -289,13 +289,20 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    // Issue #2804: a pull-request ref and a push to its branch share one group per branch. PROCESS-ci-main-queue
-    // (31 Dec 2026): every push to main shares one `ci-main` group with cancel-in-progress false, so GitHub keeps
-    // one main run in flight and one pending (a newer pending replaces the older pending, recorded as cancelled).
-    // The resolver steps over those superseded pushes to the newest completed green main run, whose own push run
-    // ran the full suite and the journeys, instead of refusing them as the 21 Dec change did. A scheduled or
-    // dispatched run on main keeps its own group per commit so it never cancels a push run's pending slot.
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
+    // Issue #2804: a pull-request ref and a push to its branch share one group per branch, unchanged.
+    //
+    // PROCESS-ci-main-verdict (owner, 2 Jan 2027, TEMPORARY): a push to main takes its OWN group, keyed on the sha,
+    // and this assertion is the deliberate exception to what it used to pin. The pinned `ci-main` group is why main
+    // could not produce a verdict: with one run in flight and one pending, a newer pending run REPLACES the older
+    // pending one, so on 2 Jan 2027 seven pushes between 13:44 and 14:26 produced six runs cancelled with zero jobs
+    // and one queued, and no commit concluded at all. Every guard downstream was then correct to refuse: resolve-target
+    // refused an unverdicted head, the release gate refused a head whose CI was cancelled, and production stayed on
+    // the previous day's build. The pin was protecting against runaway CI cost; the cost of keeping it turned out to
+    // be a full day with no deploy, which is the worse bill.
+    //
+    // Revert to `ci-main` once deploys are flowing and a durable shape is chosen. What this buys: each push concludes
+    // one way or the other. What it costs: a burst of concurrent full runs while any backlog clears.
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
@@ -591,8 +598,8 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, sixteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture, QA-admin-ops-mode, QA-admin-flow-health and QA-admin-jobs-readback added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(20);
+    // ci.yml e2e + capture, seventeen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture, QA-admin-ops-mode, QA-admin-flow-health, QA-admin-jobs-readback and QA-live-chat-money-guard added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(21);
   });
 });
 

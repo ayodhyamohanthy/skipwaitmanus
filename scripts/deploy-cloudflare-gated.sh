@@ -35,6 +35,11 @@ WORKER_NAME=skipwaitmanus
 WRANGLER=${WRANGLER:-npx --no-install wrangler}
 # How long the new version may take to answer its own sha before we give up on it and leave the old one live.
 WARM_TIMEOUT_SECONDS=${WARM_TIMEOUT_SECONDS:-1800}
+# DEPLOY-incident-8218 (incident #8218): wrangler's container roll-out on the full-deploy path can answer
+# APPLICATION_NOT_FOUND right after the partial config edit (an API error while the deployment is updated).
+# That exact failure is retried a bounded number of times; any other wrangler failure fails the run once.
+DEPLOY_ROLLOUT_ATTEMPTS=${DEPLOY_ROLLOUT_ATTEMPTS:-3}
+DEPLOY_ROLLOUT_RETRY_SECONDS=${DEPLOY_ROLLOUT_RETRY_SECONDS:-15}
 
 . "$(dirname "$0")/poll-cloudflare-readiness.sh"
 
@@ -91,6 +96,33 @@ poll_product(){
   return 1
 }
 
+# BUG-8037: the post-promotion page read used to be one curl, and one 503 while the promoted container converged
+# rolled production back (Deploy API runs 52345162378, 52541399508, 52590641181, 52746053695, 53185752612: each ended
+# with production ready on the promoted sha, the rollback not taking, and a false "Deploy failed" incident holding
+# every landing). A release that cannot serve the page still fails here: it must answer a fresh 200 at least once in
+# PAGE_PROBE_ATTEMPTS reads on poll_product's backoff (10 20 40 60 s from PAGE_PROBE_DELAY_SECONDS). Leaves page_code,
+# page_stale and page_attempts.
+probe_live_page(){
+  local url="$1" attempts="${PAGE_PROBE_ATTEMPTS:-5}" delay="${PAGE_PROBE_DELAY_SECONDS:-10}" headers="$secrets_dir/page.h"
+  page_attempts=0
+  while (( page_attempts < attempts )); do
+    page_attempts=$(( page_attempts + 1 ))
+    page_stale=""
+    : > "$headers"
+    page_code=$(curl -sS -D "$headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "$url" || echo 000)
+    if [[ -s "$headers" ]] && grep -qi '^x-skipwait-stale: 1' "$headers"; then page_stale=1; fi
+    if [[ "$page_code" == "200" && -z "$page_stale" ]]; then
+      echo "page probe: $url answered 200 on read $page_attempts of $attempts"
+      return 0
+    fi
+    echo "page probe: $url answered $page_code${page_stale:+ (stale fallback)} on read $page_attempts of $attempts"
+    (( page_attempts < attempts )) || break
+    sleep "$delay"
+    delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
+  done
+  return 1
+}
+
 json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.versions||[]).map(v=>v.version_id).filter(Boolean)[0]||""))}catch{process.stdout.write("")}})'; }
 
 serving_version_id(){ $WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})'; }
@@ -121,12 +153,40 @@ else
   echo "production answers ${before_sha:-nothing}, not $EXPECTED_SHA, so this release changes the container image; it needs a full deploy"
 fi
 
+# Read the readiness answer production gives right now into live_status / live_sha / live_state.
+read_live_readiness(){
+  local file answer
+  file=$(mktemp)
+  live_status=$(curl -sS --max-time 20 -o "$file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
+  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$file" 2>/dev/null || echo '- -')
+  rm -f "$file"
+  live_sha=${answer%% *}; live_state=${answer#* }
+}
+
 # A rollback that is described is not a rollback. This one re-states the version that was serving before the run,
 # then requires production to answer the sha it answered before the run - the old container's own sha - before it
 # calls the rollback done. If the container does not come back, the run says exactly that instead of claiming a
 # recovery it did not get, because a version rollback restores worker code and only `deploy` moves containers.
+#
+# DEPLOY-incident-8031 (incident #8031): on the image-change (full deploy) path a versions rollout cannot move the
+# container image at all. Never issue one there and never announce a rollback that cannot happen: read what
+# production answers and state the true outcome - the promoted release still serving, the previous release still
+# answering, or an unknown state that needs rollback.yml (a real image rollback).
 rollback_to_current(){
   local reason="$1"
+  if (( image_changes )); then
+    read_live_readiness
+    if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
+      echo "::error::${reason}; no rollback was issued because a versions rollout cannot move a container image; production is still serving the promoted release $EXPECTED_SHA (state ready); it is still healthy at the readiness endpoint"
+      exit 1
+    fi
+    if [[ "$live_status" == 200 && "$live_state" == ready && -n "$before_sha" && "$live_sha" == "$before_sha" ]]; then
+      echo "::error::${reason}; no rollback was issued; production is still answering the previous release $before_sha (state ready), not the promoted $EXPECTED_SHA; a versions rollout cannot move a container image"
+      exit 1
+    fi
+    echo "::error::${reason}; no rollback was issued because a versions rollout cannot move a container image; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}; Re-deploy the previous release with rollback.yml"
+    exit 1
+  fi
   echo "::error::${reason}; rolling production back to version $current"
   $WRANGLER versions deploy "${current}@100%" -y || echo '::warning::Could not re-state the previous version at 100%'
   if [[ -z "$before_sha" ]]; then
@@ -141,12 +201,7 @@ rollback_to_current(){
   # nothing about what production serves now. Read the answer before reporting: a versions rollback cannot move a
   # container image, so production may still be answering the promoted EXPECTED_SHA, healthy - telling an operator
   # to re-deploy the previous release then would take a healthy production backwards.
-  local live_file live_status live_sha live_state answer
-  live_file=$(mktemp)
-  live_status=$(curl -sS --max-time 20 -o "$live_file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
-  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$live_file" 2>/dev/null || echo '- -')
-  rm -f "$live_file"
-  live_sha=${answer%% *}; live_state=${answer#* }
+  read_live_readiness
   if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
     echo "::error::Rollback to $current did not take: production is still answering the promoted release $EXPECTED_SHA (state ready), not the previous $before_sha. Nothing was rolled back; check before re-deploying the previous release"
     exit 1
@@ -227,7 +282,33 @@ deploy_full_path(){
   # --containers-rollout immediate: the gate below checks the new container's own sha, so the container has to be the
   # one answering when the poll runs. `deploy` also applies the routes and crons that a version rollout leaves alone,
   # which is why no separate triggers step runs on this path.
-  $WRANGLER deploy --secrets-file "$secrets_file" --containers-rollout immediate
+  #
+  # DEPLOY-incident-8218 (incident #8218, run 53263914351): after the config edit wrangler's roll-out call can throw
+  # APPLICATION_NOT_FOUND for `skipwaitmanus-api` while the deployment is still being updated - a transient API
+  # answer, not a bad image. Retry that exact failure a bounded number of times. Every other wrangler failure is
+  # the run's own and exits once with wrangler's status; when the attempts are spent, say what failed and what
+  # production still answers, and claim no rollback (a versions rollout cannot move a container image).
+  local attempt=1 log status
+  while :; do
+    log="$secrets_dir/full-deploy-attempt${attempt}.log"
+    set +e
+    $WRANGLER deploy --secrets-file "$secrets_file" --containers-rollout immediate 2>&1 | tee "$log"
+    status=${PIPESTATUS[0]}
+    set -e
+    if (( status == 0 )); then break; fi
+    if ! grep -q 'Error rolling out application "skipwaitmanus-api":' "$log" || ! grep -q 'APPLICATION_NOT_FOUND' "$log"; then
+      exit "$status"
+    fi
+    if (( attempt < DEPLOY_ROLLOUT_ATTEMPTS )); then
+      echo "::warning::wrangler deploy attempt ${attempt} of ${DEPLOY_ROLLOUT_ATTEMPTS} failed rolling out skipwaitmanus-api (APPLICATION_NOT_FOUND); retrying in ${DEPLOY_ROLLOUT_RETRY_SECONDS}s"
+      attempt=$(( attempt + 1 ))
+      sleep "$DEPLOY_ROLLOUT_RETRY_SECONDS"
+      continue
+    fi
+    read_live_readiness
+    echo "::error::wrangler deploy failed rolling out skipwaitmanus-api after ${attempt} attempt(s): Error rolling out application \"skipwaitmanus-api\": APPLICATION_NOT_FOUND; no rollback was issued because a versions rollout cannot move a container image; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}"
+    exit "$status"
+  done
   new=$(serving_version_id)
   echo "full deploy done; production now serves version ${new:-unknown}"
 }
@@ -265,10 +346,9 @@ if (( ready_status == 0 )); then
   direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
   [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }
   # A real page, not just the API: and it must not be the stale fallback the edge serves when a read fails.
-  page_headers="$secrets_dir/page.h"
-  page_code=$(curl -sS -D "$page_headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}" || echo 000)
-  if [[ "$page_code" != "200" ]] || grep -qi '^x-skipwait-stale: 1' "$page_headers"; then
-    rollback_to_current "Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code$([[ -s "$page_headers" ]] && grep -qi '^x-skipwait-stale: 1' "$page_headers" && echo ' as the stale fallback')"
+  # BUG-8037: one sample is not a verdict. Read the page again on the product probe's schedule before rolling back.
+  if ! probe_live_page "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}"; then
+    rollback_to_current "Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code${page_stale:+ as the stale fallback} on all $page_attempts reads"
   fi
   echo "::notice::Release $EXPECTED_SHA is live${new:+ on version $new}; the previous version $current is the rollback target"
   exit 0

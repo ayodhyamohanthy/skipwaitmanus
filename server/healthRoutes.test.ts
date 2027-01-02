@@ -37,6 +37,22 @@ describe("health planes",()=>{
   const ready=await request(appFor({ready:true})).get("/api/health/ready");
   expect(ready.body).not.toHaveProperty("containerStartingRetries");
  });
+ // AI-UNCONFIGURED-LOUD (owner, 1 Jan 2027): a deployment with no AI provider answered every AI surface from its
+ // fallback and no probe could tell. /api/health now carries one fixed word, and the body still names no variable.
+ it("reports whether an AI provider is configured, in one fixed word",async()=>{
+  const appForAi=(aiProvider:()=>"configured"|"unconfigured")=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>true,lastError:()=>undefined,aiProvider});return app};
+  const off=await request(appForAi(()=>"unconfigured")).get("/api/health");
+  expect(off.status).toBe(200);
+  expect(off.body.aiProvider).toBe("unconfigured");
+  expect(JSON.stringify(off.body)).not.toMatch(/AI_PROVIDER|AWS_|BEDROCK|FORGE|API_KEY/i);
+  const on=await request(appForAi(()=>"configured")).get("/api/health");
+  expect(on.body.aiProvider).toBe("configured");
+  const ready=await request(appForAi(()=>"unconfigured")).get("/api/health/ready");
+  expect(ready.body.aiProvider).toBe("unconfigured");
+  // Absent when the host does not wire it, so no existing body changes shape.
+  const plain=await request(appFor({ready:true})).get("/api/health");
+  expect(plain.body).not.toHaveProperty("aiProvider");
+ });
  it("latency is diagnostic: best of 3 round trips, cached, null when the DB fails, never touches readiness",async()=>{
   let calls=0;const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>false,lastError:()=>undefined,dbPing:async()=>{calls++;return 1}});
   const a=await request(app).get("/api/health/latency");expect(a.status).toBe(200);expect(typeof a.body.dbRoundTripMs).toBe("number");expect(a.body.samplesMs).toHaveLength(3);
@@ -137,4 +153,25 @@ it("carries the failed validation attempt while validating, and nothing else", a
   expect(response.body).toMatchObject({ state: "validating", attempt: 4, reason: "db_unavailable", dbMs: 2100, connections: 41 });
   const ready = await request(appFor({ ready: true, attempt: () => attempt })).get("/api/health/ready");
   expect(ready.body).not.toHaveProperty("attempt");
+});
+
+// AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the failure rides on /api/health and nowhere else, and it carries only the
+// transport, the status and a closed code.
+describe("the AI failure a public probe can read",()=>{
+ const withFailure=(failure:{transport:string;status:number|null;code:string}|null)=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>true,lastError:()=>undefined,aiFailure:()=>failure});return app};
+ it("rides on /api/health with exactly three fields",async()=>{
+  const r=await request(withFailure({transport:"ai-env",status:404,code:"model_or_path_not_found"})).get("/api/health");
+  expect(r.status).toBe(200);
+  expect(r.body.aiFailure).toEqual({transport:"ai-env",status:404,code:"model_or_path_not_found"});
+  expect(Object.keys(r.body.aiFailure).sort()).toEqual(["code","status","transport"]);
+ });
+ it("is null when nothing has failed",async()=>{
+  const r=await request(withFailure(null)).get("/api/health");
+  expect(r.body.aiFailure).toBeNull();
+ });
+ it("never appears on the live or ready planes",async()=>{
+  const app=withFailure({transport:"ai-env",status:401,code:"unauthorized"});
+  expect((await request(app).get("/api/health/live")).body).not.toHaveProperty("aiFailure");
+  expect((await request(app).get("/api/health/ready")).body).not.toHaveProperty("aiFailure");
+ });
 });

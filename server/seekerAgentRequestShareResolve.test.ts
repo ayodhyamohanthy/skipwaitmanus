@@ -143,7 +143,7 @@ describe("agent request-share resolve switches and unavailable dep (D-443 (2), D
     const off = makeApp({ sharingEnabled: false });
     const res = await postResolve(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.resolve).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
@@ -155,7 +155,7 @@ describe("agent request-share resolve switches and unavailable dep (D-443 (2), D
       const app = makeApp(options);
       const res = await postResolve(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "share_resolve_unavailable"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_share_resolved", outcome: "failure", userId: 7, grantId: 1 }));
     }
@@ -165,14 +165,14 @@ describe("agent request-share resolve switches and unavailable dep (D-443 (2), D
     const accessFail = makeApp({ accessError: new Error("Database unavailable for token") });
     const accessRes = await postResolve(accessFail.app);
     expect(accessRes.status).toBe(503);
-    expect(accessRes.body).toEqual({ error: UNAVAILABLE });
+    expect(accessRes.body).toEqual({ error: UNAVAILABLE, code: "share_resolve_unavailable"});
     expect(accessFail.resolve).not.toHaveBeenCalled();
     expect(JSON.stringify(accessRes.body)).not.toMatch(/database|token/i);
 
     const storeFail = makeApp({ resolveError: new Error("Database unavailable") });
     const storeRes = await postResolve(storeFail.app);
     expect(storeRes.status).toBe(503);
-    expect(storeRes.body).toEqual({ error: UNAVAILABLE });
+    expect(storeRes.body).toEqual({ error: UNAVAILABLE, code: "share_resolve_unavailable"});
     expect(storeRes.headers["cache-control"]).toBe("private, no-store");
     expect(storeFail.events).toContainEqual(expect.objectContaining({ action: "agent.request_share_resolved", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(storeFail.events)).not.toContain("Database unavailable");
@@ -213,7 +213,7 @@ describe("agent request-share resolve auth refusals (D-443 (2), D-17000000)", ()
     for (let call = 0; call < AGENT_HOURLY_CALL_CAP; call += 1) expect((await postResolve(app.app)).status).toBe(200);
     const over = await postResolve(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with the plain rate sentence once the route's 30-a-minute limit is spent", async () => {
@@ -221,7 +221,7 @@ describe("agent request-share resolve auth refusals (D-443 (2), D-17000000)", ()
     for (let call = 0; call < 30; call += 1) expect((await postResolve(app.app)).status).toBe(200);
     const over = await postResolve(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -245,7 +245,7 @@ describe("POST /api/agent/v1/request-shares/resolve (D-443 (2), D-17000000)", ()
       const app = makeApp();
       const res = await postResolve(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveInvalid, code: "share_resolve_invalid"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.resolve).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_share_resolved", outcome: "denied", userId: 7, grantId: 1 }));
@@ -258,7 +258,7 @@ describe("POST /api/agent/v1/request-shares/resolve (D-443 (2), D-17000000)", ()
       const app = makeApp();
       const res = await postResolve(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveInvalid, code: "share_resolve_invalid"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.resolve).not.toHaveBeenCalled();
     }
@@ -268,7 +268,7 @@ describe("POST /api/agent/v1/request-shares/resolve (D-443 (2), D-17000000)", ()
     const app = makeApp({ unverified: true });
     const res = await postResolve(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.shareResolveUnverified, code: "share_resolve_unverified"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.access).toHaveBeenCalledWith(7);
     expect(app.resolve).not.toHaveBeenCalled();

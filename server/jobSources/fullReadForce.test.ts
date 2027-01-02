@@ -6,7 +6,15 @@ import { createDrizzleCatalogSyncStore, createJobCatalogSync, readOneSource, syn
 import { resetWorkdayThrottleForTests } from "./workday";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+
+// INJECT-db (2 Jan 2027): the store takes its pool as a parameter, so this file hands it the in-memory database and
+// mocks nothing about which pool served the read. Before this, each file carried its own ../db mock with an export list
+// that had to be widened every time the store reached for another one.
+const openStore = (options: { writeChunk?: number } = {}) =>
+  createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
+
+// INJECT-db (2 Jan 2027, follow-up): no ../db mock at all. workday.ts takes its getter as a parameter now, so importing
+// resetWorkdayThrottleForTests from it no longer pulls the connection module into this graph.
 beforeEach(() => resetWorkdayThrottleForTests());
 afterEach(() => {
   database.getDb.mockReset();
@@ -63,7 +71,7 @@ describe("a board with no full-read stamp is read in full wherever it is read", 
   it("the sweep's forced read of a board that stores a validator is unconditional and still publishes", async () => {
     const rows = fixture([storedJob(1)]);
     database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const seen: Array<string | null> = [];
     const forcedStore: CatalogSyncStore = { ...store, loadSources: async () => [{ ...source, fullReadDue: true }] };
     const run = createJobCatalogSync(forcedStore, () => true, { read: (row) => readOneSource(row, recordingFetch(seen) as never) });
@@ -80,7 +88,7 @@ describe("a board with no full-read stamp is read in full wherever it is read", 
   it("a page-triggered read of the same board is unconditional too, and stamps the full read", async () => {
     const rows = fixture([storedJob(1)]);
     database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const seen: Array<string | null> = [];
     const outcome = await syncOneSource(source, store, NOW, recordingFetch(seen) as never);
     expect(seen).toEqual([null]);
@@ -91,7 +99,7 @@ describe("a board with no full-read stamp is read in full wherever it is read", 
   it("a board whose postings were read in full inside the window keeps its conditional request", async () => {
     const rows = fixture([storedJob(1, { lastFullReadAt: new Date(NOW.getTime() - 60 * 60_000) })]);
     database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const seen: Array<string | null> = [];
     await syncOneSource(source, store, NOW, recordingFetch(seen) as never);
     expect(seen).toEqual(['W/"Stored"']);
@@ -100,7 +108,7 @@ describe("a board with no full-read stamp is read in full wherever it is read", 
   it("a board holding no open postings has nothing to date, so it is never forced", async () => {
     const rows = fixture([storedJob(1, { closedAt: BEFORE })]);
     database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const seen: Array<string | null> = [];
     await syncOneSource(source, store, NOW, recordingFetch(seen) as never);
     expect(seen).toEqual(['W/"Stored"']);
@@ -143,7 +151,7 @@ describe("a forced full read keeps a Workday pass cursor instead of restarting t
   it("resumes from the stored cursor and stores the advanced one", async () => {
     const rows = fixture([storedJob(1)], workdaySource);
     database.getDb.mockResolvedValue(rows.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     // The reader spaces requests to one host by 3 s; the clock moves past that gap so the test does not sleep.
     let clock = NOW.getTime();
     vi.spyOn(Date, "now").mockImplementation(() => { clock += 3_000; return clock; });
@@ -159,7 +167,7 @@ describe("a forced full read keeps a Workday pass cursor instead of restarting t
     async (etag) => {
       const rows = fixture([storedJob(1)], { ...workdaySource, etag });
       database.getDb.mockResolvedValue(rows.db);
-      const store = await createDrizzleCatalogSyncStore();
+      const store = await openStore();
       const offsets: number[] = [];
       const outcome = await syncOneSource({ ...workdaySource, etag }, store, NOW, recordingWorkdayFetch(offsets, offset => workdayPage(offset, 1)));
       expect(outcome.ok).toBe(true);

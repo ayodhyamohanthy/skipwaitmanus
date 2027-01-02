@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { readRowRegister } from "./nextTaskCore.mjs";
+import { decisionIdFromFileName, readRowRegister } from "./nextTaskCore.mjs";
 import { describe, expect, it } from "vitest";
 import { decisionRows, parseRow } from "./decisionsTable.mjs";
 
@@ -13,7 +13,7 @@ const table = new Set(
   decisionRows(readFileSync(new URL("../docs/DECISIONS.md", import.meta.url), "utf8")).map(line => parseRow(line).id),
 );
 const files = new Set(
-  readdirSync(new URL("../docs/decisions", import.meta.url)).filter(name => /^D-\d+\.md$/.test(name)).map(name => name.slice(0, -3)),
+  readdirSync(new URL("../docs/decisions", import.meta.url)).map(name => decisionIdFromFileName(name)).filter((id): id is string => id !== null),
 );
 const assignments = readRowRegister(fileURLToPath(new URL("../docs/plans/rows", import.meta.url)));
 const tasks: { id: string; syncedTo?: string }[] = assignments.tasks ?? assignments;

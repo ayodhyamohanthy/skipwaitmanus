@@ -8,7 +8,7 @@ import { Bell, BellOff, Trash2 } from "lucide-react";
 import { ALERTS_DIGEST_ENABLED, type SavedJobAlert } from "@shared/seekerJobAlerts";
 import { GoalEmptyState, GoalErrorState, GoalIconButton, GoalListSection, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { useCompanyDirectory } from "@/lib/companyDirectory";
-import { timeAgo } from "./notifications";
+import { timeAgo } from "@/pages/goal/alerts/notifications";
 import {
   JOB_ALERT_REMOVE_ERROR, JOB_ALERT_UPDATE_ERROR, JOB_ALERTS_LOAD_ERROR,
   deleteSavedJobAlert, fetchSavedJobAlerts, savedJobAlertsKey, setSavedJobAlertPaused, type TokenSource,

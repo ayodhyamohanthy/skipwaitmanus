@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Page, TestInfo } from "playwright/test";
-import { catalogJobs, companies, companyDomains, companyJobSources, jobs, notifications, operationalActivityLogs, referralAttachments, referralRequests, savedRoles, tokenTransactions, users } from "../drizzle/schema";
+import { catalogJobs, companies, companyDomains, companyJobSources, jobs, notifications, operationalActivityLogs, referralAttachments, referralRequests, savedRoles, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import * as db from "../server/db";
 import { databaseReaders } from "../server/adminSupport";
 import { devSignIn, expect, REASONS, REFERRER_COMPANY, resumePdfBuffer, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
@@ -163,6 +163,10 @@ for (const width of [1280, 390]) {
       if (width === 1280) {
         const [resume] = await fx.insert(referralAttachments).values({ ownerId: seeker.id, fileName: "race-resume.pdf", fileKey: `title-race/${suffix}/resume`, mimeType: "application/pdf", fileSize: 10 }).$returningId();
         if (!resume) throw new Error("Race attachment fixture insert failed");
+        // FIRST-REQUEST-FREE: this account already has one request, so the second one needs a card. Marked on the row the
+        // first request created, and the update must match exactly one wallet or the race below fails for the wrong reason.
+        const marked = await fx.update(tokenBalances).set({ cardValidatedAt: new Date() }).where(eq(tokenBalances.userId, seeker.id));
+        expect(Number(marked[0]?.affectedRows ?? 0), "the seeker's wallet carries the card").toBe(1);
         const input = { catalogJobId: catalog.id, attachmentIds: [resume.id], idempotencyKey: `title-race-${suffix}`, personalPitch: REASONS.join("\n") };
         const raced = await Promise.all([db.createCompanyReferralRequest(seeker.id, input), db.createCompanyReferralRequest(seeker.id, input)]);
         expect(raced[0].requestId).toBe(raced[1].requestId);

@@ -7,6 +7,12 @@ const CONTAINER_ENV_KEYS = [
   "READY_PRODUCT_BUDGET_MS",
   // PERF-company-access-2s: the slow pooled-connection wait threshold the server logs (warn-only).
   "SLOW_POOL_ACQUIRE_MS",
+  // POOL-statement-timeout (1 Jan 2027): the per-connection cap on a read statement, in milliseconds. Forwarded so a
+  // deploy can tighten it without a build; blank on the server falls back to 15000.
+  "DB_STATEMENT_TIMEOUT_MS",
+  // DIRECTORY-list-cache (2 Jan 2027): the company-directory cache max age in milliseconds. Forwarded so a deploy
+  // can change the bound without a build; blank on the server falls back to 60000.
+  "DIRECTORY_LIST_MAX_AGE_MS",
   // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
   // the banned identities table never holds an address in the clear. Rotating it invalidates every
   // stored ban hash, so it is a container secret, not a switch.
@@ -20,6 +26,9 @@ const CONTAINER_ENV_KEYS = [
   "JOIN_COVERAGE_NOTICE_ENABLED",
   "DEMO_TEST_BILLING_ENABLED", "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "BONUS_PAGES_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "REFERRER_PREFERENCE_ROUTING_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
+  // BEDROCK-ai-provider-release (D-481): the six keys server/_core/bedrock.ts reads through its env parameter.
+  "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+  "BEDROCK_REGION", "AWS_REGION", "BEDROCK_MODEL_ID",
   "BUILT_IN_FORGE_API_KEY", "BUILT_IN_FORGE_API_URL", "BILLING_ENV", "BILLING_LEDGER_READ_TOKEN", "CHARGEBEE_API_KEY",
   "CHARGEBEE_LIVE_API_KEY", "CHARGEBEE_LIVE_DOMAIN", "CHARGEBEE_LIVE_ENABLED",
   "CHARGEBEE_LIVE_SITE", "CHARGEBEE_LIVE_WEBHOOK_SECRET", "CHARGEBEE_SITE",
@@ -218,8 +227,8 @@ export default {
   // shared/jobsTick.ts. The container runs each due job once per window, so a
   // replay after a stopped-instance start is safe. A non-2xx answer throws so
   // the cron invocation is marked failed in Workers observability.
-  // P0-jobs-sweeps-overdue: the :30 trigger runs only the two heavy search sweeps; the hourly trigger
-  // runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
+  // P0-jobs-sweeps-overdue / BUG-8241: the :30 trigger runs the two heavy search sweeps and company-seo-refresh;
+  // the hourly trigger runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
   async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     const secret = typeof env.JWT_SECRET === "string" ? env.JWT_SECRET : "";
     if (!secret) throw new Error("Scheduled jobs tick skipped: JWT_SECRET is not set on the Worker");

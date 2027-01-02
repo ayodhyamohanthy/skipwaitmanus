@@ -48,10 +48,23 @@ describe("the document language after hydration", () => {
     expect(mod.serverLangFor("/")).toBeNull();
   });
 
-  it("lets a person's own choice win over the route", async () => {
+  // I18N-lang-copy (owner, 1 Jan 2027): measured on the served build, an English account's language sync writes
+  // sw:language="en", and the page then declared English over Spanish and Portuguese copy. The route's own words
+  // are what a screen reader reads, so the route wins there; the store still decides everywhere else, which is the
+  // part of the 26 Dec rule that stands and is covered by the next case.
+  it("keeps the route's own language even when the stored language is another", async () => {
     const mod = await loadWith("/es", "es");
     localStorage.setItem("sw:language", "en");
-    expect(mod.desiredDocumentLang()).toBe("en");
+    expect(mod.desiredDocumentLang()).toBe("es");
+  });
+
+  it("lets a person's own choice decide a route that has no language of its own", async () => {
+    const mod = await loadWith("/jobs", "en");
+    const { setLanguage } = await import("./i18nStore");
+    setLanguage("es");
+    expect(mod.desiredDocumentLang()).toBe("es");
+    localStorage.clear();
+    setLanguage("en", { persistLocal: false });
   });
 });
 
@@ -61,17 +74,43 @@ describe("the document language after hydration", () => {
 describe("a person's language choice reaches the document", () => {
   // "pt" rather than "hi": hi is in the registry but unreviewed, so it is never selectable and setLanguage
   // refuses it - a choice a person cannot make is not the case this covers.
-  it("writes the chosen language on a route the server declared in another one", async () => {
-    const mod = await loadWith("/es", "es");
+  // I18N-lang-copy (owner, 1 Jan 2027): the route stays in the path on purpose. The 26 Dec rule this test was
+  // written for is that a choice reaches the document where the app's copy is the store's to translate; on a locale
+  // landing the copy is the route's own, so the route's language is the answer there (covered above). What is kept
+  // here is the capability itself: the choice moves the document without useT being mounted.
+  it("writes the chosen language on a route with no copy of its own", async () => {
+    const mod = await loadWith("/jobs", "en");
     const { setLanguage } = await import("./i18nStore");
     const { render, cleanup, act } = await import("@testing-library/react");
     function Probe() { mod.useDocumentLanguage(); return null; }
     render(React.createElement(Probe));
-    expect(document.documentElement.getAttribute("lang")).toBe("es");
+    expect(document.documentElement.getAttribute("lang")).toBe("en");
     act(() => { setLanguage("pt"); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(document.documentElement.getAttribute("lang")).toBe("pt");
     cleanup();
+    localStorage.clear();
+    setLanguage("en", { persistLocal: false });
+  });
+
+  // I18N-lang-copy (owner, 1 Jan 2027): the applier is mounted with the route, so a client-side move between a
+  // locale landing and an English route re-resolves the document instead of leaving the landing's language behind.
+  it("re-resolves when the route changes under it", async () => {
+    const mod = await loadWith("/es", "es");
+    const { render, cleanup } = await import("@testing-library/react");
+    function Probe({ path }: { path: string }) { mod.useDocumentLanguage(path); return null; }
+    const view = render(React.createElement(Probe, { path: "/es" }));
+    expect(document.documentElement.getAttribute("lang")).toBe("es");
+    window.history.replaceState(null, "", "/explore");
+    view.rerender(React.createElement(Probe, { path: "/explore" }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(document.documentElement.getAttribute("lang")).toBe("en");
+    window.history.replaceState(null, "", "/es");
+    view.rerender(React.createElement(Probe, { path: "/es" }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(document.documentElement.getAttribute("lang")).toBe("es");
+    cleanup();
+    window.history.replaceState(null, "", "/");
   });
 
   it("writes nothing at mount when the server's language is already the answer", async () => {

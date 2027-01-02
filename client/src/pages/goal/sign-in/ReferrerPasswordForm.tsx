@@ -8,9 +8,11 @@ import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { passwordAuthErrorSchema, passwordStepSchema } from "@shared/passwordAuth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
 import { apiFetch } from "@/lib/apiFetch";
+import { rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { cn } from "@/lib/utils";
 import { referrerForgotPasswordHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeyButton, useReferrerPasskeyAvailability } from "./ReferrerPasskeySignIn";
+import { markFirstSignInDone } from "./passwordOfferPolicy";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 import { SIGN_IN_COMMIT_DOCK, SIGN_IN_COMMIT_DOCK_STUCK, SIGN_IN_COMMIT_SCROLL } from "./GoalAuthFrame";
 import { useConsentBand } from "./useConsentBand";
@@ -43,7 +45,14 @@ export function ReferrerPasswordForm({ initialEmail = "", returnTo, onSignedIn, 
       const payload: unknown = await response.json().catch(() => undefined);
       if (response.ok) {
         const parsed = passwordStepSchema.safeParse(payload);
-        if (parsed.success && parsed.data.step === "signed_in") { onSignedIn(parsed.data.redirectTo); return; }
+        if (parsed.success && parsed.data.step === "signed_in") {
+          // REFER-password (D-494): remember the work email and mark this email as signed in before here, so the
+          // next visit opens password-first with the email prefilled (the code path writes the same two values).
+          rememberSignInEmail("referrer", email);
+          markFirstSignInDone(email.trim().toLowerCase(), "referrer");
+          onSignedIn(parsed.data.redirectTo);
+          return;
+        }
         setError("We couldn't sign you in. Try again, or use a work-email code.");
         return;
       }

@@ -976,6 +976,9 @@ export const jobRuns = mysqlTable("jobRuns", {
   processedCount: int("processedCount").default(0).notNull(),
   failedCount: int("failedCount").default(0).notNull(),
   error: varchar("error", { length: 500 }),
+  // JOBS-tick-budget (2 Jan 2027, migration 0199): a resumable job's position at the end of this run, read by the next
+  // tick. Null on every run that finished its cycle, and on every job that is not resumable.
+  position: varchar("position", { length: 64 }),
 }, table => [uniqueIndex("job_runs_job_window_unique").on(table.jobName, table.windowKey), index("job_runs_job_started_idx").on(table.jobName, table.startedAt)]);
 
 export const seekerAlerts = mysqlTable("seekerAlerts", {
@@ -1657,6 +1660,36 @@ export const referrerRequestEmailOutbox = mysqlTable("referrerRequestEmailOutbox
   check("referrer_request_email_outbox_recipient_ck", sql`recipientUserId > 0`),
   check("referrer_request_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
   check("referrer_request_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+]);
+
+// ASK-held-email (0199, D-060, D-047): one pending-action email obligation per waiting request that becomes held
+// for credit when an available verified referrer first appears and the seeker has no credit. The request's single
+// row is the only dedupe (unique requestId), a lease keeps one sender on a row at a time, and a provider failure is
+// recorded with a bounded retry. No message text, email address, link or request content is stored here.
+export const coverageHeldEmailOutbox = mysqlTable("coverageHeldEmailOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  status: askReconfirmEmailOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("coverage_held_email_outbox_request_uq").on(table.requestId),
+  index("coverage_held_email_outbox_recipient_idx").on(table.recipientUserId, table.createdAt),
+  index("coverage_held_email_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "coverage_held_email_outbox_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "coverage_held_email_outbox_recipient_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("coverage_held_email_outbox_request_ck", sql`requestId > 0`),
+  check("coverage_held_email_outbox_recipient_ck", sql`recipientUserId > 0`),
+  check("coverage_held_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("coverage_held_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
 ]);
 
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact

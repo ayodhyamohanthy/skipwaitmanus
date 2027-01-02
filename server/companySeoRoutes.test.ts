@@ -56,8 +56,12 @@ describe("company SEO directory cache and lookup deadline", () => {
     await cache.read();
     expect(loads).toBe(1);
     clock = T0 + 60_001;
-    expect(await cache.read()).toEqual({ records: 2 });
+    // COMPANY-seo-directory-swr: past the TTL the last good view answers immediately and the read runs behind it,
+    // so the next lookup sees the new view without anyone having waited for it.
+    expect(await cache.read()).toEqual({ records: 1 });
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(loads).toBe(2);
+    expect(await cache.read()).toEqual({ records: 2 });
   });
 
   it("serves the last good directory when a refresh fails, and throws only when it never had one", async () => {
@@ -70,6 +74,49 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(await cache.read()).toEqual({ records: 1 });
     const cold = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => clock });
     await expect(cold.read()).rejects.toThrow("db down");
+  });
+
+  // COMPANY-seo-directory-swr (2 Jan 2027): the four shapes that produced six live 503s. Past the TTL the cache used
+  // to hand back the pending read, so a hanging directory load held every lookup; the old fallback only covered a
+  // load that rejected. A warm process now answers from its last good view in every case, and only a process that
+  // has never loaded one waits.
+  it("serves the last good view immediately when a refresh hangs past the TTL", async () => {
+    let clock = T0;
+    let hang = false;
+    const cache = createCompanySeoDirectoryCache(async () => {
+      if (hang) return new Promise<{ records: number }>(() => { /* never settles */ });
+      return { records: 1 };
+    }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    hang = true;
+    clock = T0 + 2_000;
+    const started = Date.now();
+    expect(await cache.read()).toEqual({ records: 1 });
+    // The hang must not be waited on at all: the stale view is the answer, and the refresh runs behind it.
+    expect(Date.now() - started).toBeLessThan(200);
+  });
+
+  it("serves the last good view when a refresh rejects past the TTL, and still shares one read", async () => {
+    let clock = T0;
+    let fail = false;
+    let loads = 0;
+    const cache = createCompanySeoDirectoryCache(async () => { loads += 1; if (fail) throw new Error("db down"); return { records: 1 }; }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    fail = true;
+    clock = T0 + 2_000;
+    expect(await cache.read()).toEqual({ records: 1 });
+    expect(loads).toBe(2);
+  });
+
+  it("still waits when it has never loaded a view, and a hung first load is the one case with nothing to serve", async () => {
+    const cache = createCompanySeoDirectoryCache(async () => new Promise<{ records: number }>(() => { /* never settles */ }), { ttlMs: 1_000, now: () => T0 });
+    const settled = await Promise.race([cache.read().then(() => "resolved"), new Promise(resolve => setTimeout(() => resolve("pending"), 150))]);
+    expect(settled).toBe("pending");
+  });
+
+  it("rejects a first load that throws, because there is no view to fall back to", async () => {
+    const cache = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => T0 });
+    await expect(cache.read()).rejects.toThrow("db down");
   });
 
   it("answers 503 when a lookup runs long and nothing has been served yet", async () => {
@@ -137,7 +184,46 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(vi.mocked(captureServerError)).toHaveBeenCalledTimes(1);
     const [error, context] = vi.mocked(captureServerError).mock.calls[0];
     expect(String((error as Error).message)).toContain("deadline");
-    expect((context as { route?: string }).route).toContain("company-seo");
+    const fields = context as { route?: string; reason?: string; stage?: string; hadLastServed?: boolean };
+    expect(fields.route).toContain("company-seo");
+    // ALERT-names-the-path (2 Jan 2027): the capture says which of the three ways the 503 happened. Nothing has
+    // been served for this page, so the cold grace ran and stage says so rather than leaving it to the duration.
+    expect(fields.reason).toBe("deadline_expired");
+    expect(fields.stage).toBe("cold_grace");
+    expect(fields.hadLastServed).toBe(false);
+  }, 20_000);
+
+  // ALERT-names-the-path (2 Jan 2027): the other way to the same 503. The rejected lookup carries the error itself,
+  // which is the only thing that says whether the directory view, the snapshot or the aggregates failed.
+  it("names a rejected lookup apart from an expired deadline", async () => {
+    vi.mocked(captureServerError).mockClear();
+    const { app } = appWith(fakeService(new Error("directory view read failed")));
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    const calls = vi.mocked(captureServerError).mock.calls;
+    expect(calls).toHaveLength(1);
+    const [error, context] = calls[0];
+    expect(String((error as Error).message)).toBe("directory view read failed");
+    expect((context as { reason?: string }).reason).toBe("lookup_rejected");
+  }, 20_000);
+
+  // ALERT-names-the-page (1 Jan 2027): the alert for this route used to say `:slug` and a duration, which is enough
+  // to count a fault and not enough to find it. The page is recorded at the top of the handler, before any await, so
+  // a lookup that never finishes still names itself. Asserted at the moment the response is written, because that is
+  // the last point at which the capture middleware can still see it.
+  it("names the page on the response that answers 503", async () => {
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const app = express();
+    let detail: unknown;
+    app.use((_req, res, next) => {
+      const json = res.json.bind(res);
+      res.json = (body: unknown) => { detail = res.locals.alertDetail; return json(body); };
+      next();
+    });
+    registerCompanySeoRoutes(app, { enabled: true, now: () => T0, service: vi.fn(() => slow as unknown as CompanySeoService) });
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(detail).toEqual({ label: "slug", value: "cedar-labs" });
   }, 20_000);
 
   // The other direction: a served snapshot is a slow answer, not a failure. Capturing it would make every slow

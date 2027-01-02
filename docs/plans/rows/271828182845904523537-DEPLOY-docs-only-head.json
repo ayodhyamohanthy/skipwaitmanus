@@ -1,0 +1,26 @@
+{
+  "id": "DEPLOY-docs-only-head",
+  "title": "Deploy API run 53132737962 was dispatched for the documentation-only main tip 2abea61b44 and failed resolve-target with 'blocked: the requested head ... cannot ship: documentation only' although production 032e950143 already serves everything that commit changes; light 4 is red, so only documentation lands, every later dispatch is documentation-only and refused the same way, and the hold cannot clear by itself - a requested head whose only difference from production is documentation is nothing owed, not blocked (regression of DEPLOY-honour-dispatched-head, PR #7924)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-docs-only-head.md",
+  "tier": 2,
+  "lane": "deploy-docs-only-head",
+  "branch": "agent/queue/deploy-docs-only-head",
+  "status": "done",
+  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999998",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    "scripts/releaseTarget.mjs",
+    "scripts/releaseTarget.test.ts",
+    "scripts/deployTargetDecision.mjs",
+    "scripts/deployTargetDecision.test.ts",
+    "scripts/deployResolveAnchor.test.ts",
+    "server/deployTipOnly.test.ts",
+    "docs/deploy-target-mismatch.md",
+    "docs/plans/DEPLOY-docs-only-head.md",
+    "docs/plans/rows/271828182845904523537-DEPLOY-docs-only-head.json"
+  ],
+  "note": "Fixes release: 032e9501439765c2417e988cd850f091fbc8bd69\nRegistered by Claude Code · db76 (hourly supervision, D-085), 1 Jan 2027, origin/main 2abea61b44. Evidence: Deploy API run 53132737962 (workflow_dispatch 11:34 UTC for 2abea61b447e63412fd1fb41a004fe7e7bd40652, the docs-only main tip) failed resolve-target: 'requested head verdict: refused - documentation only, so the CI classifier sent it down the docs-only path and no journey ran on it' then 'decision: blocked: the requested head 2abea61b44 cannot ship ... the newest journey-tested main commit is 032e9501439765c2417e988cd850f091fbc8bd69, and it is not shipped in its place'. Production already answers 032e950143 (Deploy API run 53129474640, green 11:34 UTC), and 032e950143..2abea61b44 changes only documentation, so nothing was owed. Before PR #7924 the resolver picked the newest journey-tested commit (= production) and the run was green as nothing owed. The board: '4. Deployed: red - Deploy API: red'; landings are held except registered fixes and documentation-only pull requests (D-212, D-520 (5)); every main commit that can land is then documentation-only, so every catch-up dispatch is refused the same way and light 4 cannot clear. Fix per packet docs/plans/DEPLOY-docs-only-head.md."
+}

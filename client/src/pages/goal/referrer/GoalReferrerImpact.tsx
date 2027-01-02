@@ -8,6 +8,7 @@ import { useAuth } from "@/_core/auth";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { referrerFetch } from "@/lib/referrerNetworkCopy";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referDoorHref } from "@/lib/referrerSignIn";
@@ -84,7 +85,8 @@ export default function GoalReferrerImpact() {
     setLoading(true); setError("");
     try {
       const token = await getToken();
-      const response = await fetch("/api/referrer/impact-summary", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      // REFER-inbox-impact-net: a dropped connection reads in plain words; a server refusal keeps its own message below.
+      const response = await referrerFetch(() => fetch("/api/referrer/impact-summary", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }), "We could not load your referral impact");
       const payload = await readApiJson<ReferrerImpactSummary & { error?: string }>(response, "We could not load your referral impact");
       // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
       if (isWorkEmailCodeRequired(response.status, payload as unknown as Record<string, unknown>)) notifyWorkEmailCodeRequired();

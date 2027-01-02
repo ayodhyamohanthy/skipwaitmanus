@@ -9,7 +9,13 @@ import { JOB_CATALOG_QUIET_REFRESH_MS, QUIET_SOURCE_RETIRE_MS, dueBusyFirst, isQ
 import { boardCursorValue, boardPassStartedAt, boardCursorOffset, boardPassOf, boardPassCompletion, boardEndedAtCap, boardReadWholeEver } from "./boardCursor";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+
+// INJECT-db (2 Jan 2027): the store takes its pool as a parameter, so this file hands it the in-memory database and
+// mocks nothing about which pool served the read. Before this, each file carried its own ../db mock with an export list
+// that had to be widened every time the store reached for another one.
+const openStore = (options: { writeChunk?: number } = {}) =>
+  createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
+
 afterEach(() => database.getDb.mockReset());
 
 const BEFORE = new Date("2026-12-06T10:00:00Z");
@@ -42,7 +48,7 @@ describe("OPS-dead-source-holds: a sweep may not undo a person's dead mark", () 
   it("a failure write that loses the race leaves the row dead and its reason untouched", async () => {
     const fixture = fixtureFor(deadRow);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
     expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
   });
@@ -50,7 +56,7 @@ describe("OPS-dead-source-holds: a sweep may not undo a person's dead mark", () 
   it("a note-only failure leaves a dead row alone too", async () => {
     const fixture = fixtureFor(deadRow);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.noteFetchFailure(source, "429 Too Many Requests", NOW);
     expect(fixture.rows(companyJobSources)).toEqual(fixtureFor(deadRow).rows(companyJobSources));
   });
@@ -58,7 +64,7 @@ describe("OPS-dead-source-holds: a sweep may not undo a person's dead mark", () 
   it("a live row still records its failure, so the guard is about dead and nothing else", async () => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.markFetchFailed(source, NOW, "lasting: http_error (status 404)");
     const [row] = fixture.rows(companyJobSources);
     expect(row).toMatchObject({ status: "failing", lastFailure: "lasting: http_error (status 404)" });
@@ -79,7 +85,7 @@ describe("locked catalog source snapshot", () => {
     it.each(changes)(`a stale ${response} writes nothing after a changed %s`, async (_name, change) => {
       const fixture = fixtureFor();
       database.getDb.mockResolvedValue(fixture.db);
-      const store = await createDrizzleCatalogSyncStore();
+      const store = await openStore();
       const outcome = await syncOneSource(source, store, NOW, async () => {
         await fixture.db.update(companyJobSources).set(change).where(eq(companyJobSources.id, source.id));
         return response === "full" ? fullResponse() : response === "304"
@@ -94,7 +100,7 @@ describe("locked catalog source snapshot", () => {
   it.each(["full", "304", "failure"] as const)("a missing source permits no %s writes", async response => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await syncOneSource(source, store, NOW, async () => {
       await fixture.db.delete(companyJobSources).where(eq(companyJobSources.id, source.id));
       return response === "full" ? fullResponse() : response === "304"
@@ -109,7 +115,7 @@ describe("locked catalog source snapshot", () => {
     if (response === "304") expected.etag = source.etag;
     const fixture = fixtureFor({ ...expected, etag: expected.etag ?? null, evidenceUrl: null, lastCount: null, lastFetchedAt: null });
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const result = await syncOneSource(expected, store, NOW, async () => response === "full" ? fullResponse()
       : response === "304" ? new Response(null, { status: 304 }) : new Response("unavailable", { status: 503 }));
     expect(result).toEqual({ ok: response !== "failure", closed: response === "full" ? 1 : 0, count: response === "full" ? 2 : 0 });
@@ -126,7 +132,7 @@ describe("locked catalog source snapshot", () => {
     const expected: CatalogSourceRow = { ...source, status: "unverified" };
     const fixture = fixtureFor(expected);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await syncOneSource(expected, store, NOW, async () => fullResponse())).toEqual({ ok: true, closed: 1, count: 2 });
     expect(fixture.rows(companyJobSources)[0].status).toBe("unverified");
   });
@@ -135,7 +141,7 @@ describe("locked catalog source snapshot", () => {
     const expected: CatalogSourceRow = { ...source, lastFetchedAt: new Date(BEFORE) };
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await syncOneSource(expected, store, NOW, async () => {
       expected.boardToken = "changed-by-caller";
       expected.lastFetchedAt?.setTime(NOW.getTime());
@@ -170,7 +176,7 @@ describe("catalog publication ordering", () => {
       insert: () => { throw new Error("write outside transaction"); },
       update: () => { throw new Error("write outside transaction"); },
     });
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await syncOneSource({ ...source, id: 77 }, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
     expect(events).toEqual(["lock"]);
     events.length = 0;
@@ -184,8 +190,8 @@ describe("catalog publication ordering", () => {
   it.each(["304", "failure", "full"] as const)("a delayed %s cannot overwrite a competing full publication", async response => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const staleStore = await createDrizzleCatalogSyncStore();
-    const writerStore = await createDrizzleCatalogSyncStore();
+    const staleStore = await openStore();
+    const writerStore = await openStore();
     const ready = Promise.withResolvers<void>();
     const delayed = Promise.withResolvers<Response>();
     const pending = syncOneSource(source, staleStore, NOW, async () => { ready.resolve(); return delayed.promise; });
@@ -210,7 +216,7 @@ describe("catalog publication ordering", () => {
     const expected = { ...source, lastFetchedAt: NOW };
     const fixture = fixtureFor(expected);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await syncOneSource(expected, store, NOW, async () => fullResponse(source.etag, [1, 2]));
     const before304 = fixture.rows(catalogJobs);
     expect(await syncOneSource(expected, store, NOW, async () => new Response(null, { status: 304, headers: { etag: '"Original"' } })))
@@ -230,7 +236,7 @@ describe("a resume cursor survives the round trip into the stored row (JOBS-accu
   it("keeps our own cursor verbatim instead of dropping it as a non-entity-tag", async () => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const jobs = [{ companyId: 3, sourceId: 7, externalId: "1", title: "Engineer", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const, department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/1", snippet: "", publishedAt: null, employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null }];
     await store.applyFetch(source, { notModified: false, jobs, etag: "cursor:120", whole: false }, NOW);
     // JOBS-absence-by-pass: the stored value now carries the pass stamp beside the cursor it belongs to.
@@ -410,7 +416,7 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
       update: table => { statements.update += 1; return tx.update(table); },
     }));
     database.getDb.mockResolvedValue({ ...fixture.db, transaction });
-    const store = await createDrizzleCatalogSyncStore(options);
+    const store = await openStore(options);
     const outcome = await store.applyFetch(source, { notModified: false, jobs, etag: '"next"' }, NOW);
     return { fixture, statements, outcome, store };
   }
@@ -532,7 +538,7 @@ describe("one job shows once and the company's own board wins (JOBS-search-scale
       [catalogJobs, [duplicate]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const outcome = await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 1 });
     const rows = fixture.rows(catalogJobs);
@@ -578,7 +584,7 @@ describe("OPS-catalog-deadlock: the cross-source close runs after the commit, no
       }),
     };
     database.getDb.mockResolvedValue(observed);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const outcome = await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
     expect(outcome).toEqual({ applied: true, closed: 0, count: 1 });
     expect(closedAtInsideTransaction).toBeNull();
@@ -588,7 +594,7 @@ describe("OPS-catalog-deadlock: the cross-source close runs after the commit, no
   it("a second sync leaves the first close timestamp where it was", async () => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
     const later = new Date("2026-12-06T13:00:00Z");
     await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next2"' }, later);
@@ -618,7 +624,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const closed = storedJob(3, { rawLocation: "Remote in the US", locations: '["in the US"]', workMode: "remote", closedAt: BEFORE });
     const fixture = fixtureWith([changed, same, closed]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
     const rows = fixture.rows(catalogJobs);
     expect(rows.find(row => row.id === 1001)).toMatchObject({
@@ -636,13 +642,13 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const same = storedJob(1);
     const fixture = fixtureWith([same]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
     // The bytes are untouched and the sighting is the only write; it leaves updatedAt where it was.
     expect(fixture.rows(catalogJobs)).toEqual([{ ...seedRow(same), lastSeenAt: NOW }]);
     const empty = fixtureWith([]);
     database.getDb.mockResolvedValue(empty.db);
-    const emptyStore = await createDrizzleCatalogSyncStore();
+    const emptyStore = await openStore();
     expect(await emptyStore.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
     expect(empty.rows(catalogJobs)).toEqual([]);
   });
@@ -652,7 +658,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const oversized = storedJob(1, { rawLocation: null, locations: JSON.stringify(places), dedupeKey: "old-key" });
     const fixture = fixtureWith([oversized]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.applyFetch(source, { notModified: true }, NOW);
     const row = fixture.rows(catalogJobs).find(entry => entry.id === 1001);
     expect(row?.locations).toBe(JSON.stringify(places.slice(0, 20)));
@@ -665,7 +671,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const row = storedJob(1, { rawLocation: "Hybrid", locations: '["Pune","Berlin"]', workMode: "onsite" });
     const fixture = fixtureWith([row]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.applyFetch(source, { notModified: true }, NOW);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune","Berlin"]', workMode: "hybrid", dedupeKey: row.dedupeKey, updatedAt: NOW });
   });
@@ -677,7 +683,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const toro = storedJob(2, { rawLocation: "Toro", locations: '["Toro"]', dedupeKey: "old-key-2" });
     const fixture = fixtureWith([national, toro]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.applyFetch(source, { notModified: true }, NOW);
     const rows = fixture.rows(catalogJobs);
     expect(rows.find(row => row.id === 1001)).toMatchObject({ locations: "[]", updatedAt: NOW });
@@ -698,7 +704,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       [catalogJobs, [seedRow(row)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect((await store.applyFetch(ashby, { notModified: true }, NOW)).applied).toBe(true);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["United States"]', workMode: "remote" });
   });
@@ -713,7 +719,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       [catalogJobs, [seedRow(row)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect((await store.applyFetch(lever, { notModified: true }, NOW)).applied).toBe(true);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune"]', workMode: "remote" });
   });
@@ -730,7 +736,7 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
       [catalogJobs, [seedRow(row)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect((await store.applyFetch(workday, { notModified: true }, NOW)).applied).toBe(true);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ workMode: "remote" });
   });
@@ -829,7 +835,7 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
       [catalogJobs, [job(1, 11, 24 * 5), job(2, 12, 6), job(3, 13, 24 * 40)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([12, 11]);
     expect((await store.loadSources(new Date(NOW.getTime() + 2 * HOUR))).map(r => r.id)).toEqual([12, 11, 13]);
   });
@@ -847,7 +853,7 @@ describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
       [catalogJobs, []],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     // Read two hours ago: not due. Seven hours ago: due. The greenhouse board four hours old is due hourly.
     expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([22, 23]);
     expect(await store.heldForCadence(NOW)).toEqual([
@@ -867,7 +873,7 @@ describe("JOBS-last-seen: a sighting is not a change", () => {
   it("moves lastSeenAt on a second sync that changes nothing, and leaves updatedAt alone", async () => {
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     expect(await syncOneSource(source, store, NOW, async () => fullResponse())).toMatchObject({ ok: true });
     const afterFirst = openRows(fixture);
@@ -908,7 +914,7 @@ describe("a board nothing reads any more (JOBS-quiet-source)", () => {
       [catalogJobs, [job(1001, 7), job(1002, 8), job(1003, 9), job(1004, 10)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 1, postings: 1 });
     const rows = fixture.rows(catalogJobs);
     // The unread board's posting is closed, not deleted: the row and its id survive for the read that brings it back.
@@ -926,7 +932,7 @@ describe("a board nothing reads any more (JOBS-quiet-source)", () => {
       [catalogJobs, [job(1001, 7)]],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await store.retireQuietSources(NOW)).toMatchObject({ sources: 0, postings: 0 });
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ closedAt: null });
   });
@@ -962,7 +968,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("closes every open posting and marks the source dead on the third consecutive not-found", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
     const afterOne = await readSource(fixture);
@@ -987,7 +993,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a throttle streak of the same length closes nothing and leaves the status alone", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     for (let attempt = 0; attempt < 3; attempt += 1) await store.noteFetchFailure(source, throttle, NOW);
 
@@ -1001,7 +1007,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a 5xx between two 404s restarts the streak, so the board is not called dead on three not-founds that are not consecutive", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
     await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, outage, false);
@@ -1018,7 +1024,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a successful read clears the streak, so an old 404 cannot be counted against a board that came back", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), NOW, notFound, true);
     await store.markFetchFailed(snapshot({ status: "failing", consecutiveNotFound: 1 }), NOW, notFound, true);
@@ -1044,7 +1050,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a successful read clears the failure in force and keeps the last one as history", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.noteFetchFailure(source, throttle, BEFORE);
     const refused = await readSource(fixture);
@@ -1065,7 +1071,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a 304 is a successful read too: the failure in force clears and the history stays", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.noteFetchFailure(source, throttle, BEFORE);
 
@@ -1080,7 +1086,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a failed read makes its failure current and the newest history, and the recovery keeps that history", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), BEFORE, outage, false);
     const failed = await readSource(fixture);
@@ -1101,7 +1107,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
   it("a still-failing row keeps its current failure, and its history follows the newest failure", async () => {
     const fixture = streakFixture();
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
 
     await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), BEFORE, outage, false);
     await store.noteFetchFailure(snapshot({ status: "failing", consecutiveNotFound: 0 }), throttle, NOW);
@@ -1119,7 +1125,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
       [catalogJobs, []],
     ]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const dead = { id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, status: "dead" as const, evidenceUrl: source.evidenceUrl, lastFetchedAt: source.lastFetchedAt, etag: source.etag, lastCount: source.lastCount, consecutiveNotFound: 3 };
     if (!store.reprobeDead) throw new Error("reprobeDead is missing from the drizzle store");
 
@@ -1136,7 +1142,7 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
       [catalogJobs, []],
     ]);
     database.getDb.mockResolvedValue(fixture2.db);
-    const store2 = await createDrizzleCatalogSyncStore();
+    const store2 = await openStore();
     if (!store2.reprobeDead) throw new Error("reprobeDead is missing from the drizzle store");
     await store2.reprobeDead(dead, NOW, { alive: false, failure: "timed out after 15000ms" });
 

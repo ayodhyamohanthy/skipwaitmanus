@@ -184,7 +184,7 @@ describe("D-473 pending supply grant at work-email verification", () => {
     const outcome = await createPendingSupplyRewardTx(tx(), { invitationId: 5, joinerUserId: JOINER, workEmailDomain: "other.com" });
     expect(outcome).toEqual({ outcome: "ineligible", reason: "ineligible" });
     expect(store.rows(supplyRewardGrants)).toEqual([]);
-    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
   });
 
   it("completes an acme.com invitation for a colleague verifying the listed sibling us.acme.com (D-956)", async () => {
@@ -198,7 +198,35 @@ describe("D-473 pending supply grant at work-email verification", () => {
     const result = await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "other.com" });
     expect(result).toEqual({ rewarded: false, reason: "ineligible" });
     expect(store.rows(supplyRewardGrants)).toEqual([]);
-    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("ineligible");
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+  });
+
+  it("keeps the invitation active after a wrong-domain attempt and lets the matching colleague complete it (REFER-coverage-invite-burn)", async () => {
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "other.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(store.rows(supplyRewardGrants)).toEqual([]);
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "acme.com" })).toEqual({ rewarded: false, reason: "pending_first_decision" });
+    expect(store.rows(companyCoverageInvitations)[0]).toMatchObject({ status: "completed", joinerUserId: JOINER });
+    expect(store.rows(supplyRewardGrants)).toEqual([expect.objectContaining({ status: "pending_first_decision", joinerUserId: JOINER, companyKey: "company:1" })]);
+  });
+
+  it("keeps the invitation active after a self attempt through createPendingSupplyRewardTx (REFER-coverage-invite-burn)", async () => {
+    resetStore({
+      companyCoverageInvitations: [{ id: 5, inviteCode: INVITE_CODE, inviterUserId: JOINER, companyDomain: "acme.com", referralRequestId: null, status: "active", joinerUserId: null, completedAt: null, createdAt: earlier }],
+    });
+    const outcome = await createPendingSupplyRewardTx(tx(), { invitationId: 5, joinerUserId: JOINER, workEmailDomain: "acme.com" });
+    expect(outcome).toEqual({ outcome: "ineligible", reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(store.rows(supplyRewardGrants)).toEqual([]);
+  });
+
+  it("keeps the invitation active after the inviter opens their own invite through fulfillCompanyCoverageInvitation (REFER-coverage-invite-burn)", async () => {
+    resetStore({
+      companyCoverageInvitations: [{ id: 5, inviteCode: INVITE_CODE, inviterUserId: JOINER, companyDomain: "acme.com", referralRequestId: null, status: "active", joinerUserId: null, completedAt: null, createdAt: earlier }],
+    });
+    expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: INVITE_CODE, workEmailDomain: "acme.com" })).toEqual({ rewarded: false, reason: "ineligible" });
+    expect(store.rows(companyCoverageInvitations)[0]?.status).toBe("active");
+    expect(store.rows(supplyRewardGrants)).toEqual([]);
   });
 });
 

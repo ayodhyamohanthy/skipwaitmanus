@@ -21,7 +21,7 @@ const real = core.readRowRegister(path.join(root, "docs/plans/rows"));
 // decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
 const realRegister = mergeDecisionRegister([
   ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
-  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => core.decisionIdFromFileName(name) !== null).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
 ]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
@@ -695,7 +695,7 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     const tasks = [task("B", { lane: "L", dependsOn: ["A"] }), task("A", { lane: "L" })];
     expect(pick(tasks, { branches: [busyB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" })).toMatchObject({ kind: "build", task: { id: "A" } });
   });
-  it("tasks that share a plan row write their status in their packet, and landing is via merge button (BRANCH-HYGIENE-2)", () => {
+  it("tasks that share a plan row write their status in their packet, and landing is via the squash-merge button (BRANCH-HYGIENE-2, DEPLOY-squash-only)", () => {
     const ctx = { who: "Kimi · s2", date: "2026-10-21", claimed: true };
     const shared = [task("A", { row: "D-048", lane: "a" }), task("B", { row: "D-048", lane: "b" })];
     const text = renderPick(pick(shared, { claimant: "Kimi · s2" }), ctx);
@@ -703,7 +703,8 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     expect(text).not.toContain("§3b row \"D-048\" to \"in progress");
     const own = renderPick(pick([task("C")], { claimant: "Kimi · s2" }), ctx);
     expect(own).toContain("§3b row \"C\"");
-    expect(own).toContain("gh pr merge <number> --merge");
+    expect(own).toContain("gh pr merge <number> --squash");
+    expect(own).not.toContain("merge-commit");
     expect(own).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
     expect(own).not.toContain("git push origin <sha>:main");
   });
@@ -915,6 +916,24 @@ describe("markers and printed steps", () => {
     }
   });
 
+  it("every landing text says squash, never the retired merge-commit instruction (BUG-8113, DEPLOY-squash-only)", () => {
+    const ctx = { who: "Kimi · s2", date: "2026-01-02", claimed: true };
+    const base = { task: task("S", { tier: 2 }), work: "agent/queue/s", pr: "https://github.com/o/r/pull/11", lock: "agent/review/s", lockExists: true };
+    const texts = [
+      renderPick({ kind: "land", ...base }, ctx),
+      renderPick({ kind: "land", ...base, packet: true }, ctx),
+      renderPick({ kind: "fix-main", sha: "d".repeat(40), url: "https://ci/run/3", lock: "agent/queue/fix-main-dddddddd", parent: null, from: null }, ctx),
+      renderPick({ kind: "land", task: task("BUG-8113", { bugIssue: true, issueNumber: 8113, branch: "agent/bug/8113-picker-landing-text", tier: 2 }), work: "agent/bug/8113-picker-landing-text", pr: "https://github.com/o/r/pull/12", lock: "agent/review/8113" }, ctx),
+    ];
+    for (const text of texts) {
+      expect(text).toContain("gh pr merge <number> --squash");
+      expect(text).not.toContain("gh pr merge <number> --merge");
+      expect(text).not.toContain("merge-commit");
+      expect(text).not.toContain("Create a merge commit");
+      expect(text).not.toContain("never `--squash`");
+    }
+  });
+
   it("prints make-green, land and architect steps", () => {
     const ctx = { who: "Kimi · s2", date: "2026-10-20", claimed: true };
     const green = renderPick({ kind: "green", task: task("A"), work: "agent/queue/a", pr: "https://github.com/o/r/pull/7", from: "Qwen · s1", since: NOW - 3 * HOUR }, ctx);
@@ -923,12 +942,12 @@ describe("markers and printed steps", () => {
     const land1 = renderPick({ kind: "land", task: task("M", { tier: 1 }), work: "agent/queue/m", pr: "https://github.com/o/r/pull/9", lock: "agent/review/m", tier1: true, from: "Mistral · r1" }, ctx);
     expect(land1).toContain("LAND M");
     expect(land1).toContain("re-run the full gate");
-    expect(land1).toContain("gh pr merge <number> --merge");
-    expect(land1).toContain("never `--admin`, `--squash` or `--rebase`");
+    expect(land1).toContain("gh pr merge <number> --squash");
+    expect(land1).toContain("never `--admin`, `--merge` or `--rebase`");
     expect(land1).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
     const fixMain = renderPick({ kind: "fix-main", sha: "c".repeat(40), url: "https://ci/run/2", lock: "agent/queue/fix-main-cccccccc", parent: null, from: null }, ctx);
-    expect(fixMain).toContain("gh pr merge <number> --merge");
-    expect(fixMain).toContain("never `--admin`, `--squash` or `--rebase`");
+    expect(fixMain).toContain("gh pr merge <number> --squash");
+    expect(fixMain).toContain("never `--admin`, `--merge` or `--rebase`");
     expect(fixMain).toContain("node scripts/branch-cleanup.mjs --apply --only <task id>");
     // D-074: a Tier 1 landing checks that nothing was pushed after the pass verdict.
     expect(land1).toContain("was never reviewed (D-074)");

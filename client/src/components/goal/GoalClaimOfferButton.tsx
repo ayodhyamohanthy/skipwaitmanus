@@ -1,5 +1,5 @@
 import { Gift, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { z } from "zod";
 import { readCookieConsent } from "@/lib/cookieConsent";
@@ -249,9 +249,72 @@ export function GoalClaimOfferButton({
 /**
  * Signed-out desktop landing floating bottom-left offer pill; stays hidden while the cookie
  * consent banner is undecided so two fixed overlays never collide.
+ *
+ * OFFER-pill-clears-the-hero (2 Jan 2027, issue 8323): the pill is fixed bottom-left and the landing hero runs to
+ * the bottom of the first screen, so at every desktop width measured on 5ce7b94c it sat on top of hero content -
+ * 1280x720 covered 7,221 px2 of the CTA row (2,052 px2 of the "Create a free account" link itself, which the pill
+ * also won the pointer for), 1366x768 covered 1,200 px2 of the same link, 1024x768 covered the "Portugues (Brasil)"
+ * language link, and 1440x900 covered the first line of body copy under the search box. The class is right - max-gdesk
+ * is a real breakpoint (index.css:489, 641px) and max-gdesk:hidden is what keeps the pill off phones - so the fault is
+ * the overlay, not the variant. It now appears only once the first screen has scrolled away, which is also when an
+ * offer is worth making: before that the person is reading the hero, and the hero is what the pill was covering.
  */
+/** The pill's own placement: `fixed bottom-5 left-5`, 20px from the corner of the viewport. */
+const PILL_INSET = 20;
+/** Its box before the first measurement; the gate errs toward hiding, so a wider default is the safe side. */
+const PILL_FALLBACK = { width: 233, height: 42 } as const;
+
 export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { enabled?: boolean }) {
   const [cookieOpen, setCookieOpen] = useState(() => readCookieConsent() === null);
+  const [pastFirstScreen, setPastFirstScreen] = useState(() => typeof window !== "undefined" && window.scrollY > window.innerHeight);
+  // OFFER-pill-clears-the-faq (2 Jan 2027, issue 8323 follow-up): the pill floats over the page, and once it appears
+  // past the first screen it sat on the FAQ disclosure rows - a SUMMARY is the control that opens the answer, so the
+  // pill was stealing the click. It is compared against the FAQ section's own box rather than each row: per-row
+  // comparison would make the pill blink on and off between questions, and a control that appears and disappears
+  // under the thumb is its own defect. Two states: clear of the section, or not rendered.
+  const [clearOfFaq, setClearOfFaq] = useState(false);
+  const pillRef = useRef<HTMLDivElement | null>(null);
+  const pillSize = useRef<{ width: number; height: number }>({ ...PILL_FALLBACK });
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+    const sync = () => setPastFirstScreen(window.scrollY > window.innerHeight);
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = pillRef.current;
+      if (el) {
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) pillSize.current = { width: box.width, height: box.height };
+      }
+      const faq = document.querySelector('[data-testid="landing-faq"]');
+      if (!faq) { setClearOfFaq(true); return; }
+      const section = faq.getBoundingClientRect();
+      const { width, height } = pillSize.current;
+      const top = window.innerHeight - PILL_INSET - height;
+      const bottom = window.innerHeight - PILL_INSET;
+      const left = PILL_INSET;
+      const right = PILL_INSET + width;
+      const overlaps = section.bottom > top && section.top < bottom && section.right > left && section.left < right;
+      setClearOfFaq(!overlaps);
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled || !cookieOpen) return;
@@ -266,12 +329,18 @@ export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { 
     };
   }, [enabled, cookieOpen]);
 
-  if (!enabled || cookieOpen) return null;
+  if (!enabled || cookieOpen || !pastFirstScreen || !clearOfFaq) return null;
 
   return (
-    <div className="max-gdesk:hidden fixed bottom-5 left-5 z-30">
-      <GoalClaimOfferButton enabled={enabled} variant="floating" dismissible />
-    </div>
+    <>
+      {/* The pill is fixed, so it floats over whatever is under it. This spacer puts its height back at the end of the
+          flow, so the last thing on the page - the footer - clears it instead of sitting under it. It only exists while
+          the pill does, and it sits at the end of the document, so it shifts nothing that is on screen. */}
+      <div aria-hidden="true" className="max-gdesk:hidden h-16" />
+      <div ref={pillRef} className="max-gdesk:hidden fixed bottom-5 left-5 z-30">
+        <GoalClaimOfferButton enabled={enabled} variant="floating" dismissible />
+      </div>
+    </>
   );
 }
 

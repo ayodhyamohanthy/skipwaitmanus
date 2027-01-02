@@ -174,13 +174,13 @@ describe("GET /api/agent/v1/talent-hides (D-443 (2), D-930)", () => {
     const unavailable = makeApp({ listError: new Error("Database unavailable") });
     const first = await getHides(unavailable.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(first.body).toEqual({ error: LIST_UNAVAILABLE, code: "talent_hides_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hides_list", outcome: "failure" }));
 
     const unwired = makeApp({ talentHidesDep: false });
     const second = await getHides(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(second.body).toEqual({ error: LIST_UNAVAILABLE, code: "talent_hides_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hides_list", outcome: "failure" }));
   });
 });
@@ -224,7 +224,7 @@ describe("POST /api/agent/v1/talent-hides (D-443 (2), D-930)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postHide(h.app, { companyName: "Acme" });
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.talentHidesScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.talentHidesScope, code: "talent_hides_scope"});
     expect(h.add).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.talent_hide_added", outcome: "denied", detail: AGENT_ERROR.talentHidesScope,
@@ -251,7 +251,7 @@ describe("POST /api/agent/v1/talent-hides (D-443 (2), D-930)", () => {
       const h = makeApp();
       const res = await postHide(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: "Choose a company to hide from" });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: "Choose a company to hide from", code: "hidden_company_required"});
       expect(h.add).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_added", outcome: "denied", detail: "invalid body" }));
     }
@@ -261,25 +261,25 @@ describe("POST /api/agent/v1/talent-hides (D-443 (2), D-930)", () => {
     const missing = makeApp({ addError: new Error("This company could not be found") });
     const first = await postHide(missing.app, { companyId: 999 });
     expect(first.status).toBe(404);
-    expect(first.body).toEqual({ error: "This company could not be found" });
+    expect(first.body).toEqual({ error: "This company could not be found", code: "company_not_found"});
     expect(missing.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_added", outcome: "denied" }));
 
     const refused = makeApp({ addError: new Error("Choose a company to hide from") });
     const second = await postHide(refused.app, { companyDomain: "notadomain" });
     expect(second.status).toBe(400);
-    expect(second.body).toEqual({ error: "Choose a company to hide from" });
+    expect(second.body).toEqual({ error: "Choose a company to hide from", code: "hidden_company_required"});
     expect(refused.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_added", outcome: "denied" }));
 
     const unavailable = makeApp({ addError: new Error("Database unavailable") });
     const third = await postHide(unavailable.app, { companyName: "Acme" });
     expect(third.status).toBe(503);
-    expect(third.body).toEqual({ error: ADD_UNAVAILABLE });
+    expect(third.body).toEqual({ error: ADD_UNAVAILABLE, code: "talent_hide_add_unavailable" });
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_added", outcome: "failure" }));
 
     const unwired = makeApp({ talentHidesDep: false });
     const fourth = await postHide(unwired.app, { companyName: "Acme" });
     expect(fourth.status).toBe(503);
-    expect(fourth.body).toEqual({ error: ADD_UNAVAILABLE });
+    expect(fourth.body).toEqual({ error: ADD_UNAVAILABLE, code: "talent_hide_add_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_added", outcome: "failure" }));
   });
 
@@ -316,7 +316,7 @@ describe("DELETE /api/agent/v1/talent-hides/:hideId (D-443 (2), D-930)", () => {
     const h = makeApp({ removeResult: { removed: false } });
     const res = await deleteHide(h.app, 71);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "That hidden company could not be found" });
+    expect(res.body).toEqual({ error: "That hidden company could not be found", code: "hidden_company_not_found"});
     expect(h.remove).toHaveBeenCalledWith(7, 71);
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.talent_hide_removed", outcome: "denied", detail: "hide 71",
@@ -327,7 +327,7 @@ describe("DELETE /api/agent/v1/talent-hides/:hideId (D-443 (2), D-930)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await deleteHide(h.app, 71);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.talentHidesScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.talentHidesScope, code: "talent_hides_scope"});
     expect(h.remove).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.talent_hide_removed", outcome: "denied", detail: AGENT_ERROR.talentHidesScope,
@@ -339,7 +339,7 @@ describe("DELETE /api/agent/v1/talent-hides/:hideId (D-443 (2), D-930)", () => {
       const h = makeApp();
       const res = await deleteHide(h.app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body, id).toEqual({ error: "Invalid company reference" });
+      expect(res.body, id).toEqual({ error: "Invalid company reference", code: "invalid_company_reference"});
       expect(h.remove).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_removed", outcome: "denied" }));
     }
@@ -357,7 +357,7 @@ describe("DELETE /api/agent/v1/talent-hides/:hideId (D-443 (2), D-930)", () => {
     const unavailable = makeApp({ removeError: new Error("Database unavailable") });
     const first = await deleteHide(unavailable.app, 71);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: REMOVE_UNAVAILABLE });
+    expect(first.body).toEqual({ error: REMOVE_UNAVAILABLE, code: "talent_hide_remove_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({
       action: "agent.talent_hide_removed", outcome: "failure", detail: "hide 71",
     }));
@@ -365,7 +365,7 @@ describe("DELETE /api/agent/v1/talent-hides/:hideId (D-443 (2), D-930)", () => {
     const unwired = makeApp({ talentHidesDep: false });
     const second = await deleteHide(unwired.app, 71);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: REMOVE_UNAVAILABLE });
+    expect(second.body).toEqual({ error: REMOVE_UNAVAILABLE, code: "talent_hide_remove_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.talent_hide_removed", outcome: "failure", detail: "hide 71" }));
   });
 });
@@ -463,7 +463,7 @@ describe("talent-hides real store route path (D-443 (2), D-930)", () => {
 
     const gone = await deleteHide(app, hideId);
     expect(gone.status).toBe(404);
-    expect(gone.body).toEqual({ error: "That hidden company could not be found" });
+    expect(gone.body).toEqual({ error: "That hidden company could not be found", code: "hidden_company_not_found"});
     expect(events.map(event => event.action)).toEqual([
       "agent.talent_hide_added",
       "agent.talent_hide_added",

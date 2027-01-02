@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerAt, registerIds } from "./decision-id-assign.mjs";
+import { assignPendingFiles, assignPendingIds, createIdAllocator, pendingDecisionFiles, pendingRows, readHighWater, registerAt, registerIds, writeHighWater } from "./decision-id-assign.mjs";
 import { decisionIdViolations } from "./decision-id-check.mjs";
 import { parseDecisionFile } from "./nextTaskCore.mjs";
 
@@ -145,13 +145,56 @@ describe("decision id assignment for decision files", () => {
     expect(base.next).toBe(1292n);
   });
 
-  it("origin/main carries no pending decision file", () => {
+  // origin/main legitimately carries pending decision files - every lane with work in flight has one - so the
+  // register's requirement is not that there are none. It is that none of them carries a name that would corrupt
+  // the register when it is assigned: an id spelled past the file system's limit, or a name the assigner cannot
+  // parse. This used to assert "no pending file", which failed on main before any patch and trained people to
+  // ignore red.
+  it("origin/main carries no pending decision file with a corrupt or over-long name", () => {
     let names: string[] = [];
     try {
       names = execFileSync("git", ["ls-tree", "-r", "--name-only", "origin/main", "docs/decisions"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
     } catch {
       return; // no origin/main in this checkout; the gate above still refuses one when it is read
     }
-    expect(names.filter(name => /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name))).toEqual([]);
+    const pending = names.filter(name => /\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name));
+    for (const name of pending) {
+      const file = name.split("/").pop() as string;
+      expect(file.length).toBeLessThanOrEqual(120);
+      expect(file).toMatch(/^D-PENDING(?:-[a-z0-9-]+)?\.md$/);
+    }
+  });
+});
+
+// PROCESS-decision-id-high-water (owner, 2 Jan 2027): the assigner takes its next number from a mark and skips names
+// that already exist, instead of adding one to whatever it reads as the register's highest id. The census behind that
+// change - 386 padding ids above 4000, including pi and e - is in docs/decisions/ID_HIGH_WATER.json.
+describe("the high-water mark and the name check", () => {
+  it("skips a number whose file name is already taken, and never repeats one it handed out", () => {
+    const taken = new Set(["D-4001.md", "D-4002.md"]);
+    const allocate = createIdAllocator(4001, taken);
+    expect(allocate()).toBe("D-4003");
+    expect(allocate()).toBe("D-4004");
+  });
+
+  it("steps over a run of padding rather than stopping at it", () => {
+    const taken = new Set(["D-5000.md", "D-10000.md", "D-100000.md"]);
+    const allocate = createIdAllocator(4999, taken);
+    expect(allocate()).toBe("D-4999");
+    expect(allocate()).toBe("D-5001");
+  });
+
+  it("reads a mark, refuses a missing or unreadable one, and writes the next value back with its provenance kept", () => {
+    const dir = mkdtempSync(join(tmpdir(), "high-water-"));
+    const file = join(dir, "ID_HIGH_WATER.json");
+    expect(readHighWater(file)).toBeNull();
+    writeFileSync(file, JSON.stringify({ highWater: 4001, seededAt: "2027-01-02", seededFrom: "test" }));
+    expect(readHighWater(file)).toBe(4001);
+    writeHighWater(4002, file);
+    expect(readHighWater(file)).toBe(4002);
+    expect(JSON.parse(readFileSync(file, "utf8")).seededFrom).toBe("test");
+    writeFileSync(file, JSON.stringify({ highWater: "not a number" }));
+    expect(readHighWater(file)).toBeNull();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

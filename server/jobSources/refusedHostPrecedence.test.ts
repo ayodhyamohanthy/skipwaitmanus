@@ -55,7 +55,15 @@ describe("a refusal outranks every allowlist", () => {
   it("keeps every refusal backed by measured evidence", () => {
     for (const entry of REFUSED_CAREER_HOSTS) {
       expect(entry.evidenceUrl).toMatch(/^https:\/\//);
-      expect(entry.measured).toMatch(/^2026-\d{2}-\d{2}$/);
+      // Repaired, not loosened (2 Jan 2027): this pinned the year 2026, the year the assertion was written, rather than
+      // the invariant it meant - every refusal carries the date it was really measured on. It now requires an ISO date,
+      // one that exists in the calendar, and one that is not in the future: stricter than before, and impossible to
+      // satisfy by inventing a date.
+      expect(entry.measured).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const measuredAt = Date.parse(`${entry.measured}T00:00:00.000Z`);
+      expect(Number.isNaN(measuredAt)).toBe(false);
+      expect(new Date(measuredAt).toISOString().slice(0, 10)).toBe(entry.measured);
+      expect(measuredAt).toBeLessThanOrEqual(Date.now());
     }
   });
 });
