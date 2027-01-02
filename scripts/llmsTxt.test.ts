@@ -68,7 +68,7 @@ describe("llms.txt (D-443)", () => {
     expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR)/i);
     // D-160000: a monthly free-referral count is a plan fact, stated only with production's card condition.
     for (const line of text.split("\n").filter(entry => /\d+\s*(free )?referrals? (a|per|every) month/i.test(entry))) {
-      expect(line).toContain("with a verified card");
+      expect(line).toContain("no card");
       expect(line).toContain("no carry-forward");
     }
     expect(links).toContain("/pricing");
@@ -107,6 +107,9 @@ describe("llms.txt (D-443)", () => {
       "/api/company-seo/worldwide/",
       "/api/discovered-companies/jobs$",
       "/api/drives$",
+      "/api/giving-card/link/",
+      "/api/giving-card/profile/",
+      "/api/giving-card/vanity/",
       "/api/jobs",
       "/api/landing/wordmarks$",
       "/api/locations$",
@@ -734,6 +737,34 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/company-seo/other")).toBe(false);
     expect(crawlerMayRead("/api/company-seo/directory")).toBe(false);
     expect(crawlerMayRead("/api/company-seo/worldwide")).toBe(false);
+  });
+
+  // AGENT-READ-card (D-443, D-153, D-557): the opt-in public giving card's three public reads are documented in both
+  // briefs with their live shape, no-store cache, 404/503 states and the private /me and /request boundary.
+  it("documents the public giving-card reads, their shape, no-store cache, states and private boundary in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/giving-card/link/:linkCode"));
+      expect(line, name).toBeDefined();
+      for (const detail of [
+        "GET /api/giving-card/link/:linkCode", "GET /api/giving-card/vanity/:companySlug/:vanityAlias", "GET /api/giving-card/profile/:handle",
+        "public, read-only", "signed-out", "no-store",
+        "\"card\"", "\"counts\"", "\"referred\"", "\"interviews\"", "\"hired\"", "\"total\"", "\"verified\"", "\"reported\"", "verified + reported = total", "\"asOf\"",
+        "off by default", "turned off at any time", "never carries a name, email", "user id", "rank", "sort key", "badge",
+        "404", "This giving card is not available.", "503", "The giving card is unavailable right now.", "no dedicated rate limiter",
+        "GET /api/giving-card/me", "GET /api/giving-card/request/:requestId", "signed-in and private",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/link\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/vanity\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/profile\/$/m);
+    expect(crawlerMayRead("/api/giving-card/link/abc")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/vanity/acme/alias")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/profile/asha-r")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/me")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/request/1")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/link")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/profile")).toBe(false);
   });
 
   // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.
@@ -2105,6 +2136,29 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer continuity routes and the truthful acting sentence in both files (D-443, AGENT-ACT-referrer-continuity)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own referral continuity record and an owned continuity operation through the grant surface (any live grant; the same strict `continuityStateSchema` and `continuityOperationResponseSchema` the person's own `/api/account/referrer-continuity` routes read: personal login status, employment state, company identity and initials, employment version, whether employment can be changed and the accepted and referred history, never an email, credential or proof; read-only; linking a personal login, changing employment, recording a gap and cancelling stay in the person's own signed-in session)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-continuity"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/thank-yous`, `/referrer-continuity`, `/referrer-continuity/operations/<id>`, `/wall-link`");
+      expect(line).toContain("The referrer continuity routes cover the grant owner's own referral continuity record");
+      expect(line).toContain("`GET /api/agent/v1/referrer-continuity` returns the grant owner's own continuity state");
+      expect(line).toContain("`GET /api/agent/v1/referrer-continuity/operations/<id>` returns the grant owner's own continuity operation");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("continuityStateSchema");
+      expect(line).toContain("continuityOperationResponseSchema");
+      expect(line).toContain("404 `not_available`");
+      expect(line).toContain("404 when the agent switch or `REFERRER_CONTINUITY_ENABLED` is off");
+      expect(line).toContain("503 `continuityUnavailable`");
+      expect(line).toContain("linking a personal login, changing employment, recording a gap and cancelling stay in the person's own signed-in session");
+      expect(line).toContain("the audit log records only the outcome, never an email, company, proof or operation detail");
+    }
+  });
+
   it("documents the agent referrer thank-you wall route and the truthful acting sentence in both files (D-443, D-410000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2880,6 +2934,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The impact-card routes cover",
       "The referrer Slack webhook routes cover",
       "The referrer-record routes cover",
+      "The referrer continuity routes cover",
       "The referrer bonus-tracker routes cover",
       "The referrer thank-you wall routes cover",
       "The request evidence route covers",
@@ -2986,16 +3041,16 @@ describe("llms-full.txt (D-1367)", () => {
 });
 
 // D-160000 (AGENT-llms-free-allowance-card): production's free allowance is 3 referrals a month at
-// any level with a verified card and no carry-forward (D-219 (3), FREE_ALLOWANCE_LINE); both agent
+// FIRST-REQUEST-FREE (2 Jan 2027, FREE_ALLOWANCE_LINE); both agent
 // briefs must state that condition and never the unconditional "free monthly allowance" sentence.
 describe("free-allowance truth in both agent briefs (D-160000)", () => {
   it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
-    "states the 3 a month, verified-card, no-carry-forward allowance in %s",
+    "states the free first request, no card, and the no-carry-forward rule in %s",
     (_name, body) => {
-      const allowance = body.split("\n").find(line => line.includes("free referrals a month"));
+      const allowance = body.split("\n").find(line => line.includes("first referral request"));
       expect(allowance).toBeDefined();
-      expect(allowance).toContain("Seekers get 3 free referrals a month at any level with a verified card; no carry-forward. Paid plans add more.");
-      expect(body).toContain("with a verified card");
+      expect(allowance).toContain("Seekers get their first referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Paid plans add more.");
+      expect(body).toContain("no card");
       expect(body).toContain("no carry-forward");
       expect(body).not.toMatch(/free monthly allowance/i);
     },
@@ -3004,7 +3059,7 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
   it("states the same conditioned allowance in the llms-full.txt cost answer", () => {
     const cost = fullText.split("\n").find(line => line.startsWith("- What does it cost?"));
     expect(cost).toBeDefined();
-    expect(cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward; paid plans add more.");
+    expect(cost).toContain("First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Paid plans add more.");
     expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
 });

@@ -68,7 +68,7 @@ import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FI
 import { companyQueryFromLink, pickVerifiedDiscovered } from "./linkCompanyResolve";
 import { captureClientError } from "@/lib/sentry";
 import { fetchUniversalSearch } from "./universalSearch";
-import { domainBelongsToCompany, isSafePreview, jobLinkMismatch, jobLinkPrefillEnabled, linkHost, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
+import { domainBelongsToCompany, isOwnJobPageLink, isSafePreview, jobLinkMismatch, jobLinkPrefillEnabled, linkHost, ownJobPageNamesCompany, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 import { timeoutSignal } from "@/lib/abortSignals";
@@ -689,6 +689,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   useEffect(() => {
     if (!DISCOVERED_REQUEST_ENABLED || !isAskPage) return undefined;
     if (discoverySelection || directoryCompany) return undefined;
+    // ASK-own-job-page-link: our own job page names a catalog posting, never an employer of its own,
+    // so the worldwide search must not turn the site's host into this request's company.
+    if (isOwnJobPageLink(url)) return undefined;
     const query = companyQueryFromLink(url);
     if (!query) return undefined;
     const key = `${query}|${url.trim()}`;
@@ -732,7 +735,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
   const jobLinkBlocked = previewMismatch ?? (unreadableLink ? UNREADABLE_JOB_LINK_HINT : null);
-  const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains)) && !jobLinkBlocked);
+  const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains) || ownJobPageNamesCompany(url, linkCompany, jobLinkPreview)) && !jobLinkBlocked);
   const words = countWords(composeWhyMe(reasons));
   const tooLong = overLimitReasons(reasons).length > 0;
   // The retired level-price flag stays off. Every signed-in ask with a valid link reads the server's

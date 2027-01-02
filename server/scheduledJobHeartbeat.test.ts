@@ -26,7 +26,7 @@ function memoryStore(seed: JobRunRecord[] = []): JobRunStore {
   return {
     async insertRunning(claim) {
       if (rows.some(row => row.jobName === claim.jobName && row.windowKey === claim.windowKey)) return "duplicate";
-      rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null });
+      rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null, position: null });
       return "inserted";
     },
     async find(jobName, windowKey) { return rows.find(row => row.jobName === jobName && row.windowKey === windowKey); },

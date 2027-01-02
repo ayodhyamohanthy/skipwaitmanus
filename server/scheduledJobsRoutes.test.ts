@@ -25,7 +25,7 @@ function memoryStore(seed: JobRunRecord[] = []): JobRunStore & { rows: JobRunRec
   const rows = [...seed];
   return {
     rows,
-    async insertRunning(claim) { if (rows.some(row => row.jobName === claim.jobName && row.windowKey === claim.windowKey)) return "duplicate"; rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null }); return "inserted"; },
+    async insertRunning(claim) { if (rows.some(row => row.jobName === claim.jobName && row.windowKey === claim.windowKey)) return "duplicate"; rows.push({ id: rows.length + 1, ...claim, status: "running", attempt: 1, finishedAt: null, processedCount: 0, failedCount: 0, error: null, position: null }); return "inserted"; },
     async find(jobName, windowKey) { return rows.find(row => row.jobName === jobName && row.windowKey === windowKey); },
     async takeOver() { return false; },
     async complete(done) { const row = rows.find(item => item.jobName === done.jobName && item.windowKey === done.windowKey && item.leaseOwner === done.leaseOwner && item.status === "running"); if (!row) return false; Object.assign(row, { status: done.status, finishedAt: done.finishedAt, processedCount: done.processedCount, failedCount: done.failedCount, error: done.error }); return true; },

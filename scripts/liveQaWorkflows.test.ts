@@ -347,7 +347,11 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     // wait - and the lease job is made to need it below, so the order is pinned rather than assumed.
     // BUG-8179: the shared BrowserStack device-slot lease jobs touch no demo account either, and the slot lease is
     // taken before the account lease so a run waiting for the provider slot does not hold the demo accounts.
-    const BEFORE_THE_LEASE = new Set(["demo-accounts-lease", "demo-accounts-lease-release", "decide", "device-slot-lease", "device-slot-lease-release"]);
+    // QA-device-provider-probe (2 Jan 2027): `provider-probe` reads the provider's own API - the plan's parallel
+    // allowance, the browsers list, and which build holds a session - and starts no session and touches no demo
+    // account. It runs instead of the lane (decide is skipped when it is set), so it must come before the lease
+    // rather than wait for it, and it is the only job that can answer a provider refusal without opening a device.
+    const BEFORE_THE_LEASE = new Set(["demo-accounts-lease", "demo-accounts-lease-release", "decide", "device-slot-lease", "device-slot-lease-release", "provider-probe"]);
     for (const [name, yaml] of workflows) {
       const jobs = jobNamesIn(yaml).filter(job => !BEFORE_THE_LEASE.has(job));
       expect(jobs.length, name).toBeGreaterThan(0);

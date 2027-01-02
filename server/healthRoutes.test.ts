@@ -154,3 +154,24 @@ it("carries the failed validation attempt while validating, and nothing else", a
   const ready = await request(appFor({ ready: true, attempt: () => attempt })).get("/api/health/ready");
   expect(ready.body).not.toHaveProperty("attempt");
 });
+
+// AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the failure rides on /api/health and nowhere else, and it carries only the
+// transport, the status and a closed code.
+describe("the AI failure a public probe can read",()=>{
+ const withFailure=(failure:{transport:string;status:number|null;code:string}|null)=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>true,lastError:()=>undefined,aiFailure:()=>failure});return app};
+ it("rides on /api/health with exactly three fields",async()=>{
+  const r=await request(withFailure({transport:"ai-env",status:404,code:"model_or_path_not_found"})).get("/api/health");
+  expect(r.status).toBe(200);
+  expect(r.body.aiFailure).toEqual({transport:"ai-env",status:404,code:"model_or_path_not_found"});
+  expect(Object.keys(r.body.aiFailure).sort()).toEqual(["code","status","transport"]);
+ });
+ it("is null when nothing has failed",async()=>{
+  const r=await request(withFailure(null)).get("/api/health");
+  expect(r.body.aiFailure).toBeNull();
+ });
+ it("never appears on the live or ready planes",async()=>{
+  const app=withFailure({transport:"ai-env",status:401,code:"unauthorized"});
+  expect((await request(app).get("/api/health/live")).body).not.toHaveProperty("aiFailure");
+  expect((await request(app).get("/api/health/ready")).body).not.toHaveProperty("aiFailure");
+ });
+});

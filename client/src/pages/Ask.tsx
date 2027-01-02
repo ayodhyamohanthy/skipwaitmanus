@@ -42,13 +42,15 @@ import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { noReferrerYetExplainer, requestWaitsNote } from "@shared/referrerPresenceCopy";
+import { companyCoverageLine } from "@shared/companyCoverage";
+import { useCompanyCoverage } from "@/hooks/useCompanyCoverage";
 import { hapticTick } from "@/lib/deviceNative";
 import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isOwnJobPageLink, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -56,6 +58,15 @@ import { ReasonsCoach } from "./explore/ReasonsCoach";
 import { SkippyEntry } from "./explore/SkippyEntry";
 import { PostRulesGate } from "@/components/opportunities/PostRulesGate";
 import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
+
+/**
+ * ACTIVATION-coverage-before-resume (#99) on the ask composer: who can review the request, answered
+ * above the resume block. "covered" and "waiting" come from a read (the directory's presence, or the
+ * public coverage route); "pending" is a read in flight; "unknown" means no answer could be read and
+ * the surface says nothing about coverage.
+ */
+type AskCoverageState = "covered" | "waiting" | "pending" | "unknown";
+type AskCoverage = { state: AskCoverageState; companyName?: string; companySlug?: string };
 
 const PLACEHOLDERS = [
   "One result that proves you can do this job…",
@@ -86,6 +97,17 @@ export default function Ask() {
   // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
   const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
   const companyPresence = company ? companyDetail.data?.referrerPresence : undefined;
+  // The directory's own presence answers first; the public coverage read covers a discovered company
+  // (which has no directory row) and a directory detail that has not answered. One read, never two.
+  const coverageDomain = companyPresence ? "" : (company?.domains[0] ?? composer.discoveredCompany?.domain ?? "");
+  const coverageRead = useCompanyCoverage(coverageDomain);
+  const coverageState: AskCoverageState = companyPresence === "present" ? "covered"
+    : companyPresence === "none" ? "waiting"
+    : coverageRead.state === "ready" ? coverageRead.coverage.state
+    : coverageRead.state === "pending" || (Boolean(company) && companyDetail.isFetching) ? "pending"
+    : "unknown";
+  const coverageName = composer.discoveredCompany?.name ?? company?.name ?? (coverageRead.state === "ready" ? coverageRead.coverage.companyName : undefined);
+  const coverageSlug = company?.slug ?? (coverageRead.state === "ready" ? coverageRead.coverage.companySlug : undefined);
 
   useEffect(() => {
     const companies = directory.data?.companies;
@@ -100,7 +122,10 @@ export default function Ask() {
     // preview domain a directory company owns, and otherwise from none.
     let host = "";
     try { host = new URL(completeTargetRoleUrl(composer.url).trim()).hostname; } catch { host = ""; }
-    const direct = host ? companies.find(item => domainBelongsToCompany(host, item.domains)) ?? null : null;
+    // ASK-own-job-page-link: a link to our own job page carries our host, and the directory holds
+    // skipwait.me as a company, so the host match would address the ask to the site itself. That
+    // address names a catalog posting; its employer comes from the preview below.
+    const direct = host && !isOwnJobPageLink(composer.url) ? companies.find(item => domainBelongsToCompany(host, item.domains)) ?? null : null;
     if (direct) { setUrlCompany(direct); return; }
     const preview = composer.jobLinkPreview;
     setUrlCompany(preview && isSafePreview(preview) ? companies.find(item => domainBelongsToCompany(preview.companyDomain, item.domains)) ?? null : null);
@@ -156,13 +181,6 @@ export default function Ask() {
 
             <div className="mt-5 grid gap-2 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-              {company && companyPresence === "none" ? (
-                <>
-                  <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
-                  <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
-                  <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={companyPresence} />
-                </>
-              ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!authPending && !composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
@@ -186,7 +204,7 @@ export default function Ask() {
             <SkippyEntry className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]" />
 
             <div className="mt-8 grid gap-6 max-gdesk:mt-[max(0px,calc(2rem-var(--sw-consent-height,0px)))]">
-              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} authPending={authPending} />
+              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} authPending={authPending} coverage={{ state: coverageState, companyName: coverageName, companySlug: coverageSlug }} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
                   rules={composer.postRules}
@@ -254,7 +272,7 @@ export default function Ask() {
   );
 }
 
-function AskFields({ composer, company, companies, getToken, authPending }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null>; authPending?: boolean }) {
+function AskFields({ composer, company, companies, getToken, authPending, coverage }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null>; authPending?: boolean; coverage: AskCoverage }) {
   const linkId = useId();
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
@@ -304,8 +322,17 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
         ) : null}
       </div>
 
+      {/* ACTIVATION-coverage-before-resume (#99): the answer sits above the resume block, in the
+          product's existing words, so nobody is asked for a document before they can see whether a
+          verified employee can review the request. The waiting state carries #99's direct line and
+          D-439's explainer, with the refer-me-here control beside the answer. */}
+      <div data-testid="ask-coverage" className="grid gap-2 border-t border-g-hairline pt-5">
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">02 · Who can review it</p>
+        <AskCoverageAnswer coverage={coverage} />
+      </div>
+
       <div className="grid gap-2 border-t border-g-hairline pt-5">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">02 · Resume (locked until accepted)</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Resume (locked until accepted)</p>
         <GoalField
           label="Resume"
           htmlFor={resumeId}
@@ -335,7 +362,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
       </div>
 
       <fieldset data-ask-send-field="reasons" className="grid gap-2 border-t border-g-hairline pt-5">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">04 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
         {composer.resumeAutofillBanner}
@@ -355,4 +382,31 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
       <EvidenceChoices choices={composer.evidence} />
     </div>
   );
+}
+
+/**
+ * The coverage answer, above the resume. Every state says something true and nothing promises an
+ * answer: "covered" is the directory's own presence (at least one verified, unsuspended referrer with
+ * a current work email), "waiting" is #99's line plus D-439's routing fact, "pending" is a read still
+ * in flight, and a failed read says only what is true whatever the coverage turns out to be.
+ */
+function AskCoverageAnswer({ coverage }: { coverage: AskCoverage }) {
+  if (coverage.state === "covered") {
+    return <p data-testid="ask-coverage-line" className="text-pretty text-g-label text-g-ink">{companyCoverageLine("covered")}</p>;
+  }
+  if (coverage.state === "waiting") {
+    const name = coverage.companyName;
+    return <>
+      <p data-testid="ask-coverage-line" className="text-pretty text-g-label text-g-ink">{companyCoverageLine("waiting", name)}</p>
+      {name ? <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(name)}</p> : null}
+      {name && coverage.companySlug ? <CompanyReferMeHere companySlug={coverage.companySlug} companyName={name} source="ask" presence="none" /> : null}
+    </>;
+  }
+  if (coverage.state === "pending") {
+    return <p role="status" className="text-pretty text-g-meta text-g-ink-2">{coverage.companyName ? `Checking whether a verified ${coverage.companyName} employee can review your request…` : "Checking whether a verified employee can review your request…"}</p>;
+  }
+  if (!coverage.companyName) {
+    return <p className="text-pretty text-g-meta text-g-ink-2">Add the job link first, so you can see whether a verified employee at that company can review your request before you add a resume.</p>;
+  }
+  return <p className="text-pretty text-g-meta text-g-ink-2">{requestWaitsNote()}</p>;
 }

@@ -59,7 +59,7 @@ describe("the /plans page pays the published consent band on phones", () => {
     const primary = screen.getByRole("button", { name: "Claim Mid to Senior" });
     expect(primary.getAttribute("data-g-primary")).toBe("true");
     expect(primary.className).toContain(BAND_SCROLL);
-    expect(screen.getByRole("link", { name: /^Start with \d+ free$/ }).className).toContain(BAND_SCROLL);
+    expect(screen.getByRole("link", { name: "Start with your first request free" }).className).toContain(BAND_SCROLL);
     expect(screen.getByRole("link", { name: "Apply" }).className).toContain(BAND_SCROLL);
   });
 

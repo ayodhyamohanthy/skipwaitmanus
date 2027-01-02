@@ -3,7 +3,7 @@ import { PrivacyReviewConflictError, privacyReviewRequestSchema, type PrivacyRev
 import { enqueueBillingReviewTx } from "./billingReviewOutbox";
 import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_RECONFIRM_ENABLED, RECONFIRM_AFTER_DAYS, type AskReconfirmResponse } from "../shared/askReconfirm";
-import { ASK_RECONFIRM_NOTICE_TITLE, ASK_RECONFIRM_PROMPT } from "../shared/moneyCopy";
+import { ASK_RECONFIRM_NOTICE_TITLE, ASK_RECONFIRM_PROMPT, SECOND_REQUEST_NEEDS_CARD } from "../shared/moneyCopy";
 import { buildReferrerHome, monthStartUtc } from "./referrerHome";
 import { enrichInboxRow, latestPassTimes } from "./inboxEnrichment";
 import { transitionNotificationKind } from "./notificationKinds";
@@ -292,6 +292,10 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 let _db: ReturnType<typeof drizzle> | null = null;
 /** The background jobs' own pool (POOL-split, 1 Jan 2027). Never shared with the request path. */
 let _jobDb: ReturnType<typeof drizzle> | null = null;
+// POOL-READY-GATE (2 Jan 2027): the opened pools themselves, kept so the jobs tick can read the pool's own counters
+// before it starts a bulk sweep on a pool that has never served a request. Nothing on the request path reads these.
+let _requestPool: unknown = null;
+let _jobPool: unknown = null;
 
 /**
  * POOL-split (1 Jan 2027): the request path and the scheduled jobs had one pool of ten connections between them, with
@@ -385,12 +389,49 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
 /** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
 export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
 
+/**
+ * POOL-counters-mysql2-3.23 (2 Jan 2027): the internals are Queue instances in mysql2 3.23.1, not Arrays, so an
+ * Array.isArray test printed "unknown" in every process and the counters were never readable. Read a numeric length
+ * off whatever the value is and use it when it is a finite number; anything else stays unknown rather than guessed.
+ */
+function poolCount(value: unknown): number | null {
+  const length = (value as { length?: unknown } | null)?.length;
+  return typeof length === "number" && Number.isFinite(length) ? length : null;
+}
+
+/** The pool's own counters as numbers, or null when this pool does not expose them. No round trip, no DB. */
+function localPoolNumbers(pool: unknown): { total: number | null; free: number | null; queued: number | null } | null {
+  const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
+  if (!inner || typeof inner !== "object") return null;
+  return { total: poolCount(inner._allConnections), free: poolCount(inner._freeConnections), queued: poolCount(inner._connectionQueue) };
+}
+
 /** The pool's own counters: connections open, connections free and requests queued for one. No round trip, no DB. */
 function localPoolCounts(pool: unknown): string {
-  const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
-  const count = (value: unknown) => (Array.isArray(value) ? String(value.length) : "unknown");
-  if (!inner || typeof inner !== "object") return "local_total=unknown local_free=unknown local_queued=unknown";
-  return `local_total=${count(inner._allConnections)} local_free=${count(inner._freeConnections)} local_queued=${count(inner._connectionQueue)}`;
+  const counts = localPoolNumbers(pool);
+  if (!counts) return "local_total=unknown local_free=unknown local_queued=unknown";
+  const show = (value: number | null) => (value === null ? "unknown" : String(value));
+  return `local_total=${show(counts.total)} local_free=${show(counts.free)} local_queued=${show(counts.queued)}`;
+}
+
+/**
+ * POOL-READY-GATE (2 Jan 2027): opens the pools this process serves from (idempotent, and each fires its own
+ * background warm-up) and reports how many connections they hold and how many are free. Null when no pool can be read
+ * - no DATABASE_URL, or a runtime that does not expose the counters - and the gate then does not wait at all.
+ */
+export async function readPoolHeadroom(): Promise<{ free: number; total: number; queued: number; pools: number } | null> {
+  await Promise.all([getDb(), getJobDb()]);
+  let free = 0, total = 0, queued = 0, pools = 0;
+  for (const pool of [_requestPool, _jobPool]) {
+    if (!pool) continue;
+    const counts = localPoolNumbers(pool);
+    if (!counts || counts.free === null || counts.total === null) continue;
+    pools += 1;
+    free += counts.free;
+    total += counts.total;
+    queued += counts.queued ?? 0;
+  }
+  return pools === 0 ? null : { free, total, queued, pools };
 }
 
 /**
@@ -414,7 +455,14 @@ export function watchPoolAcquire(pool: { on?(event: string, listener: () => void
     // own ten slots or the database refusing more. Every slow acquire now carries the local pool's own counters (exact
     // at this instant, read off the pool object with no round trip) and the last server-side read of the ceiling, the
     // live count and the peak, with the age of that read so a stale number is never read as now.
-    if (waited >= warnAtMs) console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms ${localPoolCounts(pool)} ${poolFactsFields(lastPoolFacts(), Date.now())}`);
+    // POOL-process-identity (2 Jan 2027): without a process identity and its age a slow acquire cannot be placed in
+    // a process's life, so a 32-second wait could not be told apart from a cold pool or capacity. Both are read off
+    // this process and are "unknown" where the runtime does not expose them, never zero.
+    if (waited >= warnAtMs) {
+      const pid = typeof process.pid === "number" ? String(process.pid) : "unknown";
+      const uptimeMs = typeof process.uptime === "function" ? String(Math.round(process.uptime() * 1000)) : "unknown";
+      console.warn(`[slow-pool-acquire] ${Math.round(waited)}ms pid=${pid} uptime_ms=${uptimeMs} ${localPoolCounts(pool)} ${poolFactsFields(lastPoolFacts(), Date.now())}`);
+    }
   });
 }
 
@@ -481,6 +529,7 @@ export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
       const connection = await openPool({ connectionLimit: REQUEST_POOL_CONNECTION_LIMIT, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
+      _requestPool = connection;
       watchPoolAcquire(connection);
       // POOL-sizing: the plan is printed once, when the request pool opens, so the numbers a refusal is measured
       // against are in the process's own log and not only in this file.
@@ -503,6 +552,7 @@ export async function getJobDb() {
   if (!_jobDb && process.env.DATABASE_URL) {
     try {
       const connection = await openPool({ connectionLimit: JOB_POOL_CONNECTION_LIMIT, queueLimit: JOB_POOL_QUEUE_LIMIT });
+      _jobPool = connection;
       watchPoolAcquire(connection);
       void warmPool(connection, JOB_POOL_CONNECTION_LIMIT);
       _jobDb = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
@@ -3044,7 +3094,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null; /** VOUCH-backend (D-572 (7)): optional ticked evidence snapshotted inside the creation transaction. */ evidence?: { pastEmployerIds: number[]; aiBriefConsent: boolean } };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; /** Server-only (GROUP-plan send, 2 Jan 2027): the buyer's prepaid seat pays for this request, so the seeker's own card is not what funds it; set by groupPlanSendStore and never accepted from an HTTP body. */ fundedByPrepaidSeat?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null; /** VOUCH-backend (D-572 (7)): optional ticked evidence snapshotted inside the creation transaction. */ evidence?: { pastEmployerIds: number[]; aiBriefConsent: boolean } };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -3469,6 +3519,38 @@ async function withCreateLockRetry<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * FIRST-REQUEST-FREE (2 Jan 2027, owner): whether this request needs a card. One named rule, so it can be stated once and
+ * tested as a truth table instead of being read out of a long condition inside a transaction.
+ *
+ * - A sandbox seeker is never refused: the demo account has no card and no billing.
+ * - The card gates the SECOND request, not the credit balance: a waiting request costs nothing until a referrer can see
+ *   it, so a refusal keyed on credits would let a cardless account send again for free.
+ * - A request the buyer's prepaid seat pays for is exempt, and the exemption is stated rather than inferred: the group
+ *   already paid for that seat, so the candidate has nothing to add a card for and refusing would be a payment break on a
+ *   paid flow. groupPlanSendStore is the only caller that sets fundedByPrepaidSeat, and no HTTP body can carry it.
+ * - "Cardless" is the repo's own meaning of it (creditCycles cardLocked): a Free wallet with no subscription and no
+ *   validated card. A plan subscriber has a card on file by definition and their wallet says so.
+ * - The rule only exists while the card check is on: with FREE_CREDITS_REQUIRE_CARD_VALIDATION off there is no card to
+ *   add, and the copy drops the clause with the same switch (moneyCopy FIRST_REQUEST_FREE_LINE).
+ */
+export function secondRequestNeedsCard(input: {
+  sandbox: boolean;
+  priorAsks: number;
+  fundedByPrepaidSeat?: boolean;
+  wallet: Pick<WalletRow, "role" | "plan" | "cardValidatedAt" | "subscriptionId">;
+}): boolean {
+  if (input.sandbox) return false;
+  if (input.priorAsks <= 0) return false;
+  if (input.fundedByPrepaidSeat === true) return false;
+  if (!freeCreditsRequireCardValidation()) return false;
+  const wallet = input.wallet;
+  if (wallet.role !== "job_seeker") return false;
+  if (wallet.plan !== "free") return false;
+  if (wallet.subscriptionId) return false;
+  return wallet.cardValidatedAt == null;
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
@@ -3638,6 +3720,18 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     if (posterKeepsRequest && !firstLook) throw new Error("This opening is no longer available. Refresh the company page and choose again.");
     const firstLookReferrerId=firstLook?.userId??null;
     const firstLookUntil=firstLook&&firstLookCandidate?firstLookCandidate.until:null;
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): whether this account has ever asked, read before this request exists so
+    // a replay of the same request can never read as a second one - a replay returns earlier in this transaction, and
+    // the count here is of rows that already existed. It decides which refusal the person gets below, not whether the
+    // request is allowed: the allowance itself is granted in the wallet cycle.
+    const priorAsks=Number((await tx.select({n:count()}).from(referralRequests).where(eq(referralRequests.jobSeekerId,userId)))[0]?.n??0);
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): the card gates the SECOND REQUEST, not the credit balance. A waiting request
+    // costs nothing until a referrer can see it, so a refusal keyed on credits would let a cardless account send again for
+    // free - the count of requests the account has made is the thing the rule is about, and this is where it is enforced.
+    // "Cardless" is the repo's own meaning of it (creditCycles.ts cardLocked): a Free wallet with no subscription and no
+    // validated card. A plan subscriber has a card on file by definition and their wallet says so, so the gate must not read
+    // a paid account as cardless - it did, and a subscriber's second request came back 500 (askFromJob).
+    if(secondRequestNeedsCard({sandbox,priorAsks,fundedByPrepaidSeat:input.fundedByPrepaidSeat,wallet:lockedWallet}))throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
@@ -3674,7 +3768,10 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       const meta={idempotencyKey:input.idempotencyKey,referenceType:"referral_request",referenceId:String(requestId)};
       const banded=!sandbox&&bandedSalesEnabled()?await spendBandedReferralTx(tx,{wallet:spendWallet,level,now:summaryNow,meta,expectedCost:input.expectedCost}):null;
       chargedCost=banded?.chargedCost;
-      const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{if(error instanceof InsufficientCreditsError)throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");throw error;});
+      const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{
+        if(!(error instanceof InsufficientCreditsError))throw error;
+        throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");
+      });
       const debitRow=(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.idempotencyKey,ledgerIdempotencyKeyCandidates(input.idempotencyKey,1)))).limit(1))[0];if(!debitRow)throw new Error("The referral credit debit was not recorded");
       await tx.update(referralRequests).set({debitTransactionId:debitRow.id}).where(eq(referralRequests.id,requestId));
       const promoAfter=promoState.grant&&spent.promoRemaining!==null?{grant:{...promoState.grant,creditsRemaining:spent.promoRemaining},status:spent.promoRemaining>0?promoState.status:"exhausted" as const}:promoState;
@@ -5290,7 +5387,10 @@ type LedgerAuditFindings = { mismatches: Array<Record<string, unknown>>; integri
 async function auditLedgerWallets(db: LedgerAuditDb, wallets: LedgerAuditWallet[]): Promise<LedgerAuditFindings> {
   const mismatches:Array<Record<string,unknown>>=[];const integrity:Array<Record<string,unknown>>=[];
   for(const wallet of wallets){const rows=await db.select().from(tokenTransactions).where(and(eq(tokenTransactions.userId,wallet.userId),eq(tokenTransactions.role,wallet.role))).orderBy(desc(tokenTransactions.id));
-    const purchased=rows.filter(row=>row.source==="purchased_balance"||(["purchase","admin_adjustment","company_coverage_reward","personal_referral_reward","invite_reward_granted"].includes(row.kind)&&!row.source)).reduce((sum,row)=>sum+row.tokenCount,0);
+    // MONEY-check-invite-rewards: an action-gated invite reward (`action_gated_reward`) and an admin
+    // token-recovery grant (`admin_recovery`) add to wallet.balance under their own audit source, so the
+    // purchased bucket counts them beside `purchased_balance` and the legacy no-source kinds.
+    const purchased=rows.filter(row=>row.source==="purchased_balance"||(["purchase","admin_adjustment","company_coverage_reward","personal_referral_reward","invite_reward_granted"].includes(row.kind)&&(!row.source||(row.kind==="invite_reward_granted"&&row.source==="action_gated_reward")||(row.kind==="admin_adjustment"&&row.source==="admin_recovery")))).reduce((sum,row)=>sum+row.tokenCount,0);
     // Rows written before the bucket ledger (a spend with no source) cannot say which bucket they drew from, so such a wallet has no purchased-bucket evidence to compare. Cycle and grant buckets still reconcile below.
     const hasLegacySpend=rows.some(row=>!row.source&&(row.kind==="direct_request"||row.kind==="credit_spend"));
     if(!hasLegacySpend&&purchased!==wallet.balance)mismatches.push({userId:wallet.userId,role:wallet.role,bucket:"purchased_balance",expected:purchased,actual:wallet.balance,delta:wallet.balance-purchased,lastTransactionId:rows[0]?.id??null,referenceId:rows[0]?.referenceId??null});

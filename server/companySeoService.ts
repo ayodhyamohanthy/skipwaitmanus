@@ -126,8 +126,13 @@ export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presenc
   return parsed.success ? parsed.data : null;
 }
 
-export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanySeoEvidence, nowMs: number): CompanySeoSnapshotInput {
-  const generated = Math.max(nowMs, evidence.checkedAtMs);
+export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanySeoEvidence, nowMs: number, staleEvidence = false): CompanySeoSnapshotInput {
+  // COMPANY-seo-stale-listings (owner, 2 Jan 2027): a copy built from stored jobs that could not be re-checked is
+  // generated as of its own source check, not as of now. That is what ends its validity when the six hours from that
+  // check ran out, so the read path serves it as a marked stale copy instead of as current listings. `Math.max(nowMs,
+  // checkedAtMs)` would put the validity before the generation and the document schema rejects that
+  // (shared/companySeo.ts:303: "expires <= generated").
+  const generated = staleEvidence ? Math.min(nowMs, evidence.checkedAtMs) : Math.max(nowMs, evidence.checkedAtMs);
   return {
     version: 1, state: evidence.state, identity, canonicalPath: canonicalOf(identity), name: evidence.name, officialWebsite: evidence.officialWebsite,
     jobs: evidence.jobs, sources: evidence.sources, checkedAt: iso(evidence.checkedAtMs), total: evidence.total, truncated: evidence.truncated,
@@ -233,7 +238,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     if (!(await stillCurrent(target))) return { result: "superseded" };
     return { result: await deps.store.upsertSuccessful({
       domain, generation: token, companyId: target.kind === "directory" ? target.company.id : null,
-      payload: snapshotInputOf(target.identity, outcome.evidence, now()), nowMs: now(),
+      payload: snapshotInputOf(target.identity, outcome.evidence, now(), outcome.staleEvidence === true), nowMs: now(),
     }) };
   }
 
