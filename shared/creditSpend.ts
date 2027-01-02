@@ -69,6 +69,7 @@ export function usedInCycle(rows: readonly LedgerAmountRow[]): number {
 export function bucketOfLedgerRow(kind: string, source: string | null): CreditBucket | null {
   for (const bucket of CREDIT_BUCKETS) if (BUCKET_SOURCES[bucket] === source) return bucket;
   if (source === null && ["purchase", "admin_adjustment", "company_coverage_reward", "personal_referral_reward", "invite_reward_granted"].includes(kind)) return "purchased";
+  if (kind === "admin_adjustment" && (source === "payment_refund" || source === "payment_credit_revocation")) return "purchased";
   if (kind === "promo_grant" || kind === "promo_spend") return "promo";
   return null;
 }
