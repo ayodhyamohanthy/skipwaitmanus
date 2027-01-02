@@ -1,10 +1,12 @@
 // ADMIN-funnel-sandbox-exclusion (D-712, D-393 (a)): the admin sign-in-code and activation funnels
 // count real accounts only. Auth events written for the two fixed D-393 sandbox accounts are excluded
 // by actor id, hashed email key or masked email, so an event written before the account row exists is
-// still excluded. Pure helpers: the caller reads the two fixed user rows and passes the rows already
+// still excluded. QA-FIXTURE-count-exclusion (2 Jan 2027) widened the roster from the two D-393 sandbox
+// accounts to every fixed reviewer identity through `isQaFixtureAccount`; that predicate is exclusion only
+// and grants no sandbox privilege (see shared/sandboxRequests.ts). Pure helpers: the caller reads the fixed user rows and passes the rows already
 // loaded for the funnels.
 import { authEmailKey, maskEmail } from "./authEvents";
-import { isSandboxAccount, SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
+import { isQaFixtureAccount, QA_FIXTURE_EMAILS } from "../shared/sandboxRequests";
 
 export type SandboxFunnelFilter = {
   readonly userIds: readonly number[];
@@ -19,12 +21,12 @@ type SandboxFunnelAuthEvent = {
   readonly metadata?: string | null;
 };
 
-const FIXED_SANDBOX_EMAILS = [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL] as const;
+const FIXED_SANDBOX_EMAILS = QA_FIXTURE_EMAILS as readonly string[];
 
-/** The two fixed sandbox account ids (when their rows exist) and the auth-event keys/masks naming them. */
+/** The fixed reviewer identity ids (when their rows exist) and the auth-event keys/masks naming them. */
 export function buildSandboxFunnelFilter(rows: readonly SandboxFunnelUserRow[], secret: string | null | undefined): SandboxFunnelFilter {
   const userIds = Array.from(new Set(rows
-    .filter(row => isSandboxAccount(row.email))
+    .filter(row => isQaFixtureAccount(row.email))
     .map(row => row.id)
     .filter(id => Number.isSafeInteger(id) && id > 0)));
   const emailKeys = secret

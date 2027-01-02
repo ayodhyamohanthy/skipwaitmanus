@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  QA_FIXTURE_EMAILS,
   SANDBOX_REFERRER_EMAIL,
   SANDBOX_SEEKER_EMAIL,
+  isQaFixtureAccount,
   isSandboxAccount,
   isSandboxReferrer,
   isSandboxSeeker,
@@ -41,6 +43,18 @@ describe("sandbox account identity", () => {
     expect(isSandboxAccount("admin@reviewer.skipwait.me")).toBe(false);
     expect(isSandboxAccount("employer@reviewer.skipwait.me")).toBe(false);
     expect(isSandboxAccount("someone@example.com")).toBe(false);
+  });
+
+  // QA-FIXTURE-count-exclusion (2 Jan 2027): the fixture roster is wider than the privilege roster, and
+  // widening the roster must never widen a privilege - the reviewer employer stays outside isSandboxAccount.
+  it("names every fixed reviewer identity as a QA fixture without widening sandbox privileges", () => {
+    for (const email of QA_FIXTURE_EMAILS) expect(isQaFixtureAccount(email)).toBe(true);
+    expect(isQaFixtureAccount("EMPLOYER@reviewer.skipwait.me")).toBe(true);
+    expect(isQaFixtureAccount("someone@reviewer.skipwait.me")).toBe(false);
+    expect(isQaFixtureAccount("someone@example.com")).toBe(false);
+    expect(isQaFixtureAccount(null)).toBe(false);
+    expect(isSandboxAccount("employer@reviewer.skipwait.me")).toBe(false);
+    expect(isSandboxAccount("stale@reviewer.skipwait.me")).toBe(false);
   });
 });
 
