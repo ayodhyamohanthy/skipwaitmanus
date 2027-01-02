@@ -1,0 +1,26 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-channels.md",
+  "status": "in-review",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "ALERTS-goal-badge-graph",
+  "title": "Goal shell Alerts badge: move the alerts modules into goal code and delete both audited rows",
+  "tier": 1,
+  "lane": "lane9",
+  "branch": "lane9/alerts-badge-goal-contract",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/alerts/notifications.ts",
+    "client/src/components/alerts/notifications.test.ts",
+    "client/src/components/alerts/lastSeen.ts",
+    "client/src/pages/goal/alerts/notifications.ts",
+    "client/src/pages/goal/alerts/notifications.test.ts",
+    "client/src/pages/goal/alerts/lastSeen.ts",
+    "client/src/components/alerts/SavedJobAlerts.tsx",
+    "client/src/components/goal/AlertsTabBadge.tsx",
+    "client/src/pages/goal/alerts/GoalAlerts.tsx",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "server/notificationKinds.test.ts"
+  ],
+  "note": "DAILY-RETURN-alerts-centre, 23 Dec 2026. notifications.ts and lastSeen.ts are goal behaviour that lived outside a goal directory, which is why the goal-shell boundary test needed two audited rows. This row moves both modules and their test into client/src/pages/goal/alerts/ and deletes both AUDITED rows, so the boundary passes on its own terms. The moved test is a move and not a retirement: same file, same assertions, same count, relocated with the module it tests. It is listed here by both paths because the gate cannot tell a move from a deletion, and leaving the test behind would recreate the cross-boundary import the change exists to remove. Left for their own rows: shared/alerts.ts and the chunk that drags the data stack onto all 44 goal routes, and the badge reading its own count in the shell instead of a goal-owned hook."
+}
