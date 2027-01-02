@@ -33,6 +33,8 @@ import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS, QUIET_SOURCE_RETIRE_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
+import { robotsCrawlDelayMs } from "./careerRobots";
+import { fetchGuardedText } from "./fetch";
 
 export {
   createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
@@ -46,6 +48,32 @@ export {
 export const JOB_CATALOG_FAILING_GRACE_MS = 24 * 60 * 60_000;
 /** The least time between two requests one run sends to the same provider. */
 export const JOB_CATALOG_HOST_GAP_MS = 250;
+/**
+ * JOBS-crawl-delay (owner, 2 Jan 2027): the floor above is our own number, and it is not the only one that applies. A
+ * host that states a crawl-delay in robots.txt has said how often it is willing to be asked, and one lane is one
+ * provider, so the lane is paced at the slower of the two. Measured 2 Jan 2027: api.lever.co answers
+ * `User-agent: * / Allow: / / Crawl-delay: 1` (38 bytes) and this sync was sending it four requests a second, because
+ * nothing on this path read robots at all while careerRobots.ts:40 already treated a stated delay as binding for
+ * careers pages. That is not a rate-limit optimisation: it is doing what the provider asked.
+ *
+ * Only the API lanes have one host to ask. A per-org lane (careers_page) spans one host per employer, so it keeps the
+ * floor and each read checks its own host's robots through the career reader. A host whose robots cannot be read keeps
+ * the floor: api.ashbyhq.com answers 401 to /robots.txt, which is the absence of a stated rule, not a rule in our
+ * favour, and it is recorded here so the next reader does not mistake it for a limit we chose.
+ */
+export const CATALOG_LANE_ROBOTS_HOST: Readonly<Record<string, string>> = {
+  lever: "api.lever.co",
+  ashby: "api.ashbyhq.com",
+  greenhouse: "boards-api.greenhouse.io",
+  workable: "apply.workable.com",
+  rippling: "ats.rippling.com",
+};
+/** The largest robots.txt a lane's delay read will take; the same cap the careers reader uses. */
+export const CATALOG_ROBOTS_MAX_BYTES = 512 * 1024;
+/** The pace one lane runs at: never faster than our floor, never faster than the host's stated delay. */
+export function catalogLaneGapMs(floorMs: number, statedDelayMs: number | null): number {
+  return Math.max(floorMs, statedDelayMs ?? 0);
+}
 /** Publications (database transactions) one run holds open at a time; the pool keeps the rest for visitors. */
 export const JOB_CATALOG_SYNC_WRITERS = 3;
 
@@ -432,6 +460,8 @@ export function createJobCatalogSync(
     budgetMs?: number; clock?: () => number; gapMs?: number; writers?: number;
     sleep?: (ms: number) => Promise<void>;
     read?: (source: CatalogSourceRow) => Promise<CatalogBoardRead>;
+    /** JOBS-crawl-delay: the delay a host states for us in milliseconds, or null when it states none. */
+    crawlDelayMs?: (host: string) => Promise<number | null>;
   } = {}
 ) {
   const budgetMs = deps.budgetMs ?? JOB_CATALOG_SYNC_BUDGET_MS;
@@ -439,6 +469,19 @@ export function createJobCatalogSync(
   const gapMs = deps.gapMs ?? JOB_CATALOG_HOST_GAP_MS;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const read = deps.read ?? ((source: CatalogSourceRow) => readOneSource(source));
+  const crawlDelayMs = deps.crawlDelayMs ?? (async (host: string) => {
+    const result = await fetchGuardedText(`https://${host}/robots.txt`, { allowedHost: host, maxBytes: CATALOG_ROBOTS_MAX_BYTES });
+    return result.ok ? robotsCrawlDelayMs(result.text) : null;
+  });
+  // JOBS-crawl-delay: one robots read per lane host per run, not one per board. A failed read is cached as "no stated
+  // delay" so a host that will not answer robots.txt is asked once, not once per board behind it.
+  const laneDelay = new Map<string, number | null>();
+  const statedDelayFor = async (provider: string): Promise<number | null> => {
+    const host = CATALOG_LANE_ROBOTS_HOST[provider];
+    if (!host) return null;
+    if (!laneDelay.has(host)) laneDelay.set(host, await crawlDelayMs(host).catch(() => null));
+    return laneDelay.get(host) ?? null;
+  };
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "flag_off" };
     const resolved = store ?? (await createDrizzleCatalogSyncStore());
@@ -555,11 +598,13 @@ export function createJobCatalogSync(
       let refusals = 0;
       let lastRequestAt: number | undefined;
       let stoppedAt: CatalogSourceRow | undefined;
+      // JOBS-crawl-delay: the lane's own pace, read from the host's robots before its first board is asked for.
+      const laneGapMs = catalogLaneGapMs(gapMs, await statedDelayFor(queue[0]?.provider ?? ""));
       for (const source of queue) {
         // Boards left over are still due, busy first, in the next hourly run.
         if (clock() - started >= budgetMs) break;
-        if (gapMs > 0 && lastRequestAt !== undefined) {
-          const wait = gapMs - (Date.now() - lastRequestAt);
+        if (laneGapMs > 0 && lastRequestAt !== undefined) {
+          const wait = laneGapMs - (Date.now() - lastRequestAt);
           if (wait > 0) await sleep(wait);
         }
         // JOBS-refusal-record: a host that throttled us is not asked again in this run; its boards stay due.

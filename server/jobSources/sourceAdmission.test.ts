@@ -8,6 +8,7 @@ import {
   EXISTING_SUPPORTED_SOURCES,
   dispositionOf,
   isSourceAdmitted,
+  refusedCareerHost,
   sourceAdmission,
 } from "./sourceAdmission";
 
@@ -88,6 +89,20 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
     expect(await probeBoard(io, { provider: "icims" as never, token: "vendor" })).toEqual({ status: "failed", reason: "invalid_input" });
     expect(calls).toEqual([]);
     expect(await fetchJobBoard({ provider: "workday", boardToken: "vendor" })).toEqual({ ok: false, reason: "invalid_input" });
+  });
+
+  // JOBS-crawl-delay (owner, 2 Jan 2027): the recruitee api host states Disallow: / for every agent; the tenant host the
+  // reader actually calls does not. The refusal must catch the first and leave the second alone, and it must deny before
+  // any request rather than after a robots read.
+  it("refuses the recruitee api host before any I/O and leaves the tenant host it calls unrefused", async () => {
+    expect(refusedCareerHost("api.recruitee.com")).toMatchObject({ host: "api.recruitee.com", kind: "terms" });
+    expect(refusedCareerHost("API.Recuitee.com.")).toMatchObject({ host: "api.recruitee.com" });
+    expect(refusedCareerHost("acme.recruitee.com")).toBeNull();
+    expect(refusedCareerHost("recruitee.com")).toBeNull();
+    const { io, calls } = recordingIo();
+    const target = { provider: "recruitee", token: "acme", boardUrl: "https://api.recruitee.com" } as unknown as CareerTarget;
+    expect(await readCareerBoard(io, target)).toEqual({ status: "failed", reason: "refused_host" });
+    expect(calls).toEqual([]);
   });
 
   it("still reads an admitted provider through the existing path", async () => {
