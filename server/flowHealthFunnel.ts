@@ -1,4 +1,5 @@
 import { isDemandEligibleSeeker } from "../shared/companyDemand";
+import { isExcludedFunnelActor } from "../shared/activationFunnel";
 
 // D-637 (ADMIN-flow-health-funnel): the admin flow-health "Referral funnel" counts claims and
 // decisions from the durable request history, not the row's current shape.
@@ -8,7 +9,7 @@ import { isDemandEligibleSeeker } from "../shared/companyDemand";
 //   would vanish.
 // - A seeker withdrawal or an unclaimed expiry is not a referral decision, while a pass returns
 //   the request to pending.
-// Counts only: no person, email, request text or per-person row enters or leaves this module.
+// Counts only: joined account scope is used internally; no identity or per-person row is returned.
 //
 // `review` is the approval written by the claimed-request review route
 // (server/db.ts reviewReferralRequest) and is listed beside approve in the same way as
@@ -45,6 +46,12 @@ export type FlowHealthFunnelRequest = {
 export type FlowHealthFunnelTransition = {
   referralRequestId: number;
   action: string;
+  /** BUG-8387: joined actor scope, used only to exclude non-market activity. */
+  actorUserId?: number | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  email?: string | null;
 };
 
 export type FlowHealthFunnel = {
@@ -69,6 +76,9 @@ export type FlowHealthFunnel = {
  * - D-807: the real-ask scope (operator domains, admin accounts, suspended users and suspended
  *   canonical people) is applied before every count, the same rule as the coverage-gap table and
  *   the D-018 baseline (D-593/D-704/D-710).
+ * - BUG-8387: known excluded actors never advance a count. When decision history exists, it is
+ *   authoritative; current status cannot restore an excluded decision through the legacy fallback.
+ *   Actor-less history and genuinely history-free legacy decisions keep their existing behavior.
  */
 export function buildFlowHealthFunnel(
   requests: readonly FlowHealthFunnelRequest[],
@@ -84,6 +94,8 @@ export function buildFlowHealthFunnel(
   // with no decision action is a release close, not a legacy decided row; its real claim/approve
   // transitions (if any) still count through the loop below.
   const releaseActionIds = new Set<number>();
+  // Raw evidence is collected before actor filtering: an excluded decision must also prevent
+  // current status from being mistaken for a decision made before transition history existed.
   const decisionActionIds = new Set<number>();
   for (const transition of transitions) {
     if (!requestIds.has(transition.referralRequestId)) continue;
@@ -92,13 +104,14 @@ export function buildFlowHealthFunnel(
   }
   for (const request of realRequests) {
     const releaseClosedWithoutDecision = request.status === "declined" && releaseActionIds.has(request.id) && !decisionActionIds.has(request.id);
-    if (LEGACY_DECIDED_STATUSES.has(request.status) && !releaseClosedWithoutDecision) {
+    if (LEGACY_DECIDED_STATUSES.has(request.status) && !decisionActionIds.has(request.id) && !releaseClosedWithoutDecision) {
       claimed.add(request.id);
       decided.add(request.id);
     }
   }
   for (const transition of transitions) {
     if (!requestIds.has(transition.referralRequestId)) continue;
+    if (transition.actorUserId != null && isExcludedFunnelActor(transition, operatorDomains)) continue;
     if (CLAIM_ACTIONS.has(transition.action)) claimed.add(transition.referralRequestId);
     if (DECISION_ACTIONS.has(transition.action)) decided.add(transition.referralRequestId);
   }

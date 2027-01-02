@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tokenTransactions } from "../drizzle/schema";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { canonicalPeople, jobs, referralRequests, referralTransitionEvents, tokenTransactions, users } from "../drizzle/schema";
 import { computeCoverageGaps, countVerifiedCoverageByDomain, isVerifiedReferrerProfile, type CoverageReferrerCandidate } from "../shared/flowBaseline";
 import { supplyRewardMonthKey } from "../shared/supplyReward";
 import { getReferralFlowHealth } from "./db";
@@ -378,6 +380,132 @@ describe("flow-health supply-reward share (ADMIN-supply-reward-share, D-457, D-4
       expect(health.supplyRewardShare).toBeNull();
     } finally {
       if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
+  });
+});
+
+// BUG-8387: exercise the lifetime read's actual joins and projection, rather than passing
+// already-scoped events directly to the pure builder. These events predate the activation
+// window: repairing that separate 30-day funnel cannot make this lifetime regression pass.
+describe("flow-health lifetime transition actor scope (BUG-8387)", () => {
+  const store = createInMemoryDrizzle();
+  const oldAt = new Date(NOW - 90 * DAY);
+  const full = (table: MySqlTable, values: Row): Row => ({
+    ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])),
+    ...values,
+  });
+
+  // The shared fixture evaluates joins and SQL predicates. Add MySQL's DISTINCT semantics
+  // locally: de-duplicate the selected fields, so an insufficient projection can really
+  // collapse an excluded actor's event with an allowed actor's same request/action.
+  const selectDistinct = (projection: Record<string, unknown>) => {
+    const query = store.db.select(projection as never);
+    const distinct: typeof query = new Proxy(query, {
+      get(target, key) {
+        if (key === "then") {
+          return (resolve: (rows: unknown[]) => unknown, reject?: (error: unknown) => unknown) => Promise.resolve(target)
+            .then(rows => Array.from(new Map(rows.map(row => [JSON.stringify(row), row])).values()))
+            .then(resolve, reject);
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === "function"
+          ? (...args: unknown[]) => { const result = Reflect.apply(value, target, args); return result === target ? distinct : result; }
+          : value;
+      },
+    });
+    return distinct;
+  };
+  const db = { ...store.db, execute: async () => [[]], selectDistinct };
+  const seeker = full(users, { id: 1, role: "user", suspended: false, canonicalPersonId: 1, email: "seeker@market.example", name: "Private seeker name" });
+  const actor = (id: number, overrides: Row = {}) => full(users, { id, role: "user", suspended: false, canonicalPersonId: id, email: `employee${id}@market.example`, name: "Private actor name", ...overrides });
+  const requestRow = (id: number, status = "pending") => full(referralRequests, {
+    id, jobId: 1, jobSeekerId: 1, status, referrerId: null, waitingForCoverage: status === "pending",
+    createdAt: oldAt, updatedAt: oldAt, personalPitch: "Private candidate pitch",
+  });
+  const transition = (id: number, requestId: number, actorUserId: number | null, action = "approve") => full(referralTransitionEvents, {
+    id, referralRequestId: requestId, actorUserId, action, createdAt: oldAt,
+    fromStatus: "pending", resultingStatus: action === "claim" ? "pending" : "approved",
+  });
+  const read = async (input: { actors?: Row[]; people?: Row[]; requests?: Row[]; transitions?: Row[] } = {}) => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    vi.stubEnv("SKIPWAIT_ADMIN_EMAIL", "owner@operator-mail.example");
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(db);
+    store.reset([
+      [users, [seeker, ...(input.actors ?? [])]],
+      [canonicalPeople, [full(canonicalPeople, { id: 1, suspended: false }), ...(input.people ?? [])]],
+      [jobs, [full(jobs, { id: 1, company: "market.example", title: "Fixture role" })]],
+      [referralRequests, input.requests ?? [requestRow(1)]],
+      [referralTransitionEvents, input.transitions ?? []],
+    ]);
+    vi.resetModules();
+    return (await import("./db")).getReferralFlowHealth();
+  };
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+  const excluded: Array<{ label: string; user: Row; personSuspended: boolean }> = [
+    { label: "admin role", user: { role: "admin" }, personSuspended: false },
+    { label: "suspended account", user: { suspended: true }, personSuspended: false },
+    { label: "suspended canonical person", user: {}, personSuspended: true },
+    { label: "operator domain", user: { email: "employee@skipwait.me" }, personSuspended: false },
+    { label: "operator subdomain", user: { email: "employee@careers.skipwait.me" }, personSuspended: false },
+    { label: "sandbox referrer", user: { email: "referrer@reviewer.skipwait.me" }, personSuspended: false },
+    { label: "admin mailbox domain", user: { email: "employee@operator-mail.example" }, personSuspended: false },
+    { label: "admin mailbox subdomain", user: { email: "employee@staff.operator-mail.example" }, personSuspended: false },
+  ];
+
+  for (const scope of excluded) {
+    for (const action of ["claim", "approve", "review", "pass", "decline"]) {
+      it(`does not count a ${action} by an actor with ${scope.label}`, async () => {
+        const health = await read({
+          actors: [actor(20, scope.user)],
+          people: [full(canonicalPeople, { id: 20, suspended: scope.personSuspended })],
+          transitions: [transition(1, 1, 20, action)],
+        });
+        expect(health.funnel).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+      });
+    }
+  }
+
+  for (const action of ["claim", "approve", "review", "pass", "decline"]) {
+    it(`keeps an allowed ${action} after an excluded actor emitted the same request/action`, async () => {
+      const health = await read({
+        actors: [actor(20, { role: "admin" }), actor(21)],
+        transitions: [transition(1, 1, 20, action), transition(2, 1, 21, action), transition(3, 1, 21, action)],
+      });
+      expect(health.funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: action === "claim" ? 0 : 1, waitingForCoverage: 1 });
+    });
+  }
+
+  it("keeps null, deleted and legacy null-scope actors compatible with the lifetime counts", async () => {
+    const health = await read({
+      actors: [full(users, { id: 20, role: null, suspended: null, canonicalPersonId: null, email: null })],
+      requests: [requestRow(1), requestRow(2), requestRow(3)],
+      transitions: [transition(1, 1, null), transition(2, 2, 999), transition(3, 3, 20)],
+    });
+    expect(health.funnel).toEqual({ requestsCreated: 3, requestsClaimed: 3, decisionsRecorded: 3, waitingForCoverage: 3 });
+  });
+
+  it("keeps event-free legacy decisions without letting excluded history revive through current status", async () => {
+    const health = await read({
+      actors: [actor(20, { role: "admin" })],
+      requests: [requestRow(1, "approved"), requestRow(2, "approved")],
+      transitions: [transition(1, 1, 20)],
+    });
+    expect(health.funnel).toEqual({ requestsCreated: 2, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
+  });
+
+  it("returns only the four counts after joined actor evidence was used", async () => {
+    const health = await read({
+      actors: [actor(20)],
+      transitions: [transition(1, 1, 20)],
+    });
+    expect(health.funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 1 });
+    expect(Object.values(health.funnel).every(value => typeof value === "number")).toBe(true);
+    const answer = JSON.stringify(health);
+    for (const privateField of ["Private seeker name", "Private actor name", "Private candidate pitch", "seeker@market.example", "employee20@market.example", '"actorUserId"', '"userSuspended"', '"personSuspended"']) {
+      expect(answer).not.toContain(privateField);
     }
   });
 });
