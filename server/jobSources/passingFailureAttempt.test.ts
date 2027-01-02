@@ -21,9 +21,8 @@ const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 const openStore = (options: { writeChunk?: number } = {}) =>
   createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
 
-// sourceVisibility.ts still reaches ../db for getDb, so that one export stays mocked here; the store's own getJobDb is no longer
-// reached through this module, which is the part that kept breaking.
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// INJECT-db (2 Jan 2027, follow-up): no ../db mock at all. sourceVisibility.ts takes its getter as a deps field now, so
+// importing classifySourceVisibility from it no longer pulls the connection module into this graph.
 afterEach(() => database.getDb.mockReset());
 
 const HOUR = 60 * 60_000;

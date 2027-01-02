@@ -13,9 +13,8 @@ const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 const openStore = (options: { writeChunk?: number } = {}) =>
   createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
 
-// workday.ts still reaches ../db for getDb, so that one export stays mocked here; the store's own getJobDb is no longer
-// reached through this module, which is the part that kept breaking.
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// INJECT-db (2 Jan 2027, follow-up): no ../db mock at all. workday.ts takes its getter as a parameter now, so importing
+// resetWorkdayThrottleForTests from it no longer pulls the connection module into this graph.
 beforeEach(() => resetWorkdayThrottleForTests());
 afterEach(() => {
   database.getDb.mockReset();
