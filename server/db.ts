@@ -5196,8 +5196,10 @@ export async function getReferralFlowHealth() {
     // D-40000000000: the seeker's account email joins the same scope for the operator-domain check.
     db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
-    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
-      .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
+    // FUNNEL-ref-scope: the actor's joined account scope, so an admin-role, suspended or
+    // operator-domain actor's transition adds nothing to Seen, Accepted or Referred.
+    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt, actorUserId: referralTransitionEvents.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(referralTransitionEvents).leftJoin(users, eq(users.id, referralTransitionEvents.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(gte(referralTransitionEvents.createdAt, activationSince)),
     // D-1483: every successful sign-in event and draft save in the 30-day window, paged by keyset
     // instead of the newest 5,000 rows.
     readActivationAuthEventsSince(db, activationSince),
@@ -5205,8 +5207,9 @@ export async function getReferralFlowHealth() {
     readActivationDraftSavesSince(db, activationSince),
     // D-1405: verified-employee-guarded referrer views of requests in the funnel window, so "Seen by a
     // verified referrer" counts an actual referrer view rather than visibility (`coverageVisibleAt`).
-    db.selectDistinct({ resourceId: operationalActivityLogs.resourceId })
-      .from(operationalActivityLogs)
+    // FUNNEL-ref-scope: joined to the viewer's account scope, so an excluded viewer adds nothing.
+    db.select({ resourceId: operationalActivityLogs.resourceId, actorUserId: operationalActivityLogs.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(operationalActivityLogs).leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
       .where(and(inArray(operationalActivityLogs.action, ["company_referral.preview_viewed", "company_referral.claimed_detail_viewed"]), eq(operationalActivityLogs.outcome, "success"), eq(operationalActivityLogs.resourceType, "referral_request"), gte(operationalActivityLogs.createdAt, activationSince))),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
@@ -5231,9 +5234,18 @@ export async function getReferralFlowHealth() {
     .catch(() => null);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-1405: only positive safe integers are request ids; anything else in resourceId is ignored.
-  const viewedRequestIds = activationRequestViews
-    .map(row => (row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN))
-    .filter(id => Number.isSafeInteger(id) && id > 0);
+  // FUNNEL-ref-scope (D-054, D-1405, D-807, D-1000000000, D-40000000000): each view row carries its
+  // viewer's account scope so the builder drops admin-role, suspended and operator-domain actors.
+  const requestViews = activationRequestViews
+    .map(row => ({
+      requestId: row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN,
+      actorUserId: row.actorUserId,
+      role: row.role,
+      userSuspended: row.userSuspended,
+      personSuspended: row.personSuspended,
+      email: row.email,
+    }))
+    .filter(row => Number.isSafeInteger(row.requestId) && row.requestId > 0);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
   // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
   // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
@@ -5253,7 +5265,7 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, requestViews }),
     supplyRewardShare,
   };
 }
@@ -7664,7 +7676,7 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 
 export async function getRevenueSummary() {
   const db = await getDb();
-  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
+  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), employer: summarizeEmployerRevenue([]), recordedAt: new Date() };
   // ADMIN-revenue-legacy-site (D-1550): the legacy credited and refunded totals follow the same billing-site rule
   // as the banded block below; an unstamped older row (billingSite IS NULL) still counts in either site.
   const onBillingSite = or(isNull(paymentFulfillments.billingSite), eq(paymentFulfillments.billingSite, resolveBillingEnvironment()));
@@ -7676,12 +7688,52 @@ export async function getRevenueSummary() {
   // D-393 (4): only intents on this process's billing site count as real revenue; a TEST-site purchase
   // (the reviewer demo account's) never reaches the live totals.
   const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.status, "fulfilled"), eq(bandedCheckoutIntents.site, resolveBillingEnvironment()))).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
+  // ADMIN-revenue-employer: the live Razorpay employer unlock-credit slice settles into employerPaymentFulfillments
+  // (fulfillUnlockCreditPurchase). Credited rows are settled revenue and refundedAmount is the cumulative recorded
+  // refund; rows in creating, pending, processing, requires_review, expired or canceled are not revenue and never count.
+  // Aggregate only: pack, currency, total and count.
+  const employerRows = await db.select({ pack: employerPaymentFulfillments.pack, currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.amount})`, count: count() }).from(employerPaymentFulfillments).where(eq(employerPaymentFulfillments.status, "credited")).groupBy(employerPaymentFulfillments.pack, employerPaymentFulfillments.currency);
+  const employerRefundRows = await db.select({ currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.refundedAmount})`, count: count() }).from(employerPaymentFulfillments).where(and(eq(employerPaymentFulfillments.status, "credited"), gt(employerPaymentFulfillments.refundedAmount, 0))).groupBy(employerPaymentFulfillments.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
     agg.totalAmount += Number(row.totalAmount ?? 0); agg.count += Number(row.count ?? 0); byCurrency.set(row.currency, agg);
   }
-  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), recordedAt: new Date() };
+  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), employer: summarizeEmployerRevenue(employerRows, employerRefundRows), recordedAt: new Date() };
+}
+
+export type EmployerRevenueSummary = {
+  totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+  byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }>;
+  refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+};
+
+/**
+ * ADMIN-revenue-employer: aggregate the live Razorpay employer unlock-credit payments. `rows` are the
+ * credited employerPaymentFulfillments grouped by pack and currency (sum(amount), count); `refundRows`
+ * are the credited rows with refundedAmount > 0 grouped by currency (sum(refundedAmount), count).
+ * Totals only, no person, order, receipt or payment id. Sorted for a stable answer: currency, then
+ * pack (starter, growth, scale, then any other by name).
+ */
+export function summarizeEmployerRevenue(
+  rows: ReadonlyArray<{ pack: string; currency: string; totalAmount: number | string | null; count: number | string | null }>,
+  refundRows: ReadonlyArray<{ currency: string; totalAmount: number | string | null; count: number | string | null }> = [],
+): EmployerRevenueSummary {
+  const totalsByCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
+  const byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }> = [];
+  for (const row of rows) {
+    const totalAmount = Number(row.totalAmount ?? 0);
+    const count = Number(row.count ?? 0);
+    const currency = totalsByCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
+    currency.totalAmount += totalAmount; currency.count += count; totalsByCurrency.set(row.currency, currency);
+    byPack.push({ pack: row.pack, currency: row.currency, totalAmount, count });
+  }
+  const packOrder = (pack: string) => (pack === "starter" ? 0 : pack === "growth" ? 1 : pack === "scale" ? 2 : 3);
+  return {
+    totalsByCurrency: Array.from(totalsByCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency)),
+    byPack: byPack.sort((a, b) => a.currency.localeCompare(b.currency) || packOrder(a.pack) - packOrder(b.pack) || a.pack.localeCompare(b.pack)),
+    refundedTotalByCurrency: refundRows.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })).sort((a, b) => a.currency.localeCompare(b.currency)),
+  };
 }
 
 /**

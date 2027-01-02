@@ -1561,7 +1561,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("private, no-store");
       expect(line).toContain("upsert/delete per (requestId, referrerId) pair");
       expect(line).toContain("audit log records only the outcome and the request id and saved flag, never the company domain, seeker, referrer identity, note or another account's row");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("one-click review and saving stay person-only");
     }
   });
@@ -1584,7 +1585,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `referrerAvailabilityUnavailable`");
       expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
       expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
       expect(line).not.toContain("saving and availability/open stay person-only");
     }
@@ -1717,7 +1719,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
       expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
       expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
@@ -2884,6 +2887,60 @@ describe("llms-full.txt (D-1367)", () => {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
       expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
     }
+  });
+
+  // AGENT-READ-llms-full-public-reads (D-443, D-1367): the four public read families robots.txt allows and
+  // llms.txt documents must also be stated in llms-full.txt with their live shapes, caches, limits and states.
+  it("documents the public proof, landing wordmark, location and company-demand reads (D-443)", () => {
+    const line = (needle: string) => fullText.split("\n").find(entry => entry.includes(needle));
+    const demand = line("GET /api/company-demand");
+    expect(demand).toBeDefined();
+    expect(demand).toContain("GET /api/company-demand/<slug>");
+    expect(demand).toContain("public, read-only");
+    expect(demand).toContain("public, max-age=300");
+    expect(demand).toContain("count");
+    expect(demand).toContain("few");
+    expect(demand).toContain("none");
+    expect(demand).toContain("60 calls per client per minute");
+    expect(demand).toContain("404");
+
+    const proof = line("GET /api/public-proof");
+    expect(proof).toBeDefined();
+    expect(proof).toContain("public, read-only");
+    expect(proof).toContain("public, max-age=300");
+    expect(proof).toContain("insufficient");
+    expect(proof).toContain("404");
+    expect(proof).toContain("503");
+    expect(proof).toContain("60 calls per client per minute");
+
+    const wordmarks = line("GET /api/landing/wordmarks");
+    expect(wordmarks).toBeDefined();
+    expect(wordmarks).toContain("public, read-only");
+    expect(wordmarks).toContain("public, max-age=60");
+    for (const slug of ["stripe", "openai", "coinbase", "pinterest", "mongodb", "ibm"]) expect(wordmarks).toContain(slug);
+    expect(wordmarks).toContain("503");
+
+    const suggestions = line("GET /api/locations?q=");
+    expect(suggestions).toBeDefined();
+    expect(suggestions).toContain("at most 10");
+    expect(suggestions).toContain("{ id, kind, label }");
+    expect(suggestions).toContain("no-store");
+    expect(suggestions).toContain("60 calls per client per minute");
+    expect(suggestions).toContain("400");
+    expect(suggestions).toContain("429");
+
+    const defaultPlace = line("GET /api/locations/default");
+    expect(defaultPlace).toBeDefined();
+    expect(defaultPlace).toContain("private, no-store");
+    expect(defaultPlace).toContain("60 calls per client per minute");
+    expect(defaultPlace).toContain("countryCode");
+
+    const near = line("POST /api/locations/near");
+    expect(near).toBeDefined();
+    expect(near).toContain("30 calls per client per minute");
+    expect(near).toContain("one decimal");
+    expect(near).toContain("lat");
+    expect(near).toContain("lng");
   });
 });
 

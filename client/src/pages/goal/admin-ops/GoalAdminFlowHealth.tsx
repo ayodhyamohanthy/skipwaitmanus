@@ -14,7 +14,7 @@ import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
 import { DRAWER_COUNTER_STEPS, type ActivationFunnel, type ActivationFunnelStep } from "@shared/activationFunnel";
 import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
 import { PLAN_FAMILY } from "@shared/planFamily";
-import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
+import { EMPTY_BANDED_REVENUE, EMPTY_EMPLOYER_REVENUE, loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal, number } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { COMPANY_REFERRAL_DEMAND_KEY, CompanyReferralDemandPanel } from "./CompanyReferralDemandPanel";
@@ -30,6 +30,8 @@ const BODY = "Requests, claims, decisions and company corridors without verified
 // ADMIN-revenue-banded (D-604): plain-word labels for the banded revenue panel.
 const bandedKindLabel = (kind: string) => kind === "plan" ? "plan purchases" : kind === "referral" ? "extra-referral purchases" : `${kind} purchases`;
 const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id === planId)?.label ?? planId;
+// ADMIN-revenue-employer: plain-word labels for the employer unlock-credit packs; no price is retyped.
+const employerPackLabel = (pack: string) => pack === "starter" ? "Starter pack" : pack === "growth" ? "Growth pack" : pack === "scale" ? "Scale pack" : pack;
 // D-937: plain-word labels for the closed visit source/device labels. "direct" never means "typed the URL".
 const VISIT_SOURCE_LABELS: Readonly<Record<string, string>> = { direct: "Direct (no referrer)", internal: "Internal", search: "Search", social: "Social", referral: "Referral", unknown: "Unknown" };
 const VISIT_DEVICE_LABELS: Readonly<Record<string, string>> = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
@@ -118,6 +120,8 @@ export default function GoalAdminFlowHealth() {
   const revenue = report.data?.revenue;
   const banded = revenue?.banded ?? EMPTY_BANDED_REVENUE;
   const hasBanded = banded.totalsByCurrency.length > 0 || banded.byKind.length > 0 || banded.byPlan.length > 0;
+  const employer = revenue?.employer ?? EMPTY_EMPLOYER_REVENUE;
+  const hasEmployer = employer.totalsByCurrency.length > 0 || employer.byPack.length > 0;
   const recheck = () => {
     void report.refetch();
     if (reach.enabled && reach.online) void reach.query.refetch();
@@ -237,8 +241,8 @@ export default function GoalAdminFlowHealth() {
             <GoalResponseTimePanel className="mt-5" status={responseTime.isError ? "error" : responseTime.data ? "ready" : "loading"} report={responseTime.isError ? null : responseTime.data ?? null} />
           ) : null}
 
-          <OpsPanel className="mt-5" icon={BarChart3} title="Plan and credit-pack payments" subtitle="Fulfilled banded plan and extra-referral purchases beside legacy credit-pack payments, in the currency each checkout was billed in. Banded refunds are reconciled in the daily money check.">
-            {hasBanded || revenue.totalsByCurrency.length > 0 || revenue.byProvider.length > 0 ? (
+          <OpsPanel className="mt-5" icon={BarChart3} title="Plan and credit-pack payments" subtitle="Fulfilled banded plan and extra-referral purchases, legacy credit-pack payments and employer unlock-credit payments, in the currency each checkout was billed in. Banded refunds and parked employer refunds are reconciled in the daily money check.">
+            {hasBanded || hasEmployer || revenue.totalsByCurrency.length > 0 || revenue.byProvider.length > 0 ? (
               <>
                 {hasBanded ? (
                   <div className="mt-4">
@@ -283,11 +287,39 @@ export default function GoalAdminFlowHealth() {
                     ) : null}
                   </div>
                 ) : <OpsNote>No legacy credit-pack payments recorded yet</OpsNote>}
+                {hasEmployer ? (
+                  <div className="mt-6">
+                    <h3 className="text-g-label text-g-ink">Employer unlock-credit payments</h3>
+                    {employer.totalsByCurrency.length ? (
+                      <div className="mt-3 grid gap-4 gdesk:grid-cols-3">
+                        {employer.totalsByCurrency.map(total => <OpsMetric key={total.currency} label={`${total.currency} settled`} value={formatRevenueTotal(total.totalAmount, total.currency)} detail={`${total.count} payment${total.count === 1 ? "" : "s"}`} />)}
+                      </div>
+                    ) : null}
+                    {employer.byPack.length ? (
+                      <OpsTable
+                        className="mt-6"
+                        label="Employer unlock-credit payments by pack"
+                        head={["Pack", "Currency", "Settled", "Payments"]}
+                        rows={employer.byPack.map(row => [employerPackLabel(row.pack), row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
+                      />
+                    ) : null}
+                    {employer.refundedTotalByCurrency.length ? (
+                      <div className="mt-4">
+                        <p className="text-g-meta text-g-ink-2">Recorded employer refunds (the refunded amount on each credited fulfillment); parked refunds are reconciled in the daily money check.</p>
+                        <ul className="mt-1 grid gap-1">
+                          {employer.refundedTotalByCurrency.map(row => (
+                            <li key={row.currency}><GoalStatus status="expired" label={`Refunded ${formatRevenueTotal(row.totalAmount, row.currency)} · ${row.count} payment${row.count === 1 ? "" : "s"}`} /></li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : <OpsNote>No employer unlock-credit payments recorded yet</OpsNote>}
               </>
             ) : <OpsNote>No revenue recorded yet</OpsNote>}
             {revenue.refundedTotalByCurrency.length ? (
               <div className="mt-4">
-                <p className="text-g-meta text-g-ink-2">Legacy credit-pack refunds only; banded refunds are reconciled in the daily money check.</p>
+                <p className="text-g-meta text-g-ink-2">Legacy credit-pack refunds only; banded refunds are reconciled in the daily money check and employer refunds are listed with the employer payments above.</p>
                 <ul className="mt-1 grid gap-1">
                   {revenue.refundedTotalByCurrency.map(row => (
                     <li key={row.currency}><GoalStatus status="expired" label={`Refunded ${formatRevenueTotal(row.totalAmount, row.currency)} · ${row.count} payment${row.count === 1 ? "" : "s"}`} /></li>
