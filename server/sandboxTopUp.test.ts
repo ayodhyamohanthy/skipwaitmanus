@@ -145,6 +145,8 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
     expect(await getCreditLedgerAudit()).toMatchObject({ mismatches: [], integrity: [] });
     await store.db.update(tokenBalances).set({ balance: 0 }).where(eq(tokenBalances.userId, SEEKER));
     const before = store.rows(tokenTransactions);
+    // FIRST-REQUEST-FREE: this suite stubs FREE_CREDITS_REQUIRE_CARD_VALIDATION off (line 40), so there is no card to
+    // add and the second-request refusal does not exist here; the refusal under test is the empty balance, unchanged.
     await expect(send("ordinary-request-0002", 78)).rejects.toThrow(/no referral credits left/i);
     expect(store.rows(tokenTransactions)).toEqual(before);
     expect(store.rows(referralRequests)).toHaveLength(1);

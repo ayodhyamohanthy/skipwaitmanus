@@ -32,7 +32,7 @@ const summaryPath = "/api/credits/summary?role=job_seeker";
 const validationPath = "/api/chargebee/card-validation";
 const freeCard = () => within(screen.getByRole("region", { name: "Free" }));
 const validate = { name: "Validate your card" };
-const start = { name: "Start with 3 free" };
+const start = { name: "Start with your first request free" };
 
 function renderPlans(sales?: BandedSales, client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })) {
   return render(<PlansV2 book="INR" sales={sales} />, {
@@ -58,7 +58,7 @@ describe("PlansV2 free card validation entry point (D-1126)", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<PlansV2 book="INR" />);
-    expect(freeCard().getByText(/no card needed/)).toBeTruthy();
+    expect(freeCard().getByText(/no card for your first request/)).toBeTruthy();
     expect(freeCard().getByRole("link", start).getAttribute("href")).toBe("/explore");
     expect(useAuth).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();

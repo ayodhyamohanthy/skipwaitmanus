@@ -3,7 +3,7 @@ import { PrivacyReviewConflictError, privacyReviewRequestSchema, type PrivacyRev
 import { enqueueBillingReviewTx } from "./billingReviewOutbox";
 import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_RECONFIRM_ENABLED, RECONFIRM_AFTER_DAYS, type AskReconfirmResponse } from "../shared/askReconfirm";
-import { ASK_RECONFIRM_NOTICE_TITLE, ASK_RECONFIRM_PROMPT } from "../shared/moneyCopy";
+import { ASK_RECONFIRM_NOTICE_TITLE, ASK_RECONFIRM_PROMPT, SECOND_REQUEST_NEEDS_CARD } from "../shared/moneyCopy";
 import { buildReferrerHome, monthStartUtc } from "./referrerHome";
 import { enrichInboxRow, latestPassTimes } from "./inboxEnrichment";
 import { transitionNotificationKind } from "./notificationKinds";
@@ -3094,7 +3094,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null; /** VOUCH-backend (D-572 (7)): optional ticked evidence snapshotted inside the creation transaction. */ evidence?: { pastEmployerIds: number[]; aiBriefConsent: boolean } };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; /** Server-only (GROUP-plan send, 2 Jan 2027): the buyer's prepaid seat pays for this request, so the seeker's own card is not what funds it; set by groupPlanSendStore and never accepted from an HTTP body. */ fundedByPrepaidSeat?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null; /** VOUCH-backend (D-572 (7)): optional ticked evidence snapshotted inside the creation transaction. */ evidence?: { pastEmployerIds: number[]; aiBriefConsent: boolean } };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -3519,6 +3519,38 @@ async function withCreateLockRetry<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * FIRST-REQUEST-FREE (2 Jan 2027, owner): whether this request needs a card. One named rule, so it can be stated once and
+ * tested as a truth table instead of being read out of a long condition inside a transaction.
+ *
+ * - A sandbox seeker is never refused: the demo account has no card and no billing.
+ * - The card gates the SECOND request, not the credit balance: a waiting request costs nothing until a referrer can see
+ *   it, so a refusal keyed on credits would let a cardless account send again for free.
+ * - A request the buyer's prepaid seat pays for is exempt, and the exemption is stated rather than inferred: the group
+ *   already paid for that seat, so the candidate has nothing to add a card for and refusing would be a payment break on a
+ *   paid flow. groupPlanSendStore is the only caller that sets fundedByPrepaidSeat, and no HTTP body can carry it.
+ * - "Cardless" is the repo's own meaning of it (creditCycles cardLocked): a Free wallet with no subscription and no
+ *   validated card. A plan subscriber has a card on file by definition and their wallet says so.
+ * - The rule only exists while the card check is on: with FREE_CREDITS_REQUIRE_CARD_VALIDATION off there is no card to
+ *   add, and the copy drops the clause with the same switch (moneyCopy FIRST_REQUEST_FREE_LINE).
+ */
+export function secondRequestNeedsCard(input: {
+  sandbox: boolean;
+  priorAsks: number;
+  fundedByPrepaidSeat?: boolean;
+  wallet: Pick<WalletRow, "role" | "plan" | "cardValidatedAt" | "subscriptionId">;
+}): boolean {
+  if (input.sandbox) return false;
+  if (input.priorAsks <= 0) return false;
+  if (input.fundedByPrepaidSeat === true) return false;
+  if (!freeCreditsRequireCardValidation()) return false;
+  const wallet = input.wallet;
+  if (wallet.role !== "job_seeker") return false;
+  if (wallet.plan !== "free") return false;
+  if (wallet.subscriptionId) return false;
+  return wallet.cardValidatedAt == null;
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
@@ -3688,6 +3720,18 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     if (posterKeepsRequest && !firstLook) throw new Error("This opening is no longer available. Refresh the company page and choose again.");
     const firstLookReferrerId=firstLook?.userId??null;
     const firstLookUntil=firstLook&&firstLookCandidate?firstLookCandidate.until:null;
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): whether this account has ever asked, read before this request exists so
+    // a replay of the same request can never read as a second one - a replay returns earlier in this transaction, and
+    // the count here is of rows that already existed. It decides which refusal the person gets below, not whether the
+    // request is allowed: the allowance itself is granted in the wallet cycle.
+    const priorAsks=Number((await tx.select({n:count()}).from(referralRequests).where(eq(referralRequests.jobSeekerId,userId)))[0]?.n??0);
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): the card gates the SECOND REQUEST, not the credit balance. A waiting request
+    // costs nothing until a referrer can see it, so a refusal keyed on credits would let a cardless account send again for
+    // free - the count of requests the account has made is the thing the rule is about, and this is where it is enforced.
+    // "Cardless" is the repo's own meaning of it (creditCycles.ts cardLocked): a Free wallet with no subscription and no
+    // validated card. A plan subscriber has a card on file by definition and their wallet says so, so the gate must not read
+    // a paid account as cardless - it did, and a subscriber's second request came back 500 (askFromJob).
+    if(secondRequestNeedsCard({sandbox,priorAsks,fundedByPrepaidSeat:input.fundedByPrepaidSeat,wallet:lockedWallet}))throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
@@ -3724,7 +3768,10 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       const meta={idempotencyKey:input.idempotencyKey,referenceType:"referral_request",referenceId:String(requestId)};
       const banded=!sandbox&&bandedSalesEnabled()?await spendBandedReferralTx(tx,{wallet:spendWallet,level,now:summaryNow,meta,expectedCost:input.expectedCost}):null;
       chargedCost=banded?.chargedCost;
-      const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{if(error instanceof InsufficientCreditsError)throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");throw error;});
+      const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{
+        if(!(error instanceof InsufficientCreditsError))throw error;
+        throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");
+      });
       const debitRow=(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.idempotencyKey,ledgerIdempotencyKeyCandidates(input.idempotencyKey,1)))).limit(1))[0];if(!debitRow)throw new Error("The referral credit debit was not recorded");
       await tx.update(referralRequests).set({debitTransactionId:debitRow.id}).where(eq(referralRequests.id,requestId));
       const promoAfter=promoState.grant&&spent.promoRemaining!==null?{grant:{...promoState.grant,creditsRemaining:spent.promoRemaining},status:spent.promoRemaining>0?promoState.status:"exhausted" as const}:promoState;
