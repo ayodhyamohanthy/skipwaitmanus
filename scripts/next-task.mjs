@@ -510,14 +510,15 @@ export const WORKTREE_RECLAIM_INTERVAL_MS = 60 * 60 * 1000;
  * handing out work because cleanup errored is worse than a full disk.
  *
  * The 24-hour idle guard is the safety, not the reachability check: reachability misses squash-merged heads, and squash
- * is how everything lands in this repository.
+ * is how everything lands in this repository. With `--github` the sweep also removes a worktree whose HEAD belongs to a
+ * merged pull request, and it degrades to the ancestry check when no token is available.
  */
 export function reclaimIdleWorktrees({
   commonDir = commonDirOf(),
   now = Date.now(),
   // stdio ignored and a short timeout: the sweep's own output must never join the picker's, which the CLI output-drain
   // tests compare byte for byte, and a sweep that hangs must not hold a pick.
-  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
+  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24", "--github"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
   log = console.log,
   err = console.error,
   harness = Boolean(process.env.VITEST || process.env.NODE_ENV === "test"),

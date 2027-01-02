@@ -106,27 +106,29 @@ function DemoRequest() {
     window.open(goalDemoMailto({ email, company, teamSize }), "_self");
   };
   return (
-    <GoalNextStep reason="Book a 20-minute demo. This opens your email app addressed to our team; nothing is sent until you send it.">
-      <form id="demo" onSubmit={submit} aria-label="Book a demo" className="mt-4 grid gap-3">
-        <GoalField label="Work email" htmlFor="goal-for-companies-email">
-          <input id="goal-for-companies-email" type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" className={INPUT} />
-        </GoalField>
-        <GoalField label="Company" htmlFor="goal-for-companies-company">
-          <input id="goal-for-companies-company" required value={company} onChange={event => setCompany(event.target.value)} placeholder="Company name" className={INPUT} />
-        </GoalField>
-        <GoalField label="Team size" htmlFor="goal-for-companies-size">
-          <select id="goal-for-companies-size" value={teamSize} onChange={event => setTeamSize(event.target.value)} className={INPUT}>
-            {TEAM_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
-          </select>
-        </GoalField>
-        <GoalButton type="submit" variant="primary" touch="large" className="w-full gdesk:w-auto">Request a demo <ArrowRight className="size-4" strokeWidth={1.75} /></GoalButton>
-      </form>
-      {claimOn ? (
-        <p className="mt-3 text-g-meta text-g-ink-2">
-          Already work there? <a href="/company/claim" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim your company page</a>
-        </p>
-      ) : null}
-    </GoalNextStep>
+    <div className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:[&>section]:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p:first-of-type]:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">
+      <GoalNextStep reason="Book a 20-minute demo. This opens your email app addressed to our team; nothing is sent until you send it.">
+        <form id="demo" onSubmit={submit} aria-label="Book a demo" className="mt-4 grid gap-3">
+          <GoalField label="Work email" htmlFor="goal-for-companies-email">
+            <input id="goal-for-companies-email" type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" className={INPUT} />
+          </GoalField>
+          <GoalField label="Company" htmlFor="goal-for-companies-company">
+            <input id="goal-for-companies-company" required value={company} onChange={event => setCompany(event.target.value)} placeholder="Company name" className={INPUT} />
+          </GoalField>
+          <GoalField label="Team size" htmlFor="goal-for-companies-size">
+            <select id="goal-for-companies-size" value={teamSize} onChange={event => setTeamSize(event.target.value)} className={INPUT}>
+              {TEAM_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </GoalField>
+          <GoalButton type="submit" variant="primary" touch="large" className="w-full gdesk:w-auto max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">Request a demo <ArrowRight className="size-4" strokeWidth={1.75} /></GoalButton>
+        </form>
+        {claimOn ? (
+          <p className="mt-3 text-g-meta text-g-ink-2">
+            Already work there? <a href="/company/claim" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim your company page</a>
+          </p>
+        ) : null}
+      </GoalNextStep>
+    </div>
   );
 }
 
@@ -135,8 +137,14 @@ export default function GoalForCompanies() {
   return (
     <div data-goal-page="for-companies">
       <GoalStaticFrame signInHref={staticSignInHref("/for-companies")}>
-        <div className="grid gap-6">
-          <section className="border border-g-hairline bg-g-surface p-5 gdesk:p-6">
+        {/* EMPLOYER-for-companies-consent-band: on a first-visit phone the pinned consent card sat over the page's
+            one commit ("Request a demo") at 390x844 on first paint (33 of 48 px) and after
+            scrollIntoView({block:"nearest"}) at 375x667, 360x640 and 320x568 (all 48 px). The hero's and the
+            next-step block's phone spacing collapses by the published band (--sw-consent-height) to lift the commit
+            clear on first load, and the column pays the band as its phone bottom reserve; a stored choice (0px band)
+            leaves today's spacing exactly. */}
+        <div className="grid gap-6 max-gdesk:pb-[var(--sw-consent-height,0px)]">
+          <section className="border border-g-hairline bg-g-surface p-5 gdesk:p-6 max-gdesk:pt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]">
             <p className="text-g-meta text-g-ink-3">For employers</p>
             <h1 className="mt-1 text-g-heading text-g-ink">{GOAL_PAGE.goalLine}</h1>
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Employees verify with their own work email and choose who to refer. You get referrals with context, and your team stays in control.</p>
