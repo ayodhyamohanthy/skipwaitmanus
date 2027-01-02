@@ -444,7 +444,7 @@ describe("flow-health lifetime transition actor scope (BUG-8387)", () => {
   };
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-  const excluded = [
+  const excluded: Array<{ label: string; user: Row; personSuspended: boolean }> = [
     { label: "admin role", user: { role: "admin" }, personSuspended: false },
     { label: "suspended account", user: { suspended: true }, personSuspended: false },
     { label: "suspended canonical person", user: {}, personSuspended: true },
@@ -453,7 +453,7 @@ describe("flow-health lifetime transition actor scope (BUG-8387)", () => {
     { label: "sandbox referrer", user: { email: "referrer@reviewer.skipwait.me" }, personSuspended: false },
     { label: "admin mailbox domain", user: { email: "employee@operator-mail.example" }, personSuspended: false },
     { label: "admin mailbox subdomain", user: { email: "employee@staff.operator-mail.example" }, personSuspended: false },
-  ] satisfies Array<{ label: string; user: Row; personSuspended: boolean }>;
+  ];
 
   for (const scope of excluded) {
     for (const action of ["claim", "approve", "review", "pass", "decline"]) {
