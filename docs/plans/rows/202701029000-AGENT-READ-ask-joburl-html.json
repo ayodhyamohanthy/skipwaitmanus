@@ -1,0 +1,22 @@
+{
+  "id": "AGENT-READ-ask-joburl-html",
+  "title": "A plain HTTP fetch of /ask?jobUrl=<job link> answers the generic \"Get referred.\" snapshot with zero job facts (title \"Ask for a referral — skipwait.me\", canonical /ask, noindex follow, 25,981 bytes, 0 occurrences of the company or role) while the browser reads the jobUrl query and shows the company and role from the public POST /api/job-link/preview answer: add a Pages Function at /ask that reads the public preview for a valid jobUrl through the API binding, injects the company, role, posting link and sign-in next step into the snapshot and names the role and company in the title and description, and serves today's page unchanged on a missing, duplicate or invalid jobUrl and every preview failure (D-443, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-READ-ask-joburl-html.md",
+  "tier": 2,
+  "lane": "agent-read-ask-joburl-html",
+  "branch": "agent/queue/agent-read-ask-joburl-html-20270102",
+  "status": "todo",
+  "syncedTo": "D-202701021800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "functions/ask/index.ts",
+    "shared/askJobUrlHtml.ts",
+    "shared/askJobUrlHtml.test.ts",
+    "scripts/askJobUrlFunction.test.ts",
+    "docs/plans/AGENT-READ-ask-joburl-html.md",
+    "docs/plans/rows/202701029000-AGENT-READ-ask-joburl-html.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - agent readiness D-443 Read half), 2 Jan 2027, origin/main 933b9e8730d3a178b55746528187af0c45136e2f; live API/web read 04:03 UTC; code, tests, rows, decisions and every open PR's files read. Evidence: GET https://skipwait.me/ask?jobUrl=<encoded stripe job 8486682> -> 200 25,981 bytes, <title>Ask for a referral — skipwait.me</title>, canonical https://skipwait.me/ask, <meta name=\"robots\" content=\"noindex, follow\" />, body <main data-skipwait-snapshot=\"ask\"><h1>Get referred.</h1><p>Ask a verified employee for a referral. Your name and resume stay private until one accepts.</p></main>, 0 occurrences of Stripe/8486682/Program Manager; POST https://skipwait.me/api/job-link/preview {\"url\":\"https://stripe.com/jobs/search?gh_jid=8486682\"} -> 200 {\"canonicalUrl\":\"https://stripe.com/jobs/search?gh_jid=8486682\",\"status\":\"fresh\",\"employerConfidence\":\"verified\",\"companyDomain\":\"stripe.com\",\"companyName\":\"Stripe\",\"roleTitle\":\"Program Manager, Strategic Support\",\"fetched\":false,\"catalogListed\":true,\"reason\":\"This role is listed in our job catalog.\",\"recoveryAction\":\"Continue to your resume.\"}; code: functions/_middleware.ts:35 \"/ask\", scripts/prerender-public-pages.tsx:530-533 snapshot, client/src/lib/askPrefill.ts:94-115 + shared/extensionHandoff.ts:43-47 read jobUrl on /ask, client/src/pages/Ask.tsx:71,106,116 + client/src/pages/explore/jobLinkPrefill.ts:82-100,164-179 call preview and render \"From the posting: <roleTitle> at <company>\", server/jobLinkPreviewRoutes.ts:240-261 public preview route, functions/explore/index.ts:1-4,69-140 precedent (D-1392, done). Build packet docs/plans/AGENT-READ-ask-joburl-html.md."
+}
