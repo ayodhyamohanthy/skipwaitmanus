@@ -54,3 +54,4 @@ Registration only; a separate assignment implements.
 ## Status
 
 - ASK-held-email: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most, D-064), 2 Jan 2027, origin/main `895bc7c5c8`; packet and row only.
+- ASK-held-email: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 517c — 2027-01-02 — branch agent/queue/ask-held-email
