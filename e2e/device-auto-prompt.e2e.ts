@@ -84,19 +84,7 @@ test("D-510: the environment can issue a nonce, so the prompt is reachable at al
 });
 
 test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
-  // ONE-TAP-phone-tap-first: a phone is a coarse pointer, not a width. setViewportSize alone leaves a desktop
-  // Chromium reporting (pointer: fine), which is why this test could pass or fail without ever testing a phone.
-  const context = await newContext({ hasTouch: true, isMobile: true });
-  // The app decides "phone" from matchMedia("(pointer: coarse)"), and the emulation's answer to that query is not
-  // something to rely on - the run that added hasTouch still fetched Google's script on arrival, which means the page
-  // read a fine pointer. So the context also answers the query the app actually reads.
-  await context.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (query: string) =>
-      query.includes("pointer: coarse")
-        ? ({ matches: true, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } as MediaQueryList)
-        : real(query);
-  });
+  const context = await newContext();
   await consentToEssentialCookies(context);
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
@@ -295,7 +283,17 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
 // field until dismissed, so on a phone it now waits for the visitor to tap Sign in. Desktop keeps the automatic
 // prompt. Both halves are asserted: an absence-only test passes if the prompt is broken outright.
 test("ONE-TAP-phone-tap-first: a phone first paint asks for no prompt, and the Sign in tap starts it", async ({ newContext, baseURL }) => {
-  const context = await newContext();
+  // A phone is a coarse pointer, not a width, and neither setViewportSize nor hasTouch makes Chromium answer
+  // (pointer: coarse) here - a run with both still reported coarse: false and the app correctly behaved as a narrow
+  // desktop. So the context is touch-enabled AND answers the query the app actually reads.
+  const context = await newContext({ hasTouch: true, isMobile: true });
+  await context.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) =>
+      query.includes("pointer: coarse")
+        ? ({ matches: true, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } as MediaQueryList)
+        : real(query);
+  });
   await consentToEssentialCookies(context);
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
