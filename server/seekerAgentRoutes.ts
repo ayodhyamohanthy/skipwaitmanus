@@ -5446,6 +5446,52 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(400).json({ error: AGENT_ERROR.skippieTurnInvalid });
     }
     const kind = parsed.data.kind;
+    const sending = kind === "confirm_send" && parsed.data.send === true;
+    let priorRequestId: number | undefined;
+    if (sending) {
+      // D-443 (2), D-4003 (AGENT-ACT-skippy-send-scope): a sending turn spends a referral, so it
+      // needs the grant's `send` scope, its auto-send opt-in and the same per-ask/day/week limits
+      // every sibling agent send path enforces. Non-sending turns keep any-live-grant behaviour.
+      if (!grant.canSend) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send scope" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieSendScope });
+      }
+      if (!(grant.autoSend && autoSendOn())) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send auto-send" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+      }
+      let cost: number;
+      try {
+        const before = await skippie.stateOf(grant.userId);
+        priorRequestId = before.session.createdRequestId;
+        cost = Number(before.session.quote?.cost ?? 0);
+      } catch {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send quote failed" });
+        return skippieUnavailable(res);
+      }
+      if (cost > grant.maxCreditsPerAsk) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+      }
+      try {
+        const [asksToday, creditsDay, creditsWeek] = await Promise.all([
+          deps.store.countDraftsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - 7 * DAY_MS)),
+        ]);
+        if (asksToday >= grant.maxAsksPerDay) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+        }
+        if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+        }
+      } catch {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send limits failed" });
+        return skippieUnavailable(res);
+      }
+    }
     try {
       const out = await skippie.turnOf(req, grant.userId, parsed.data);
       if (out.status === "invalid") {
@@ -5461,7 +5507,13 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return skippieUnavailable(res);
       }
       const view = agentSkippieTurnResponseSchema.parse({ replies: out.replies, session: out.session });
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      if (sending && typeof out.session.createdRequestId === "number" && out.session.createdRequestId !== priorRequestId) {
+        // One send audit event per created request, request id only — never the note, company,
+        // resume or quote; the counter reads this event for the grant's day/week limits.
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.skippie_send_request", outcome: "success", detail: `request ${out.session.createdRequestId}` });
+      } else {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: kind });
+      }
       return noStore(res).json(view);
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });

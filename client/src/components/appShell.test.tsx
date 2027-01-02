@@ -142,6 +142,21 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
+  // BUG-8242: while auth.me is slow (a cold or rolling API) the shell rendered the Avatar placeholder as an enabled
+  // "Account menu" button with no handler, so live QA's account-menu check clicked the dead control and missed the
+  // real menu when it mounted (3 routes filed "Sign out menu item did not become visible"). Before auth answers there
+  // is no account control at all, the rule GoalAppShell already follows.
+  it("renders no placeholder Account menu button before auth has answered (BUG-8242)", () => {
+    state.loaded = false;
+    try {
+      render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByRole("button", { name: "Account menu" })).toEqual([]);
+      expect(screen.queryAllByTestId("goal-avatar")).toEqual([]);
+    } finally {
+      state.loaded = true;
+    }
+  });
+
   it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", async () => {
     render(<AppShell><p>page</p></AppShell>);
     // PERF-phone-budget-2500-next: the menu chunk mounts a moment after first paint so it does not take

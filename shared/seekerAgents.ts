@@ -2327,6 +2327,10 @@ export const AGENT_ERROR = {
   skippieTurnInvalid: "That did not come through. Try again.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
   skippieCapped: "You've reached today's Skippy limit (20 messages). It resets tomorrow.",
+  /** D-443 (2), D-4003 (AGENT-ACT-skippy-send-scope): a Skippy turn that sends a referral request needs the grant's `send` scope. */
+  skippieSendScope: "This agent cannot send referral requests",
+  /** D-443 (2), D-4003 (AGENT-ACT-skippy-send-scope): a Skippy send spends a referral, so it needs the grant's auto-send opt-in. */
+  skippieAutoSend: "Sending a request through Skippy needs auto-send. Your seeker can send it in their own signed-in session.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the grant owner's device push settings are unavailable right now. */
   pushUnavailable: "Your notification settings are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1379 (AGENT-ACT-push-notifications): the quiet-hour body is not the strict push-preferences shape. */
