@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-revenue-settlement-review",
+  "title": "Preserve previously settled employer receipts and applied refunds in admin revenue when a later refund is parked for review",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-revenue-settlement-review.md",
+  "tier": 2,
+  "lane": "admin-revenue-settlement-review",
+  "branch": "agent/queue/admin-revenue-settlement-review",
+  "status": "todo",
+  "syncedTo": "D-4021",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/db.ts",
+    "server/adminRevenueBanded.test.ts",
+    "docs/plans/ADMIN-revenue-settlement-review.md",
+    "docs/plans/rows/202701030025-ADMIN-revenue-settlement-review.json"
+  ],
+  "note": "CEO review GPT-6 · 361c (D-085/D-515 money and funnel focus), 3 Jan 2027. Actual applyEmployerUnlockRefund then getRevenueSummary on in-memory fixtures at main a6202ffacd: gross INR2900/count1 and applied refund INR1000/count1 both disappear after a separate wrong-currency refund or cumulative over-refund parks the already credited receipt in requires_review. Two lifecycle tests fail, two never-settled pending/review controls pass. db.ts7799-7800 filters status credited although9286-9297 retains creditedAt and prior applied refund when parking review. Narrow read-only fix and red-first acceptance in packet; do not change refund writes, prices or money rules. Qualifies original ADMIN-revenue-employer blanket review exclusion only for settled rows. Current rows/decisions and complete190-open-PR file inventory checked; shared db.ts PRs8357,8221,7895,6458,6410,3588,8367 cover other functions. No production figures or UI/device proof. D-PENDING."
+}
