@@ -62,6 +62,19 @@ export const bandedRevenueSchema = z.object({
 });
 export type BandedRevenue = z.infer<typeof bandedRevenueSchema>;
 
+/**
+ * ADMIN-revenue-employer: aggregate settled Razorpay employer unlock-credit payments (credited
+ * employerPaymentFulfillments): currency totals, per-pack split and the recorded refunded amount by
+ * currency. Totals only — no person, order or payment id. Optional at the edge so an older API answer
+ * still parses.
+ */
+export const employerRevenueSchema = z.object({
+  totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  byPack: z.array(z.object({ pack: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  refundedTotalByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+});
+export type EmployerRevenue = z.infer<typeof employerRevenueSchema>;
+
 export const safetyReportSchema = z.object({
   id: z.number(),
   reason: z.string(),
