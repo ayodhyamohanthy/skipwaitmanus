@@ -21,28 +21,28 @@ const block = (start: string, end: string): string => {
 };
 
 describe("the landing pays the consent band on phones", () => {
-  const phones = block("@media (max-width: 900px) {\n  .sw-landing .sw-hero { padding-top: max(", "@media (max-width: 600px) {");
+  const phones = block("@media (max-width: 900px) {\n  .sw-landing section.sw-hero { padding-top: max(", "@media (max-width: 600px) {");
 
   it("collapses the hero's top padding by the published band, with a floor", () => {
-    expect(phones).toContain(".sw-landing .sw-hero { padding-top: max(8px, calc(44px - var(--sw-consent-height, 0px))); }");
+    expect(phones).toContain(".sw-landing section.sw-hero { padding-top: max(8px, calc(44px - var(--sw-consent-height, 0px))); }");
   });
 
   it("collapses the heading's top margin and the bar's top margin by the band", () => {
-    expect(phones).toMatch(/\.sw-landing \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(24px - var\(--sw-consent-height, 0px\)\)\)/);
-    expect(phones).toContain(".sw-landing .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }");
+    expect(phones).toMatch(/\.sw-landing \.sw-copy \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(24px - var\(--sw-consent-height, 0px\)\)\)/);
+    expect(phones).toContain(".sw-landing .sw-copy .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }");
   });
 
   it("gives the heading the rest of the band, down to a readable floor", () => {
     // On a short phone the hero's own top spacing is already spent, so the heading is the only space left
     // above the note: it takes the band and stops at 28px.
-    expect(phones).toMatch(/\.sw-landing \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(40px, 7\.2vw, 62px\) - var\(--sw-consent-height, 0px\)\)\)/);
+    expect(phones).toMatch(/\.sw-landing \.sw-copy \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(40px, 7\.2vw, 62px\) - var\(--sw-consent-height, 0px\)\)\)/);
   });
 
   it("keeps the 600px-and-below values, so a 360 phone resolves to today's numbers with no card", () => {
-    const small = block("@media (max-width: 600px) {\n  .sw-landing .sw-hero { padding-top: max(", "\n}\n\n/* LANDING-note-fold");
-    expect(small).toContain(".sw-landing .sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }");
-    expect(small).toMatch(/\.sw-landing \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(16px - var\(--sw-consent-height, 0px\)\)\)/);
-    expect(small).toMatch(/\.sw-landing \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(32px, 10\.26vw, 54px\) - var\(--sw-consent-height, 0px\)\)\)/);
+    const small = block("@media (max-width: 600px) {\n  .sw-landing section.sw-hero { padding-top: max(", "\n}\n\n/* LANDING-note-fold");
+    expect(small).toContain(".sw-landing section.sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }");
+    expect(small).toMatch(/\.sw-landing \.sw-copy \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(16px - var\(--sw-consent-height, 0px\)\)\)/);
+    expect(small).toMatch(/\.sw-landing \.sw-copy \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(32px, 10\.26vw, 54px\) - var\(--sw-consent-height, 0px\)\)\)/);
   });
 
   it("resolves to today's spacing when no card is up", () => {
@@ -51,10 +51,20 @@ describe("the landing pays the consent band on phones", () => {
     expect(bandRules.length).toBeGreaterThanOrEqual(5);
   });
 
+  it("outranks the two later rules that beat it at equal specificity, without !important", () => {
+    // Measured on the built bundle for #8319: `.sw-landing .sw-hero{padding-top:0}` and the max-height:820px
+    // `.sw-landing .sw-heading{font-size:...}` both land after this block and won at equal specificity, so the
+    // fix did nothing on phones. One extra class beats both wherever the bundler puts them.
+    expect(phones).not.toContain("!important");
+    expect(phones).toContain(".sw-landing section.sw-hero");
+    expect(phones).toContain(".sw-landing .sw-copy .sw-heading");
+    expect(phones).toContain(".sw-landing .sw-copy .sw-bar");
+  });
+
   it("sits after the base declarations it must win over", () => {
     const base = css.indexOf(".sw-landing .sw-bar { max-width: 560px; margin-top: 30px; }");
     expect(base).toBeGreaterThan(-1);
-    expect(css.indexOf("@media (max-width: 900px) {\n  .sw-landing .sw-hero { padding-top: max(")).toBeGreaterThan(base);
+    expect(css.indexOf("@media (max-width: 900px) {\n  .sw-landing section.sw-hero { padding-top: max(")).toBeGreaterThan(base);
   });
 });
 
