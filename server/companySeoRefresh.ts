@@ -10,7 +10,7 @@ import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
 import { runWithRefreshSignal } from "./companySeoAbort";
-import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore, type CompanySeoRefreshExpiring } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX, COMPANY_SEO_REFRESH_EXPIRING_MAX, createMysqlCompanySeoStore, type CompanySeoRefreshExpiring } from "./companySeoStore";
 import { getJobDb } from "./db";
 import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "./companySeoService";
 import type { CompanySeoStore } from "./companySeoStore";
@@ -52,14 +52,22 @@ export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
  */
 export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
 /**
- * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. The
- * lead is 90 minutes - longer than the hourly interval plus a run's own worst case (180 items x 12 s / 2 concurrent =
- * 18 minutes) - so a copy that enters the horizon on one run is still inside it when the next run starts. Measured 2 Jan
- * 2027: 58 of 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one of them had been
- * derived from a source check at 00:00:39Z and crossed its expiry between two runs, and the queue had no expiry signal
- * to see them coming. #7913 retried a copy only after it had already gone.
+ * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. Measured 2 Jan 2027: 58 of
+ * 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one had been derived from a source check
+ * at 00:00:39Z and crossed its expiry between two runs, and the queue had no expiry signal to see them coming. #7913
+ * retried a copy only after it had already gone.
+ *
+ * The lead is 70 minutes, not 90 (2 Jan 2027, measured rather than assumed). Two limits set it. It must exceed the hourly
+ * interval plus a run's own worst case - 60 + 5.2 minutes for BUG-8241's pot, one item in flight and its abandon grace -
+ * or a copy that enters the horizon just after a run lapses before the next one starts. And it must stay near what one
+ * run can renew: at the old 90 minutes a run could not clear the horizon it read. 70 sits inside both.
+ *
+ * What the horizon actually holds is set by cohorts, not by the average: over all 749 published copies the largest
+ * expiry cohort was 189 inside ten minutes, and 46 copies sat inside a 70-minute horizon at the moment of reading. So
+ * the horizon's population swings with the cohorts, which is why the read's cap is COMPANY_SEO_REFRESH_EXPIRING_MAX
+ * (200) rather than the lapsed read's 25.
  */
-export const COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS = 90 * 60_000;
+export const COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS = 70 * 60_000;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
@@ -177,7 +185,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // the batch in expiry order and demand ranks what is left. The horizon read includes the already-lapsed rows, so
     // #7913's guarantee is kept; a store without it falls back to the lapsed-only read, and then to nothing.
     const expiring: CompanySeoRefreshExpiring[] = store.listRefreshExpiring
-      ? await store.listRefreshExpiring(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS)
+      ? await store.listRefreshExpiring(COMPANY_SEO_REFRESH_EXPIRING_MAX, nowMs, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS)
       : store.listRefreshExpired
         ? (await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs)).map(domain => ({ domain, expiresAtMs: nowMs }))
         : [];

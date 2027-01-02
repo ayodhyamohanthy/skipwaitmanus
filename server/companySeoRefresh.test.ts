@@ -6,7 +6,7 @@ import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySourc
 import { buildCompanySeoDirectory, COMPANY_SEO_UNINVENTORIED_LIMIT_MAX, createMysqlUninventoriedDirectoryDomains } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_ABANDON_GRACE_MS, COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_BUDGET_MS, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS, COMPANY_SEO_REFRESH_ITEM_MS, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
-import { COMPANY_SEO_REFRESH_EXPIRED_MAX } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX, COMPANY_SEO_REFRESH_EXPIRING_MAX } from "./companySeoStore";
 import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
 import { createCompanySeoStore } from "./companySeoStore";
 import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
@@ -303,7 +303,7 @@ describe("expiry first, demand second", () => {
       demand: new Map([["demanded.com", 9]]),
     });
     const out = await h.run(ctx);
-    expect(h.listRefreshExpiring).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_EXPIRED_MAX, T0, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS);
+    expect(h.listRefreshExpiring).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_EXPIRING_MAX, T0, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS);
     expect(h.listRefreshExpired).not.toHaveBeenCalled();
     expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["expiring.com", "demanded.com", "old.com"]);
     expect(out.processed).toBe(3);
@@ -349,5 +349,20 @@ describe("expiry first, demand second", () => {
     expect(order).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
     expect(order.slice(0, COMPANY_SEO_REFRESH_EXPIRED_MAX)).toEqual(expiring.map(row => row.domain));
     expect(new Set(order).size).toBe(COMPANY_SEO_REFRESH_BATCH);
+  });
+});
+
+describe("expiry horizon constants (2 Jan 2027, measured)", () => {
+  it("keeps the lead longer than the gap between runs plus a worst-case run", () => {
+    const worstRunMs = COMPANY_SEO_REFRESH_BUDGET_MS + COMPANY_SEO_REFRESH_ITEM_MS + COMPANY_SEO_ABANDON_GRACE_MS;
+    expect(COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS).toBe(70 * 60_000);
+    expect(COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS).toBeGreaterThan(60 * 60_000 + worstRunMs);
+  });
+
+  it("reads at least a batch of expiring copies, and far more than the lapsed read", () => {
+    // Expiries arrive in cohorts, not evenly: the largest observed was 189 copies inside ten minutes, so a cap has to
+    // cover a cohort rather than an average. The batch is what renews them, so the cap does not go below it.
+    expect(COMPANY_SEO_REFRESH_EXPIRING_MAX).toBeGreaterThanOrEqual(COMPANY_SEO_REFRESH_BATCH);
+    expect(COMPANY_SEO_REFRESH_EXPIRING_MAX).toBeGreaterThan(COMPANY_SEO_REFRESH_EXPIRED_MAX);
   });
 });
