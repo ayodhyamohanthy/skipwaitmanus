@@ -7,7 +7,7 @@
   "lane": "device-matrix-artifact-path",
   "branch": "agent/queue/device-matrix-artifact-path",
   "status": "todo",
-  "syncedTo": "D-4009",
+  "syncedTo": "D-4013",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

@@ -15,7 +15,7 @@ const GRANT_KEY = mintAgentKey();
 const LEGACY_KEY = `sw_${"a".repeat(32)}`;
 
 const activeGrant = (over: Partial<AgentGrantFacts> = {}): AgentGrantFacts => ({
-  id: 41, userId: 7, name: "Claude (self-declared)", canLookup: true, canDraft: true,
+  id: 41, userId: 7, name: "Claude (self-declared)", canLookup: true, canDraft: true, canSend: true,
   expiresAt: new Date("2026-12-01T09:00:00.000Z"), revokedAt: null, ...over,
 });
 
@@ -50,8 +50,15 @@ describe("one verifier for both transports", () => {
   it("resolves an active grant with its scopes and records the use", async () => {
     const { touched, resolve } = setup();
     const result = await resolve(GRANT_KEY);
-    expect(result).toMatchObject({ ok: true, capKey: 41, principal: { kind: "grant", grantId: 41, userId: 7, canLookup: true, canDraft: true } });
+    expect(result).toMatchObject({ ok: true, capKey: 41, principal: { kind: "grant", grantId: 41, userId: 7, canLookup: true, canDraft: true, canSend: true } });
     expect(touched).toEqual([{ id: 41, at: NOW }]);
+  });
+  it("carries the grant's send scope on the principal, false included", async () => {
+    const withoutSend = setup({ findGrantByKeyHash: async () => activeGrant({ canDraft: true, canSend: false }) });
+    expect(await withoutSend.resolve(GRANT_KEY)).toMatchObject({ ok: true, principal: { kind: "grant", canDraft: true, canSend: false } });
+    const legacy = await setup().resolve(LEGACY_KEY);
+    expect(legacy).toMatchObject({ ok: true, principal: { kind: "legacy" } });
+    expect(legacy.ok && "canSend" in legacy.principal).toBe(false);
   });
   it("refuses a malformed or unknown key before any grant is trusted", async () => {
     const { resolve } = setup();

@@ -1,6 +1,6 @@
 # DEVICE-MATRIX-artifact-path: Android device-matrix runs cannot upload their evidence because the device path contains a colon
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4009.md) · `agent/queue/device-matrix-artifact-path` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4013.md) · `agent/queue/device-matrix-artifact-path` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** the real-device matrix is how a person proves every route loads on real Android and iOS phones and keeps the screenshot of the first break as evidence. On Android the BrowserStack SDK names the Playwright project `chrome-Samsung Galaxy S23 Ultra:13.0-browserstack-mobile`; `routeMatrix.ts` uses that name directly as a directory and file name under `.matrix`, and `actions/upload-artifact@v4` refuses a `:` in any artifact path, so the whole evidence artifact (741 files) is dropped and the `Upload the matrix evidence` step fails on every Android matrix run.
 

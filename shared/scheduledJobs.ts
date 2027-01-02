@@ -16,8 +16,12 @@ export type ScheduledJobName = z.infer<typeof scheduledJobNameSchema>;
  * P0-jobs-sweeps-overdue: the two heaviest search sweeps run on their own cron trigger (JOBS_SWEEPS_CRON)
  * instead of last in the hourly tick, which runs every job in one HTTP request inside the Worker's
  * 15-minute wall-clock limit. Every other job runs on the hourly tick.
+ * BUG-8241 (2 Jan 2027): company-seo-refresh joins them on the :30 tick. Its 180-identity batch (2 at a time, 12 s
+ * each) can outlast the hourly tick once catalog-sync has taken its ~5 minutes, and the slow run also sat ahead of 14
+ * jobs. With its own 5-minute wall-clock budget beside the two sweeps (~7 s measured), it fits the 15-minute limit and
+ * no main-tick job waits behind it.
  */
-export const JOBS_SWEEP_JOB_NAMES = ["board-discovery-sweep", "jobs-index-sweep"] as const;
+export const JOBS_SWEEP_JOB_NAMES = ["board-discovery-sweep", "jobs-index-sweep", "company-seo-refresh"] as const;
 export type JobsSweepJobName = (typeof JOBS_SWEEP_JOB_NAMES)[number];
 /** Whether a job runs in the given tick scope; no scope (an older Worker's tick) runs every job. */
 export function jobInTickScope(name: ScheduledJobName, scope: "main" | "sweeps" | undefined): boolean {
