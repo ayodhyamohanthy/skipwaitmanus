@@ -345,7 +345,9 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     // DEVICE-CADENCE-GATE (1 Jan 2027): `decide` is the one job that must run before the lease, not after it. It reads
     // the served build and the last device run and touches no demo account and no provider, so it is exempt from the
     // wait - and the lease job is made to need it below, so the order is pinned rather than assumed.
-    const BEFORE_THE_LEASE = new Set(["demo-accounts-lease", "demo-accounts-lease-release", "decide"]);
+    // BUG-8179: the shared BrowserStack device-slot lease jobs touch no demo account either, and the slot lease is
+    // taken before the account lease so a run waiting for the provider slot does not hold the demo accounts.
+    const BEFORE_THE_LEASE = new Set(["demo-accounts-lease", "demo-accounts-lease-release", "decide", "device-slot-lease", "device-slot-lease-release"]);
     for (const [name, yaml] of workflows) {
       const jobs = jobNamesIn(yaml).filter(job => !BEFORE_THE_LEASE.has(job));
       expect(jobs.length, name).toBeGreaterThan(0);
@@ -368,8 +370,14 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     expect(decide).not.toMatch(/liveQaAccountLease|BROWSERSTACK|account-lease acquire/);
     expect(decide).toContain("device/served-build");
     expect(decide).toContain("CADENCE_MINUTES");
-    expect(jobSection(DEVICES_LIVE, "demo-accounts-lease")).toMatch(/needs: decide/);
-    expect(jobSection(DEVICES_LIVE, "demo-accounts-lease")).toMatch(/if: needs\.decide\.outputs\.proceed == 'true'/);
+    // BUG-8179: the deploy gate stays in front of both leases: the shared device-slot lease first, then the account
+    // lease only once the slot is held, so a deferred deploy takes neither the provider slot nor the demo accounts.
+    const slotLease = jobSection(DEVICES_LIVE, "device-slot-lease");
+    expect(slotLease).toMatch(/needs: decide/);
+    expect(slotLease).toMatch(/if: needs\.decide\.outputs\.proceed == 'true'/);
+    const accountLease = jobSection(DEVICES_LIVE, "demo-accounts-lease");
+    expect(accountLease).toMatch(/needs: \[decide, device-slot-lease\]/);
+    expect(accountLease).toContain("if: needs.decide.outputs.proceed == 'true' && needs.device-slot-lease.outputs.acquired == 'true'");
     expect(DEVICES_LIVE).toMatch(/workflow_run:\n(?: {2}.*\n)+ {4}workflows: \["Deploy Web \(Cloudflare Pages\)"\]/);
   });
 

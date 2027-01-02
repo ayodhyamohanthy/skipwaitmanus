@@ -1,0 +1,27 @@
+{
+  "id": "ASK-held-email",
+  "title": "A waiting request at a company with no referrer that becomes held for credit when an available verified referrer first appears is never emailed to the seeker, although D-060 names 'adding a credit to release a held ask (D-047)' as a pending action with one transactional email and a direct link: the D-047 hold writes only an in-app notice and a push (server/db.ts:4921-4929), no outbox row or scheduled sender exists, so add one durable pending-action email obligation in the hold and an hourly D-060-capped sender with a direct /requests link, red-first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-held-email.md",
+  "tier": 2,
+  "lane": "ask-held-email",
+  "branch": "agent/queue/ask-held-email",
+  "status": "todo",
+  "syncedTo": "D-2000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731562",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/db.ts",
+    "server/coverageDelivery.ts",
+    "server/coverageHeldEmail.ts",
+    "server/scheduledJobRegistry.ts",
+    "shared/coverageHeldEmail.ts",
+    "drizzle/schema.ts",
+    "drizzle/deploy/",
+    "server/db.coverageDelivery.test.ts",
+    "server/coverageHeldEmail.test.ts",
+    "docs/plans/ASK-held-email.md",
+    "docs/plans/rows/2027010222000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731562-ASK-held-email.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 2 Jan 2027, origin/main 895bc7c5c8; code, tests, decisions, rows and every open PR's files read; live read-only probes. D-060 names 'adding a credit to release a held ask (D-047)' as a pending action that sends one transactional email with a direct link. D-047's Sync records only one in-app notice keyed coverage-held:<id>. In deliverWaitingAskTx's InsufficientCreditsError catch (server/db.ts:4921-4929) the hold sets coverageHeldAt, inserts the coverage_held notification (coverageHeldNotice, server/coverageDelivery.ts:76-80; no URL), and calls enqueueSeekerNotificationPushTx(kind seeker_held); no email outbox row or sender exists. The only outboxes are askReconfirmEmailOutbox (drizzle/schema.ts:1605, D-061 reconfirm), referrerRequestEmailOutbox (:1636, D-1115 referrer) and groupPlanEmailOutbox (:3321); jobs coverage-delivery-retry (:134), ask-reconfirm-email (:340), referrer-request-email (:349); git grep coverage_held over server/shared/client/drizzle matches only db.ts, coverageDelivery.ts, the schema index and tests. Newly verified enrollment calls deliverWaitingAsksToReferrer (server/db.ts:2615, :2636, :5033) so the first colleague at a no-referrer demand company turns each waiting request waiting-or-held; live 2 Jan 2027 GET /api/company-demand lists only Sigmoid (few) and GET /api/companies/sigmoid answers referrerPresence none (API 291263d7ac70de72e727ffea19f67186ce4f543d). The 30-day D-061 reconfirm email fires only before the debit (server/db.ts:4848-4866) and does not cover a reconfirmed held ask. Not covered: D-174-held-ask-reconfirm (30-day reconfirm, done), WAIT-reconfirm-email (D-061), NOTIFY-referrer-request (D-1115), ADMIN-waiting-coverage-copy (admin copy, done); no row, packet, decision or open PR names a held-ask seeker email. Fix per packet docs/plans/ASK-held-email.md: write one durable email obligation in the hold transaction (new additive outbox keyed requestId, migration at next free number) and an hourly sender on the ask-reconfirm-email/referrer-request-email pattern with the D-060 one-a-day cap shared with askReconfirmEmailOutbox and preAcceptQuestionOutbox, preferences, direct signed-in /requests link, bounded retries and stale-row skips; red-first tests. No change to the hold rule, spend, price, reconfirm, in-app notice, push, existing outboxes, login, identity, privacy or legal text. Decision D-2000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731562."
+}
