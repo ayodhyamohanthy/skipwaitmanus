@@ -5438,7 +5438,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       // every sibling agent send path enforces. Non-sending turns keep any-live-grant behaviour.
       if (!grant.canSend) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send scope" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieSendScope });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.skippieSendScope, AGENT_ERROR.skippieSendScope));
       }
       if (!(grant.autoSend && autoSendOn())) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send auto-send" });
@@ -5455,7 +5455,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (cost > grant.maxCreditsPerAsk) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk, code: AGENT_ERROR_CODE.creditLimit });
       }
       try {
         const [asksToday, creditsDay, creditsWeek] = await Promise.all([
@@ -5465,11 +5465,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         ]);
         if (asksToday >= grant.maxAsksPerDay) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay, code: AGENT_ERROR_CODE.askLimit });
         }
         if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit, code: AGENT_ERROR_CODE.creditLimit });
         }
       } catch {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send limits failed" });
