@@ -1,5 +1,5 @@
 {
-  "highWater": 4013,
+  "highWater": 4022,
   "seededAt": "2027-01-02",
   "seededFrom": "4001: the number after the highest plausible decision id. The taken-name check does the rest. 386 ids above 4000 in this register are padding from earlier runs of this tool - 148 repeated-digit runs (9999...999, 9000...000), 132 round numbers (5000, 10000, 1000000), 10 timestamps (20270101191500) and 9 mathematical constants (e, pi, phi, sqrt2, sqrt3) - so 'highest number' and 'next unused number' are different questions here. Nobody has a decision called pi."
 }
