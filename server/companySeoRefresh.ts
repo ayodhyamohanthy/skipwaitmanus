@@ -37,13 +37,18 @@ export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
 /**
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. Kept well
  * above the batch so the demand ranking still has a choice to make (SEO-company-capacity, 1 Jan 2027).
+ *
+ * SEO-refresh-capacity-guard (2 Jan 2027): 1,200, not 200. The guard below compares this window over the batch against
+ * the copy validity, and at 200 the widest cycle the run could observe was 200 / 180 = 1.1 h against a 6-hour validity -
+ * an alarm that could never sound however far behind the queue was. 1,200 / 180 = 6.7 h is wider than the validity it
+ * has to cover, so a full window is itself the alarm. The wider read costs one index scan a run and no upstream request.
  */
-export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
+export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
 /**
  * SEO-refresh-capacity-guard: capacity that is too small does not fail, it lapses quietly - a copy drops out of the
  * sitemap between two runs and nothing says why. A cycle longer than a copy's own validity is a configuration that
  * cannot keep the directory current, so the run reports it as a job-level failure instead of letting the sitemap
- * shrink again. The window this is computed from is the read below it; widening that window is a separate change.
+ * shrink again.
  */
 export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
 /**

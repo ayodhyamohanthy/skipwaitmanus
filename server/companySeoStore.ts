@@ -315,8 +315,12 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the widest window a caller may rank in one run. The point is to see the
  * pages people ask about inside a window that is otherwise hours deep; a much wider one would turn one read into a
  * table scan.
+ *
+ * SEO-refresh-capacity-guard (2 Jan 2027): this bound must never be smaller than COMPANY_SEO_REFRESH_CANDIDATES, or the
+ * refresher's own read is rejected as invalid arguments before it reaches the store - which is what a 200 bound against
+ * a 1,200 read would do on every run.
  */
-export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 200;
+export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 1_200;
 /**
  * SEO-refresh-due (CEO review 2 Jan 2027): the due read's bound is the refresh batch's bound, not the old 25 it was
  * when COMPANY_SEO_REFRESH_BATCH was 25. A store asked for the batch (180) must accept it; the value stays at the
