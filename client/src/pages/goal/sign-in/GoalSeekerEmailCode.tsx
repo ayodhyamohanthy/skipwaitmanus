@@ -113,7 +113,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
       <form data-testid="seeker-email-code" className="mt-4 grid gap-3" onSubmit={verify} noValidate>
         <p className="flex items-center gap-2 text-g-label font-semibold text-g-ink"><MailCheck className="size-4 text-g-emerald" aria-hidden="true" />Check your email</p>
         <p className="text-g-meta leading-relaxed text-g-ink-2">
-          We sent a sign-in link and a six-digit code to <strong className="break-all text-g-ink">{cleanEmail}</strong>. Tap the link, or enter the code here. Both work once, for 10 minutes.
+          A sign-in link and a six-digit code are on their way to <strong className="break-all text-g-ink">{cleanEmail}</strong>. Tap the link, or enter the code here. Both work once, for 10 minutes. If nothing arrives in a couple of minutes, check the address and send it again.
         </p>
         {notice ? <p role="status" className="text-g-meta text-g-emerald">{notice}</p> : null}
         <GoalField label="Six-digit code" htmlFor="seeker-email-code-input">

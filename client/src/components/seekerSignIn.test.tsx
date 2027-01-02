@@ -131,7 +131,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
     expect(step.textContent).toContain("Check your email");
     expect(step.textContent).toContain("asha@gmail.com");
     expect(step.textContent).toMatch(/link/);
-    expect(step.textContent).toContain("To keep your account safe, this address needs confirming first. If asha@gmail.com can sign in with a password, we've sent it a link to set your password and finish signing in.");
+    expect(step.textContent).toContain("To keep your account safe, this address needs confirming first. If asha@gmail.com can sign in with a password, a link to set your password and finish signing in is on its way.");
     expect(step.closest(".g-scope.font-g-sans")).toBeTruthy();
     expect(step.querySelector("[data-g-primary]")).toBeNull();
     expect(calls).toEqual([{ url: "/api/auth/password/sign-in", body: { email: "asha@gmail.com", password: "  my pass 1 ", returnTo: "/explore" } }]);
@@ -164,7 +164,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
     expect(calls).toEqual([{ url: "/api/auth/password/sign-up", body: { email: "new@gmail.com" } }]);
     expect(step.textContent).toContain("new@gmail.com");
     expect(step.textContent).toMatch(/same account/);
-    expect(step.textContent).toContain("If new@gmail.com can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.");
+    expect(step.textContent).toContain("If new@gmail.com can use a password on skipwait.me, a link to set one is on its way. Open it to finish creating your account.");
     expect(step.querySelector("[data-g-primary]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
     expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("New@Gmail.com");

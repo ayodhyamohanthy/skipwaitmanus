@@ -242,8 +242,8 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
         </p>
         <p className="text-g-meta text-g-ink-2 leading-relaxed">
           {creating
-            ? <>If <strong className="break-all text-g-ink">{cleanEmail}</strong> can use a password on skipwait.me, we&apos;ve sent it a link to set one. Open it to finish creating your account.</>
-            : <>To keep your account safe, this address needs confirming first. If <strong className="break-all text-g-ink">{cleanEmail}</strong> can sign in with a password, we&apos;ve sent it a link to set your password and finish signing in.</>}
+            ? <>If <strong className="break-all text-g-ink">{cleanEmail}</strong> can use a password on skipwait.me, a link to set one is on its way. Open it to finish creating your account.</>
+            : <>To keep your account safe, this address needs confirming first. If <strong className="break-all text-g-ink">{cleanEmail}</strong> can sign in with a password, a link to set your password and finish signing in is on its way.</>}
         </p>
         <p className="text-g-meta text-g-ink-3 leading-relaxed">
           Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.
