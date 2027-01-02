@@ -10,6 +10,7 @@ import {
   summarizeReferralFit,
 } from "./ai";
 import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
+import { aiUnavailableFallback } from "./_core/modelRouter";
 import type { MemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
 import type * as DurableRateLimit from "./_core/durableRateLimit";
 
@@ -229,7 +230,9 @@ describe("shared general-helper admission", () => {
     const calls = provider(async () => completion("must not fail over"));
     if (stage === "discovery") mocks.listLLMModels.mockImplementationOnce(async () => { controller.abort(); return { data: [{ id: "gpt-5-mini" }] }; });
     else mocks.invokeLLM.mockRejectedValueOnce(new DOMException("private error", "TimeoutError"));
-    await expect(draftSmartReferralPitch({ ...ACTOR, ...pdf })).resolves.toBe(smartPitchFallback(pdf));
+    // BEDROCK-ai-provider (1 Jan 2027): a deadline failure on this path now returns the fallback with the unavailable
+    // notice, because draftSmartReferralPitch calls the provider itself rather than through routeChat.
+    await expect(draftSmartReferralPitch({ ...ACTOR, ...pdf })).resolves.toBe(aiUnavailableFallback(smartPitchFallback(pdf)));
     expect(mocks.listLLMModels).toHaveBeenCalledTimes(1);
     expect(mocks.invokeLLM).toHaveBeenCalledTimes(stage === "discovery" ? 0 : 1);
     expect(calls).toEqual([]);

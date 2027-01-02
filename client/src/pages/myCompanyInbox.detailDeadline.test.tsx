@@ -98,4 +98,24 @@ describe("REFER-queue-detail-decision-deadline: the queue detail states the 48-h
     expect(await screen.findByText("You can hold 5 asks at once. Accept or pass one of them first.")).toBeTruthy();
     expect(within(pane).queryByText(/Decide within|Decision due/)).toBeNull();
   });
+
+  // REFER-queue-network-copy (1 Jan 2027): the auto-claim losing the connection says the plain sentence, not the
+  // browser's "Failed to fetch", while the request itself still opens for reading.
+  it("a claim that loses the connection says the plain network sentence, not Failed to fetch", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/pre-accept-question")) return answer({ state: "unavailable" });
+      if (url.includes("/claim") && init?.method === "POST") throw new TypeError("Failed to fetch");
+      if (url.includes("/preview")) return answer({ request: previewOf(null) });
+      if (url.includes("/inbox?scope=new")) return answer({ requests: [request] });
+      if (url.includes("/inbox?scope=saved")) return answer({ requests: [] });
+      if (url.includes("/api/referrer/home")) return answer({ home: { routing: { state: "active" } } });
+      if (url.includes("/api/referrer-preferences")) return answer({ preferences: { notifyNewAsk: false } });
+      return answer({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Product Designer/ }))[0]);
+    expect(await screen.findByText("Unable to reach the server. Please check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
 });

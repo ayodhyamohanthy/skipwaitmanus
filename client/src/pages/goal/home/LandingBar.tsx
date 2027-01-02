@@ -112,6 +112,9 @@ export function LandingBar({ bar, linkLabel, aside }: { bar: Bar; linkLabel: str
 
   return (
     <div className="sw-bar" data-testid="landing-bar" data-mode={bar.mode} data-ready={ready ? "true" : undefined}>
+      {/* LANDING-explain-above-field (owner, 2 Jan 2027): the one sentence that says what the product does sits
+          above the field, in the owner's own words, so the page explains itself before the visitor reads on. */}
+      <p className="sw-bar-lead" data-testid="landing-bar-lead">{copy.barLead}</p>
       <form className="sw-search-form" role={searching ? "search" : undefined} aria-label={commit} action={searching ? "/explore" : "/ask"} method="get" noValidate onSubmit={bar.submit} data-testid="goal-next-step">
         <label className="sw-sr" htmlFor="landing-bar-input">{copy.barPlaceholder}</label>
         <div className="sw-search-bar" data-invalid={invalid ? "true" : undefined} data-drop={dropTarget ? "true" : undefined} onDragOver={onDragOver} onDragLeave={() => setDropTarget(false)} onDrop={onDrop}>
@@ -165,6 +168,9 @@ export function LandingBar({ bar, linkLabel, aside }: { bar: Bar; linkLabel: str
         </div>
         {aside}
       </div>
+      {/* The account door's own sentence, on the line under it: which step needs an account, and what the
+          visitor sees once they have one. Full width, so the field's error and hint lines keep their room. */}
+      <p className="sw-account-note" data-testid="landing-account-note">{copy.createAccountNote}</p>
       {/* I18N-language-control (D-1300, issue 5837): the landing's route-aware language links, from the same
           hreflang cluster the head declares; each is a plain link to a page that exists in that language. */}
       <GoalLanguageLinks className="mt-2" />

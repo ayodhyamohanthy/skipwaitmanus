@@ -58,7 +58,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { askReconfirmEmailOutbox, seekerJobAlerts, alertChannelDestinations, askDrafts, userFeedback, seekerVerifiedEmployers, openReferralConsents, referrerSearchConsents, referrerSearchExclusions, referralOutcomeReports, referralCircleMembers, referralDrives, referralDriveRoles, seekerAgentControls, passkeyCredentials, referralProofLinks, wallReferrerLinks, verifiedHistoryLinks, referralDriveCoHosts, openReferralInterests, referrerSearchInterests, preAcceptQuestions, dataExports, moderationAppeals, subscriptionCancellationFeedback, trustScoreSnapshots, companyClaimChallenges, seekerAgentDrafts, seekerAgentEvents, bandedReferralBalances, billingInvoices, billingCustomers, companyBonusReports, requestShareLinks, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, referralCalls, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, documentBlobs, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, referrerRequestEmailOutbox, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, coverageHeldEmailOutbox, seekerJobAlerts, alertChannelDestinations, askDrafts, userFeedback, seekerVerifiedEmployers, openReferralConsents, referrerSearchConsents, referrerSearchExclusions, referralOutcomeReports, referralCircleMembers, referralDrives, referralDriveRoles, seekerAgentControls, passkeyCredentials, referralProofLinks, wallReferrerLinks, verifiedHistoryLinks, referralDriveCoHosts, openReferralInterests, referrerSearchInterests, preAcceptQuestions, dataExports, moderationAppeals, subscriptionCancellationFeedback, trustScoreSnapshots, companyClaimChallenges, seekerAgentDrafts, seekerAgentEvents, bandedReferralBalances, billingInvoices, billingCustomers, companyBonusReports, requestShareLinks, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, referralCalls, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, documentBlobs, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, referrerRequestEmailOutbox, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
@@ -4926,6 +4926,13 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
       const heldNotice = coverageHeldNotice(companyDomain);
       const heldNotification = await tx.insert(notifications).values({ userId: request.jobSeekerId, category: "status", kind: "coverage_held", refId: input.requestId, title: heldNotice.title, body: heldNotice.body, eventKey: coverageHeldEventKey(input.requestId) }).onDuplicateKeyUpdate({ set: { eventKey: coverageHeldEventKey(input.requestId) } });
       await enqueueSeekerNotificationPushTx(tx, { notification: heldNotification, recipientUserId: request.jobSeekerId, requestId: input.requestId, revision: request.revision, kind: "seeker_held" });
+      // ASK-held-email (D-060, D-047): one durable pending-action email obligation in the same transaction as the
+      // coverage-held notice; a repeated hand-off never writes a second row (unique requestId, no-op update).
+      await tx.insert(coverageHeldEmailOutbox).values({
+        requestId: input.requestId, recipientUserId: request.jobSeekerId, status: "pending", attemptCount: 0,
+        leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: now, sentAt: null,
+        providerMessageId: null, failureCode: null, createdAt: now, updatedAt: now,
+      }).onDuplicateKeyUpdate({ set: { requestId: input.requestId } });
       return { outcome: "held", requestId: input.requestId, seekerUserId: request.jobSeekerId, companyDomain };
     }
     const debitRow = (await tx.select({ id: tokenTransactions.id }).from(tokenTransactions).where(and(eq(tokenTransactions.userId, request.jobSeekerId), eq(tokenTransactions.role, "job_seeker"), eq(tokenTransactions.idempotencyKey, `${askDeliveryKey(input.requestId)}#1`))).limit(1))[0];
@@ -7676,7 +7683,7 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 
 export async function getRevenueSummary() {
   const db = await getDb();
-  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
+  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), employer: summarizeEmployerRevenue([]), recordedAt: new Date() };
   // ADMIN-revenue-legacy-site (D-1550): the legacy credited and refunded totals follow the same billing-site rule
   // as the banded block below; an unstamped older row (billingSite IS NULL) still counts in either site.
   const onBillingSite = or(isNull(paymentFulfillments.billingSite), eq(paymentFulfillments.billingSite, resolveBillingEnvironment()));
@@ -7688,12 +7695,52 @@ export async function getRevenueSummary() {
   // D-393 (4): only intents on this process's billing site count as real revenue; a TEST-site purchase
   // (the reviewer demo account's) never reaches the live totals.
   const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.status, "fulfilled"), eq(bandedCheckoutIntents.site, resolveBillingEnvironment()))).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
+  // ADMIN-revenue-employer: the live Razorpay employer unlock-credit slice settles into employerPaymentFulfillments
+  // (fulfillUnlockCreditPurchase). Credited rows are settled revenue and refundedAmount is the cumulative recorded
+  // refund; rows in creating, pending, processing, requires_review, expired or canceled are not revenue and never count.
+  // Aggregate only: pack, currency, total and count.
+  const employerRows = await db.select({ pack: employerPaymentFulfillments.pack, currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.amount})`, count: count() }).from(employerPaymentFulfillments).where(eq(employerPaymentFulfillments.status, "credited")).groupBy(employerPaymentFulfillments.pack, employerPaymentFulfillments.currency);
+  const employerRefundRows = await db.select({ currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.refundedAmount})`, count: count() }).from(employerPaymentFulfillments).where(and(eq(employerPaymentFulfillments.status, "credited"), gt(employerPaymentFulfillments.refundedAmount, 0))).groupBy(employerPaymentFulfillments.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
     agg.totalAmount += Number(row.totalAmount ?? 0); agg.count += Number(row.count ?? 0); byCurrency.set(row.currency, agg);
   }
-  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), recordedAt: new Date() };
+  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), employer: summarizeEmployerRevenue(employerRows, employerRefundRows), recordedAt: new Date() };
+}
+
+export type EmployerRevenueSummary = {
+  totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+  byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }>;
+  refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+};
+
+/**
+ * ADMIN-revenue-employer: aggregate the live Razorpay employer unlock-credit payments. `rows` are the
+ * credited employerPaymentFulfillments grouped by pack and currency (sum(amount), count); `refundRows`
+ * are the credited rows with refundedAmount > 0 grouped by currency (sum(refundedAmount), count).
+ * Totals only, no person, order, receipt or payment id. Sorted for a stable answer: currency, then
+ * pack (starter, growth, scale, then any other by name).
+ */
+export function summarizeEmployerRevenue(
+  rows: ReadonlyArray<{ pack: string; currency: string; totalAmount: number | string | null; count: number | string | null }>,
+  refundRows: ReadonlyArray<{ currency: string; totalAmount: number | string | null; count: number | string | null }> = [],
+): EmployerRevenueSummary {
+  const totalsByCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
+  const byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }> = [];
+  for (const row of rows) {
+    const totalAmount = Number(row.totalAmount ?? 0);
+    const count = Number(row.count ?? 0);
+    const currency = totalsByCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
+    currency.totalAmount += totalAmount; currency.count += count; totalsByCurrency.set(row.currency, currency);
+    byPack.push({ pack: row.pack, currency: row.currency, totalAmount, count });
+  }
+  const packOrder = (pack: string) => (pack === "starter" ? 0 : pack === "growth" ? 1 : pack === "scale" ? 2 : 3);
+  return {
+    totalsByCurrency: Array.from(totalsByCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency)),
+    byPack: byPack.sort((a, b) => a.currency.localeCompare(b.currency) || packOrder(a.pack) - packOrder(b.pack) || a.pack.localeCompare(b.pack)),
+    refundedTotalByCurrency: refundRows.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })).sort((a, b) => a.currency.localeCompare(b.currency)),
+  };
 }
 
 /**
