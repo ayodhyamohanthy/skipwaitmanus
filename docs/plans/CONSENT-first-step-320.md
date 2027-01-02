@@ -1,0 +1,53 @@
+# CONSENT-first-step-320: the pinned first-visit consent card still covers the first step's commit on `/` and `/explore` at the 320x568 phone check width
+
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zslrz8b65iui4r4n9rgut1u0jeoe92t30ukgahoyslrkheoln7d0rz7ww3ftpsu08szaic2bcs9rit26esfsp5a4remwhinew319o8hjev2syxerrk1roa9vykvyj7h9k24ecs1oxfyzk5cabo568a101ucrzopqiermt71xqc09rknmw9a03iee6434jn85y0shmonffhatevv8zedyl29mxcn229ozt1y28vlewhotnrulp44tgnu0.md) (id `D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731560`) · `agent/queue/consent-first-step-320` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** A first-time small-phone visitor (320x568, one of the two check sizes in DESIGN.md:130) opens `/` or `/explore` with no consent choice stored yet. The consent card is pinned to the bottom of the screen and sits over the one black commit the page asks them to press: on `/` it covers the lower half of the 44x44 Search button, and on `/explore` it covers the whole 236x48 Search button. The same visitor at 320x640, 360x640, 375x667, 390x664 or 390x844 sees the commit clear.
+
+## Evidence (2 Jan 2027, origin/main `96c8ea56c0`; live web and API `9b6772e01876c95b4d0956d4451a5ba2d9d56756`; fresh Chromium context, signed out, no `skipwait:cookie-consent` stored, `document.fonts.ready` + 2.5 s; run twice with identical readings; an earlier run on live `1df2aea7d1` read the same)
+
+- **The rule.** DESIGN.md:130 (Mobile app rules, D-414, owner, Nov 27 2026): "One goal per screen. The screen fits one viewport (check 390x664 and 320x568) with one primary action in thumb reach." DESIGN.md:133: "Notices are slim. The cookie notice is a one-line bottom bar; it never covers the primary action." D-430 / `XP-cookie-notice` (`docs/plans/XP-first-experience.md:24`): "The cookie notice never covers the page's primary action … the search box and black commit are fully visible with the notice open." `CONSENT-first-step-band` (D-10002) fixed the same class on `/`, `/explore` and `/pricing` at 390x844, 375x667, 360x640 and 320x640 and never measured 320x568.
+- **The card.** `client/src/components/CookieConsent.tsx:177` keeps the card fixed edge to edge at the bottom on phones (`CARD_FLOATING`: `max-gdesk:inset-x-0 max-gdesk:bottom-0 … max-gdesk:[body:has([data-goal-bottom-bar])_&]:bottom-14`) and publishes the covered band as `--sw-consent-height` (`:289-290`); the body padding is `:284`. On live `9b6772e018`: on `/` at 320x568 the card is `[0,435,320,568]` (133 px tall, `--sw-consent-height: 133px`); on `/explore` (auto-located to `/explore?location=India` from this probe's network) the card is `[0,371,320,504]` (`--sw-consent-height: 197px`, lifted 64 px by the bottom bar).
+- **Measured overlap on live web** (boxes as [left, top, right, bottom]):
+
+| Route | Viewport | Consent card | Commit | Covered |
+| --- | --- | --- | --- | --- |
+| `/` | 320x568 | 0,435–320,568 | Search 250,413–294,457 (44x44) | 22 of 44 px (50%); centre returns the card |
+| `/explore` | 320x568 | 0,371–320,504 | Search 42,384–278,432 (236x48) | 48 of 48 px (100%); centre returns the card |
+
+- **Clear in the same runs** (0% covered, `elementFromPoint` at the centre returns the commit): `/` and `/explore` at 320x640, 360x640, 375x667, 390x664, 390x844 and (earlier run) 1280x900; `/start` Continue `16,379–304,423` (card top 435), `/explore/block` Ask for a referral `33,281–173,329` (card top 371) and `/refer` Continue with work email `20,333–220,377` (card top 435) at 320x568; `/pricing`, `/plans`, `/wall` and `/ask` primaries are below the fold at 320x568 and not covered on first paint.
+- **Why it happens.** (a) On `/`, the ≤600px globe height budget (`client/src/index.css:374`) reads `width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px))))`; at 320x568 with the 133 px band `100svh - 416 - 133 = 19px`, the 120 px floor wins, and the search form lands at y 413-457 while the card starts at y 435. The comment at `client/src/index.css:371-373` names the four sizes it was tuned for (320x640, 360x640, 375x667, 390x844). (b) On `/explore`, the first step's band classes (`Explore.tsx:518,529,566`) collapse top spacing and add a bottom pad/scroll margin, which clears the commit at 320x640 and above, but the step content is taller than the 568 px viewport: the commit sits at y 384-432 under a card top at y 371.
+- **Not covered** (2 Jan 2027, origin/main `96c8ea56c0`; `docs/plans/rows/`, `docs/decisions/` and every open PR's files and titles checked): `CONSENT-first-step-band` (D-10002, done) is `/`, `/explore`, `/pricing` at 390x844, 375x667, 360x640, 320x640 only; `START-consent-band` (done) is `/start` only; `PLANS-claim-band` (open PR #8099) is `/plans` only; `CONSENT-jobs-dock` (open PR #8092) is the `/jobs` dock only; `EMPLOYER-for-companies-consent-band` (open PR #8052) is `/for-companies`; `EXPLORE-company-hero-consent-band` (done) is the `/explore/<slug>` hero only; the REFER-* consent rows are referrer surfaces.
+
+## What to build (`owns`)
+
+`client/src/index.css`, `client/src/pages/Explore.tsx`, `client/src/components/CookieConsent.placement.test.tsx`, `client/src/pages/goal/home/globalLanding.test.tsx`, `client/src/pages/explore.test.tsx`, this packet and its row file. (A new focused test such as `client/src/pages/consentFirstStep320.test.tsx` may be added instead of editing one of the named pins.)
+
+- **`/`** — make the landing first-screen search form clear the pinned card at 320x568 on a first visit: at the ≤600px rule (`client/src/index.css:374`) the 120 px globe floor holds the form at y 413-457 under a card starting at 435 with the 133 px band set; lower the floor further while `--sw-consent-height` is non-zero (or subtract the band from the heading/form spacing) so the Search button `250,413–294,457` is fully above the card at 320x568, while a stored choice (0 px band) keeps today's layout exactly.
+- **`/explore`** — collapse the first step further while the band is set so the Search commit (`Explore.tsx:563-566`, `42,384–278,432` at 320x568) sits fully above the card top (`371`) on first paint at 320x568; keep the commit clear at 320x640, 360x640, 375x667, 390x664 and 390x844 as today.
+- **Red-first pin** in the named test files: assert the 320x568 band expression for the landing globe budget and the `/explore` first step (the same way the D-10002 pins assert the 320x640 band expressions); fails on current main, passes after; the existing placement, landing and explore assertions stay green.
+- **Not in scope:** the notice's words, two choices, `Essential only`/`Accept all` behaviour, stored `skipwait:cookie-consent`, its pinned shape (`CONSENT-visible`, 133 px card) and the wide-window yield (BUG-2387) stay exactly; no change to `/pricing`, `/start`, `/plans`, `/jobs`, `/explore/:slug`, `/referrer`, `/queue` or `/ask` layout; `CookieConsent.tsx` unchanged; no copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order change.
+
+## 10/10 precheck (D-437)
+
+- **Truth (D-153):** no copy changes; the notice and the first-step commits keep their words and actions.
+- **Any phone:** the measured overlap at 320x568 is closed; the 320x640, 360x640, 375x667, 390x664 and 390x844 readings stay clear; nothing overflows horizontally at 320 (scrollWidth 320 = innerWidth 320 today).
+- **Accessibility:** layout only; focus order, labels and the 44 px targets stay; the notice stays a non-modal dialog with two answerable choices; the commit is reachable by keyboard and pointer without dismissing the notice.
+- **Empty, error, offline:** layout only; no fetch or state added; with consent already stored (`--sw-consent-height` absent → 0px) the pages render as they do today.
+
+## Acceptance
+
+- Red-first pin in the named test files: fails on current main and passes after; existing placement, landing and explore assertions stay green.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, focused vitest on the named files, `pnpm build` and required CI on the exact head pass (D-082).
+- Live readback after the web deploy: first-visit signed-out `/` and `/explore` at 320x568 show no overlap between `[data-cookie-consent]` and `[data-g-primary="true"]` on first paint (`elementFromPoint` at the commit's centre returns the commit), and 320x640, 360x640, 375x667, 390x664, 390x844 and 1280x900 are unchanged.
+- No change to copy, prices, money, login rule, identity, privacy, legal text, schema, migration, switch, environment key, dependency or ranking order.
+
+## Sources
+
+- Code on origin/main `96c8ea56c0`: `client/src/index.css:356-380`; `client/src/pages/Explore.tsx:518-566`; `client/src/pages/goal/home/LandingBar.tsx:144`; `client/src/components/goal/GoalButton.tsx:46`; `client/src/components/CookieConsent.tsx:177,284,289-290`; `DESIGN.md:128-133`; `docs/plans/XP-first-experience.md:24`; `docs/plans/CONSENT-first-step-band.md`.
+- Live `https://skipwait.me`, 2 Jan 2027, web and API `9b6772e01876c95b4d0956d4451a5ba2d9d56756`: headless Chromium first load with `skipwait:cookie-consent` cleared at 320x568 (twice, identical) and at 320x640, 360x640, 375x667, 390x664 and 390x844; earlier run on `1df2aea7d1` at 1280x900.
+- D-430, D-10002, D-414, D-153, D-437, D-434, D-200, D-085, D-515; `CONSENT-first-step-band` (done), `START-consent-band` (done), open PRs #8092, #8099, #8052.
+
+## Status
+
+- Registered 2 Jan 2027 by CEO review (D-085, D-515 stand-in — the seeker journey: search, request, pay on desktop and phone), session `deepseek-v4.1-flash · c3d3`, origin/main `96c8ea56c0`, live `9b6772e018`; decision id `D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731560` assigned by `scripts/decision-id-assign.mjs --base origin/main`; no code changed.
